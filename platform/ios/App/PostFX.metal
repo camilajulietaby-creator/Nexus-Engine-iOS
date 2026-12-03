@@ -7,7 +7,7 @@ struct BloomParams { float threshold, knee, scatter, intensity; float4 texel; };
 struct DofParams { float focusDistance, focusRange, maxBlurPixels, pad; float4 texel; };
 struct MotionBlurParams { float strength; uint samples; float2 pad; float4 texel; };
 struct SSRParams { float maxDistance, thickness, maxRoughness, intensity; uint steps, pad0, pad1, pad2; float4 texel; };   // no uint3: MSL aligns it to 16
-struct SSAOParams { float radius, intensity, power, bias; uint samples, pad0, pad1, pad2; float4 texel; float4 kernel[16]; };
+struct SSAOParams { float radius, intensity, power, bias; uint samples, pad0, pad1, pad2; float4 texel; float4 kern[16]; };   // `kernel` is a reserved MSL keyword
 struct ToneMapParams { float exposure, brightness, contrast, saturation; float gamma, vignette, bloomIntensity; uint toneMapper;
                        float4 whiteBalance; float4 colorFilter; float4 texel; uint outputLinear, writeLuma; uint2 pad; };
 struct VolFogParams { float density, anisotropy, maxDistance, heightFalloff; float heightOffset, intensity, noise, noiseScale; float4 tint; uint steps, pad0, pad1, pad2; float4 texel; };
@@ -35,7 +35,7 @@ fragment float4 fs_ssao(FSOut in [[stage_in]], constant SSAOParams& p [[buffer(0
   float3 T = normalize(rnd - N * dot(rnd, N)), B = cross(N, T);
   float occ = 0.0;
   for (uint i = 0; i < p.samples; i++) {
-    float3 S = P + (T * p.kernel[i].x + B * p.kernel[i].y + N * p.kernel[i].z) * p.radius;
+    float3 S = P + (T * p.kern[i].x + B * p.kern[i].y + N * p.kern[i].z) * p.radius;
     float4 c = f.proj * float4(S, 1.0); float2 suv = float2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
     if (any(suv < 0.0) || any(suv > 1.0)) continue;
     float sceneZ = viewPosFromDepth(suv, depth.sample(smp, suv), f).z;

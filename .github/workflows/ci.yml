@@ -28,9 +28,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile Metal shaders standalone (fast, precise shader errors)
         run: |
+          rc=0
           for f in Shaders Sky PostFX Overlay Particles; do
-            xcrun -sdk iphoneos metal -std=ios-metal2.4 -Werror -I platform/ios/App -c platform/ios/App/$f.metal -o "$RUNNER_TEMP/$f.air"
+            xcrun -sdk iphoneos metal -std=ios-metal2.4 -Werror -I platform/ios/App -c platform/ios/App/$f.metal -o "$RUNNER_TEMP/$f.air" || { echo "::error::$f.metal failed"; rc=1; }   # keep going: report every broken shader in one run
           done
+          exit $rc
       - run: brew install xcodegen
       - run: cd platform/ios && xcodegen generate
       - name: Build NexusEngine (Release, iphoneos, unsigned)

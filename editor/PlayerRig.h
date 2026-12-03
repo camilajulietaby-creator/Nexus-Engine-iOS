@@ -3,7 +3,8 @@
 //   input  : joystick (move x/y in [-1,1]), jump, camera look (drag), camera mode (first / second / third person)
 //   motion : physics CharacterController (collide-and-slide, slopes, steps, jumping, gravity), stepped once per fixed physics step
 //   facing : the object's rotation is set every frame (the controller only moves the position); the Animator receives Grounded / GroundSpeed
-//            from the animation system because the object owns a physics character
+//            from the animation system because the object owns a physics character. With autoFit the capsule stands on the model's lowest point
+//            (the object origin may be anywhere: pelvis, centre, feet); without autoFit the object origin is the feet
 //   camera : first person (eyes), third person (orbit behind, shortened by a ray cast so walls do not hide the player), second person
 //            (in front of the player looking back at it; the stick turns the body and walks forward = towards the camera)
 // Headless and deterministic (no rendering): tested on the host (tests/player_tests.cpp). Main thread only.
@@ -38,6 +39,7 @@ private:
   void step(float fixedDt);
   float speedFor(float magnitude)const;
   World* w_=nullptr; phys::ScenePhysics* sp_=nullptr; phys::CharacterController* cc_=nullptr; ObjectId id_=0; int preStep_=0;
+  float footOff_=0;                                    // height of the object's origin above the model's lowest point (autoFit): the capsule's feet are the MODEL bottom
   PlayerC pc_; PlayerCameraMode mode_=PlayerCameraMode::Third; float height_=1.8f, radius_=.3f;
   float mx_=0, my_=0, heading_=0, camYaw_=0, camPitch_=-.3f, camOffset_=0, distance_=4.f; bool jumpReq_=false; Vec3 wish_{};
 };

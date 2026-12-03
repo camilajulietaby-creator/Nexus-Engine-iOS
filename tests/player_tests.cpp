@@ -57,15 +57,24 @@ static void testMoveJumpCameras(){
   CHECK(ed.playerSetCamera("third")); CHECK(!ed.playerSetCamera("bogus")); CHECK(ed.playerJson()["camera"].asString()=="third");
   ed.stop(); CHECK(!ed.playerActive()); CHECK(near(E.pos(hero).z,0,.01f)&&near(E.pos(hero).y,.05f,.01f)); CHECK(w.hasComponent(hero,"Collider")&&w.hasComponent(hero,"Rigidbody")&&w.find(hero)->visible);
 }
+static void testOriginAtCentre(){
+  std::printf("player: model origin in the middle of the body\n");
+  Env E("pl_origin"); Editor& ed=E.ed; World& w=E.world; box(E,"Floor",{0,-.5f,0},{40,1,40});
+  ObjectId hero=w.create("Hero"); w.find(hero)->mesh=MeshRendererC{}; w.setLocal(hero,Transform{{0,1.2f,0},Quat{},{1,1.8f,1}}); CHECK(w.addComponent(hero,"Player"));   // cube: origin at its centre, 1.8 m tall, floor top at y=0
+  CHECK(ed.play()); E.run(120); CHECK(ed.playerJson()["grounded"].asBool());
+  CHECK(near(ed.playerJson()["position"].at(1).asFloat(),0.f,.08f));                  // capsule feet on the floor
+  CHECK(near(E.pos(hero).y,.9f,.1f));                                                   // the object (its centre) is half a body above the feet
+  ed.playerMove(0,1); E.run(60); CHECK(near(E.pos(hero).y,.9f,.1f)&&E.pos(hero).z!=0.f); ed.stop(); CHECK(near(E.pos(hero).y,1.2f,.01f));
+}
 static void testAutoColliders(){
   std::printf("player: automatic colliders on scenery\n");
   Env E("pl_auto"); Editor& ed=E.ed; World& w=E.world;
   ObjectId slab=w.create("Slab"); { Object* o=w.find(slab); o->mesh=MeshRendererC{}; } w.setLocal(slab,Transform{{0,-.5f,0},Quat{},{30,1,30}});     // visible mesh, NO collider
   ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{0,.6f,0},Quat{},{1,1,1}});
-  CHECK(ed.play()); E.run(120); CHECK(E.pos(hero).y>-.05f&&E.pos(hero).y<.3f&&ed.playerJson()["grounded"].asBool()); ed.stop();        // stands on the slab
+  CHECK(ed.play()); E.run(120); { float fy=ed.playerJson()["position"].at(1).asFloat(); CHECK(fy>-.05f&&fy<.3f&&ed.playerJson()["grounded"].asBool()); } ed.stop();        // stands on the slab
   CHECK(!w.hasComponent(slab,"Collider")); CHECK(near(E.pos(hero).y,.6f,.01f));                                                          // the temporary collider is gone after Stop
   CHECK(w.setProperty(hero,"Player","autoColliders",Json("off"))); CHECK(ed.play()); E.run(120); CHECK(E.pos(hero).y<-2.f); ed.stop();   // off: falls through
-  CHECK(w.setProperty(hero,"Player","autoColliders",Json("mesh"))); CHECK(ed.play()); E.run(120); CHECK(E.pos(hero).y>-.05f); ed.stop();
+  CHECK(w.setProperty(hero,"Player","autoColliders",Json("mesh"))); CHECK(ed.play()); E.run(120); CHECK(ed.playerJson()["position"].at(1).asFloat()>-.05f); ed.stop();
   CHECK(!w.setProperty(hero,"Player","autoColliders",Json("bogus")));
 }
 static void testFitCollider(){
@@ -96,4 +105,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testMoveJumpCameras(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

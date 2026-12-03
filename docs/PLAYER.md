@@ -3,7 +3,7 @@
 Press **Play** with a **Player** component in the scene and the editor becomes a game simulator: the menu hides, the viewport fills the screen and you drive the character.
 
 ## Setup
-1. Add your character model (Assets tab, or Animation → Create test character). Its origin must be at its feet.
+1. Add your character model (Assets tab, or Animation → Create test character). The origin can be anywhere (feet, pelvis or centre): with "Capsule from model bounds" on, the capsule is sized from the model and its bottom sits on the lowest point of the model. If you turn that off, the origin must be at the feet.
 2. Select it → Inspector → Add component → **Player** (or Physics tab → *Set selected object as Player*).
 3. Floors / walls need a **Collider** (no Rigidbody = static). A Collider or Rigidbody on the player itself is removed for the Play session (the controller owns the capsule) and comes back on Stop.
 4. Play (▶ in the top-right pill, or Physics tab). Stop (■ top-right) restores the scene exactly as it was.

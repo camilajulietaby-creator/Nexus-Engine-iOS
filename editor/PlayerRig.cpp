@@ -16,8 +16,9 @@ bool PlayerRig::start(World& w,phys::ScenePhysics& sp,std::string* err){
   phys::CharacterDesc d;
   if(pc_.autoFit){ AABB b=w.localBounds(id_); const Vec3 sc{std::fabs(wt.scale.x),std::fabs(wt.scale.y),std::fabs(wt.scale.z)};
     float h=(b.max.y-b.min.y)*sc.y, bw=(b.max.x-b.min.x)*sc.x, bd=(b.max.z-b.min.z)*sc.z;
-    d.height=std::max(.5f,h); d.radius=std::max(.1f,std::min(std::min(bw,bd)*.4f,d.height*.3f)); }
-  else { d.height=pc_.height; d.radius=std::min(pc_.radius,pc_.height*.45f); }
+    d.height=std::max(.5f,h); d.radius=std::max(.1f,std::min(std::min(bw,bd)*.4f,d.height*.3f)); 
+    footOff_=-b.min.y*sc.y; if(std::fabs(footOff_)>1e-4f){ Transform lo=wt; lo.position.y-=footOff_; w.setWorldTransform(id_,lo); w.refreshTransforms(); } }   // the controller starts at the model's bottom
+  else { footOff_=0; d.height=pc_.height; d.radius=std::min(pc_.radius,pc_.height*.45f); }
   d.stepOffset=std::min(pc_.stepOffset,d.height*.4f); d.slopeLimitDeg=pc_.slopeLimitDeg; height_=d.height; radius_=d.radius;
   cc_=sp.addCharacter(id_,d,err); if(!cc_){ w_=nullptr; sp_=nullptr; return false; }
   const Vec3 f=wt.rotation.rotate({0,0,1}); heading_=std::atan2(-f.x,-f.z);          // the model faces +Z (glTF)
@@ -62,7 +63,7 @@ void PlayerRig::update(float dt){
     if(mode_==PlayerCameraMode::First) heading_=camYaw_;
   }
   if(Object* o=w_->find(id_)){ const bool vis=!(mode_==PlayerCameraMode::First&&pc_.hideBodyInFirstPerson); if(o->visible!=vis){ o->visible=vis; w_->touch(); } }
-  Transform wt=w_->worldTransform(id_); wt.rotation=Quat::fromAxisAngle({0,1,0},heading_+kPi); w_->setWorldTransform(id_,wt);   // model +Z -> heading
+  Transform wt=w_->worldTransform(id_); wt.rotation=Quat::fromAxisAngle({0,1,0},heading_+kPi); wt.position.y+=footOff_; w_->setWorldTransform(id_,wt);   // physics wrote the feet position this frame; the model origin sits footOff_ above it   // model +Z -> heading
 }
 Camera PlayerRig::camera()const{
   Camera c; c.fovY=(pc_.fovYDeg*kPi/180.f); c.nearZ=.05f; c.farZ=500.f; c.yaw=camYaw_; c.pitch=camPitch_;

@@ -19,15 +19,43 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private var lastPanel = ""; private var lastTime = CACurrentMediaTime(); private var lastRefresh = 0.0
   private var dragGrabbed = false; private var lastPan = CGPoint.zero
 
+  private let projectURL: URL
+  var onClose: (() -> Void)?
+  init(projectURL: URL) { self.projectURL = projectURL; super.init(nibName: nil, bundle: nil) }
+  required init?(coder: NSCoder) { fatalError("use init(projectURL:)") }
+
   override func viewDidLoad() {
     super.viewDidLoad(); view.backgroundColor = .systemBackground
-    let docs = NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)[0] + "/NexusProject"
+    let docs = projectURL.path
     mtk.device = MTLCreateSystemDefaultDevice(); mtk.preferredFramesPerSecond = 60; mtk.delegate = self
     guard let b = NXEditorBridge(view: mtk, projectPath: docs) else { fatalError("Metal device unavailable") }
     bridge = b
     mtk.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(mtk)
     form.onChange = { [weak self] k, v in self?.propertyChanged(k, v) }
     setupToolbar(); setupPanel(); setupGestures(); layout()
+    NotificationCenter.default.addObserver(self, selector: #selector(appWentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    restoreLastScene()
+  }
+  // MARK: project session (continue where you left off)
+  /// Reopens the scene that was open when the project was closed (project.json), or the most recently saved one.
+  private func restoreLastScene() {
+    guard let rel = ProjectStore.sceneToResume(projectURL) else { return }
+    report(bridge.perform("scene.load", args: toJSON(["path": rel])))
+  }
+  /// Saves unsaved work (stopping Play first) and records which scene is open so the project list can resume it.
+  private func autosave() {
+    guard bridge != nil else { return }
+    if parseJSON(bridge.panelJSON("status")).bool("playing") { _ = bridge.perform("play.stop", args: "{}") }
+    let st = parseJSON(bridge.panelJSON("status"))
+    if st.bool("dirty") && st.num("objects") > 0 { _ = bridge.perform("scene.save", args: "{}") }
+    let path = parseJSON(bridge.panelJSON("scene")).str("path")
+    var kv: JSONObject = ["opened": Date().timeIntervalSince1970]; if !path.isEmpty { kv["lastScene"] = path }
+    ProjectStore.updateMeta(projectURL, kv)
+  }
+  @objc private func appWentToBackground() { autosave() }
+  private func closeProject() {
+    autosave(); mtk.isPaused = true; mtk.delegate = nil
+    dismiss(animated: true) { [onClose] in onClose?() }
   }
   override var prefersStatusBarHidden: Bool { true }
 
@@ -182,6 +210,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   private func setupToolbar() {
     for bar in [toolsBar, actionsBar] { bar.axis = .horizontal; bar.spacing = 2; bar.translatesAutoresizingMaskIntoConstraints = false }
+    toolsBar.addArrangedSubview(iconButton("chevron.left") { [weak self] in self?.closeProject() })   // back to the project list (autosaves)
     for (t, sym) in [("select", "cursorarrow"), ("move", "arrow.up.and.down.and.arrow.left.and.right"), ("rotate", "arrow.triangle.2.circlepath"), ("scale", "arrow.up.left.and.arrow.down.right")] {
       let b = iconButton(sym) { [weak self] in _ = self?.bridge.perform("tool.set", args: toJSON(["tool": t])) }
       toolButtons[t] = b; toolsBar.addArrangedSubview(b)
@@ -272,7 +301,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private var isEditingField: Bool { form.arrangedSubviews.contains { ($0 as? UIStackView)?.arrangedSubviews.contains { $0.isFirstResponder } ?? false } }
   private func refreshPanel(force: Bool) {
     let st = parseJSON(bridge.panelJSON("status"))
-    status.text = " objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings"))) "
+    status.text = " \(projectURL.lastPathComponent) · objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings"))) "
     let curTool = parseJSON(bridge.panelJSON("toolbar")).str("tool"); for (t, b) in toolButtons { b.tintColor = t == curTool ? .systemBlue : .white }
     let id = tabIds[selectedTab]; let json = bridge.panelJSON(id) ?? ""
     if !force && (json == lastPanel || isEditingField) { return }

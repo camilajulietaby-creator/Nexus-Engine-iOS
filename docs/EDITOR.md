@@ -77,3 +77,14 @@ The iPhone editor (`NexusEditor` target) shows one scrollable tab per core panel
 Animation, Scripting, Navigation, Audio, Particles, Terrain, Vegetation, Water, Environment, Optimization, Performance, Profiler (generic builder: quick-action
 buttons that call the registered editor actions, followed by every value of the panel JSON), plus Console.
 Status: compiled in CI only. These tabs have NOT been run on a device. Scripting: C# builds in the core but does not execute on iOS (no .NET runtime).
+
+## Start screen, project list and saving (Stage 11)
+* Launch: system launch screen (logo on dark blue) → splash (logo, prepares the projects folder) → **Projects** list.
+* Projects live in `Documents/Projects/<Name>/` (`Assets/`, `Scenes/`, `project.json`), visible in the Files app → On My iPhone → NEXUS EDITOR → Projects.
+  The single project of older builds (`Documents/NexusProject`) is moved there automatically on first launch.
+* **+** / **New project** creates a project and opens it. Tap a row to open; swipe a row for Rename / Delete (delete asks for confirmation).
+  Rows are ordered by last opened and show date and number of scenes.
+* Continue where you left off: closing a project (◀ button at the top-left of the editor) or sending the app to the background autosaves unsaved work
+  (Play is stopped first) and records the open scene in `project.json`; opening the project reloads that scene (or the newest saved one).
+* App icon and launch image come from `platform/ios/Resources/Assets.xcassets` (shared by both apps).
+Status: compiled in CI only; not run on a device.

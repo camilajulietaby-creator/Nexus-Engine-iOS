@@ -11,6 +11,7 @@ targets:
     platform: iOS
     sources:
       - { path: App }
+      - { path: Resources/Assets.xcassets }       # AppIcon + Logo + launch colour (shared by both apps)
       - { path: ../../engine, excludes: ["**/*.md"] }
       - { path: ../../assets, type: folder }        # copied as <bundle>/assets (textures/ used by SampleScene)
     dependencies:
@@ -30,6 +31,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ARCHS: arm64
         GCC_OPTIMIZATION_LEVEL: s
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: App/Info.plist
       properties:
@@ -37,7 +39,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        UILaunchScreen: {}
+        UILaunchScreen: { UIColorName: LaunchBG, UIImageName: Logo }
         CADisableMinimumFrameDurationOnPhone: true   # allows 120 Hz on ProMotion iPhones
         UIRequiredDeviceCapabilities: [arm64, metal]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -50,6 +52,7 @@ targets:
     platform: iOS
     sources:
       - { path: Editor }
+      - { path: Resources/Assets.xcassets }
       - { path: ../../engine, excludes: ["**/*.md"] }
       - { path: ../../editor, excludes: ["**/*.md"] }
       - { path: App/MetalDevice.mm }
@@ -82,12 +85,13 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ARCHS: arm64
         GCC_OPTIMIZATION_LEVEL: s
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Editor/Info.plist
       properties:
         CFBundleDisplayName: NEXUS EDITOR
-        UILaunchScreen: {}
-        UIFileSharingEnabled: true               # project folder (Documents/NexusProject) visible in the Files app
+        UILaunchScreen: { UIColorName: LaunchBG, UIImageName: Logo }
+        UIFileSharingEnabled: true               # project folder (Documents/Projects/<name>) visible in the Files app
         LSSupportsOpeningDocumentsInPlace: true
         UIRequiredDeviceCapabilities: [arm64, metal]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

@@ -1,0 +1,56 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  core-tests:
+    strategy:
+      matrix: { os: [ubuntu-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+
+  ios-core-build:   # compiles the C++ core for a real iPhone (arm64), no signing needed
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          cmake -S . -B build-ios -G Xcode
+          -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DNX_BUILD_TESTS=OFF
+      - run: >
+          cmake --build build-ios --config Release -- -sdk iphoneos
+          CODE_SIGNING_ALLOWED=NO
+  ios-app:   # compiles the real app (Swift + ObjC++ Metal + C++ engine) with signing disabled; the packaging/signing/release live in ios-ipa.yml
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Metal shaders standalone (fast, precise shader errors)
+        run: |
+          for f in Shaders Sky PostFX Overlay Particles; do
+            xcrun -sdk iphoneos metal -std=ios-metal2.4 -Werror -I platform/ios/App -c platform/ios/App/$f.metal -o "$RUNNER_TEMP/$f.air"
+          done
+      - run: brew install xcodegen
+      - run: cd platform/ios && xcodegen generate
+      - name: Build NexusEngine (Release, iphoneos, unsigned)
+        run: >
+          xcodebuild -project platform/ios/NexusEngine.xcodeproj -scheme NexusEngine -configuration Release
+          -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-app
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Build the Stage 5 editor app (NexusEditor target)
+        run: >
+          xcodebuild -project platform/ios/NexusEngine.xcodeproj -scheme NexusEditor -configuration Release
+          -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-editor
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+  metal-tests:   # renders the engine on a real GPU (headless) and checks images + Metal diagnostics
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build-metal -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_METAL_TESTS=ON
+      - run: cmake --build build-metal --parallel
+      - run: ctest --test-dir build-metal --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: metal-test-images, path: build-metal/*.ppm }

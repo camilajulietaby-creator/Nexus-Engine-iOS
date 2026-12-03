@@ -1,0 +1,50 @@
+#import "NXEditorBridge.h"
+#import "MetalDevice.h"
+#include "ImageIODecoder.h"
+#include "AppleAudioBackend.h"
+#include "core/JobSystem.h"
+#include "core/Json.h"
+#include "render/Renderer.h"
+#include "assets/AssetManager.h"
+#include "scene/Scene.h"
+#include "world/World.h"
+#include "editor/Editor.h"
+// Owns the full engine stack for the editor app. Declaration order = destruction order (reverse): editor, world, assets, renderer, device.
+@implementation NXEditorBridge {
+  std::unique_ptr<nx::rhi::IRenderDevice> _device; std::unique_ptr<nx::JobSystem> _jobs; std::unique_ptr<nx::Renderer> _renderer;
+  std::unique_ptr<nx::AssetManager> _assets; std::unique_ptr<nx::Scene> _scene; std::unique_ptr<nx::World> _world; std::unique_ptr<nx::editor::Editor> _editor;
+}
+static NSString* NS(const std::string& s) { return [NSString stringWithUTF8String:s.c_str()] ?: @""; }
+- (instancetype)initWithView:(MTKView *)view projectPath:(NSString *)projectPath {
+  if ((self = [super init])) {
+    nx::setPlatformImageDecoder(&nx::platform::decodeWithImageIO);
+    _device = nx::rhi::createMetalDevice(view); if (!_device) return nil;
+    _renderer = std::make_unique<nx::Renderer>(*_device);
+    _jobs = std::make_unique<nx::JobSystem>(); _renderer->setJobSystem(_jobs.get());
+    nx::AssetManagerDesc d; d.backgroundThread = true; d.autoLod.enabled = true; /* Stage 10.2: LOD levels for imported static models */ _assets = std::make_unique<nx::AssetManager>(*_renderer, d);
+    _scene = std::make_unique<nx::Scene>();
+    _world = std::make_unique<nx::World>(*_scene, *_renderer, *_assets);
+    _editor = std::make_unique<nx::editor::Editor>(*_world);
+    { std::string aerr; if(!_editor->attachAudioBackend(nx::audio::makeAppleAudioBackend(),&aerr)) NSLog(@"[nexus] audio disabled: %s",aerr.c_str()); }   // UNVERIFIED (never built on a device)
+    std::string err; if (!_editor->openProject(projectPath.UTF8String, &err)) NSLog(@"NEXUS editor: project open failed: %s", err.c_str());
+    CGSize s = view.drawableSize; _editor->resizeViewport((uint32_t)s.width, (uint32_t)s.height);
+  } return self;
+}
+- (void)drawableSizeWillChange:(CGSize)size { if (_editor && size.width > 0 && size.height > 0) _editor->resizeViewport((uint32_t)size.width, (uint32_t)size.height); }
+- (void)frameWithDeltaTime:(float)dt { if (dt > 0.1f) dt = 0.1f; _editor->frame(dt); }
+- (NSString *)panelJSON:(NSString *)panelId { return NS(_editor->panel(panelId.UTF8String).dump()); }
+- (NSArray<NSString *> *)panelIds { NSMutableArray *a = [NSMutableArray new]; for (auto& id : _editor->panelIds()) [a addObject:NS(id)]; return a; }
+- (NSString *)menusJSON { return NS(_editor->menus().dump()); }
+- (NSString *)perform:(NSString *)action args:(NSString *)argsJSON {
+  nx::Json args = nx::Json::object();
+  if (argsJSON.length) { nx::Json parsed; if (nx::Json::parse(argsJSON.UTF8String, parsed) && parsed.isObject()) args = parsed; }
+  return NS(_editor->perform(action.UTF8String, args).dump());
+}
+- (uint64_t)revision { return _editor->revision(); }
+- (void)tapAt:(CGPoint)p additive:(BOOL)additive { _editor->onTap((float)p.x, (float)p.y, additive); }
+- (BOOL)dragBeginAt:(CGPoint)p { return _editor->onDragBegin((float)p.x, (float)p.y); }
+- (void)dragMoveAt:(CGPoint)p delta:(CGPoint)d { _editor->onDragMove((float)p.x, (float)p.y, (float)d.x, (float)d.y); }
+- (void)dragEnd { _editor->onDragEnd(); }
+- (void)panDX:(float)dx dy:(float)dy { _editor->onPan(dx, dy); }
+- (void)pinch:(float)scale { _editor->onPinch(scale); }
+@end

@@ -1,0 +1,82 @@
+name: iOS IPA
+# Build, signing and distribution are SEPARATE jobs:
+#   build-unsigned : always. Produces NexusEngine.ipa (unsigned, arm64, Release) = the file SideInstaller signs on your iPhone with your Apple ID.
+#   sign-own-cert  : OPTIONAL. Runs only if ALL signing secrets exist. Produces NexusEngine-signed.ipa with YOUR certificate + profile.
+#   release        : only for tags v*. Attaches the IPA(s) to a GitHub Release so they can be downloaded from the Releases page.
+# Nothing is claimed signed unless sign-own-cert really ran. Secrets are never printed or committed (see docs/IPA_AND_SIDEINSTALLER.md).
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id: { description: "Bundle identifier", default: "com.nexus.engine", required: false }
+      version:   { description: "Marketing version (CFBundleShortVersionString)", default: "1.0.0", required: false }
+  push:
+    branches: [main]
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build-unsigned:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build unsigned IPA
+        env:
+          NEXUS_BUNDLE_ID: ${{ inputs.bundle_id || 'com.nexus.engine' }}
+          MARKETING_VERSION: ${{ inputs.version || '1.0.0' }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: tools/ios/build_unsigned_ipa.sh "$RUNNER_TEMP/ipa"
+      - name: Verify the IPA really exists and is a zip with Payload/NexusEngine.app
+        run: |
+          test -s "$RUNNER_TEMP/ipa/NexusEngine.ipa"
+          unzip -l "$RUNNER_TEMP/ipa/NexusEngine.ipa" | grep -q "Payload/NexusEngine.app/Info.plist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusEngine-unsigned-ipa
+          path: |
+            ${{ runner.temp }}/ipa/NexusEngine.ipa
+            ${{ runner.temp }}/ipa/NexusEngine.ipa.sha256
+          if-no-files-found: error
+
+  sign-own-cert:
+    needs: build-unsigned
+    runs-on: macos-latest
+    env:
+      IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+      IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+      IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+    steps:
+      - name: Check secrets
+        id: gate
+        run: |
+          missing=""; for v in IOS_CERT_P12_BASE64 IOS_CERT_PASSWORD IOS_PROVISION_PROFILE_BASE64 IOS_TEAM_ID IOS_BUNDLE_ID; do [ -n "${!v}" ] || missing="$missing $v"; done
+          if [ -n "$missing" ]; then echo "present=false" >> "$GITHUB_OUTPUT"; echo "::notice::Signing skipped, missing secrets:$missing (the unsigned IPA is still produced)"; else echo "present=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.gate.outputs.present == 'true'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.present == 'true'
+        run: brew install xcodegen
+      - if: steps.gate.outputs.present == 'true'
+        run: tools/ios/sign_and_export.sh "$RUNNER_TEMP/signed"
+      - if: steps.gate.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: NexusEngine-signed-ipa, path: "${{ runner.temp }}/signed/NexusEngine-signed.ipa", if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-unsigned, sign-own-cert]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: NexusEngine-unsigned-ipa, path: dist }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: NexusEngine-signed-ipa, path: dist-signed }
+      - name: Publish release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          files="dist/NexusEngine.ipa dist/NexusEngine.ipa.sha256"; [ -f dist-signed/NexusEngine-signed.ipa ] && files="$files dist-signed/NexusEngine-signed.ipa"
+          gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "NEXUS ENGINE $GITHUB_REF_NAME" --notes "Unsigned NexusEngine.ipa for SideInstaller (Custom .ipa). See docs/IPA_AND_SIDEINSTALLER.md."

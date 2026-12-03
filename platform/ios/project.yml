@@ -1,0 +1,93 @@
+# XcodeGen spec (https://github.com/yonaskolb/XcodeGen). Generate with: cd platform/ios && xcodegen generate
+# Stage 11: bundle id / version / team are overridable from the command line (xcodebuild NEXUS_BUNDLE_ID=... MARKETING_VERSION=... DEVELOPMENT_TEAM=...).
+# UNVERIFIED until the CI job `ios-app` has run: never generated in the Linux development sandbox.
+name: NexusEngine
+options: { deploymentTarget: { iOS: "16.0" }, createIntermediateGroups: true }
+settings:
+  base: { CLANG_CXX_LANGUAGE_STANDARD: c++17, CLANG_CXX_LIBRARY: libc++, ENABLE_BITCODE: NO, SWIFT_VERSION: "5.9", NEXUS_BUNDLE_ID: com.nexus.engine, MARKETING_VERSION: "1.0.0", CURRENT_PROJECT_VERSION: "1" }
+targets:
+  NexusEngine:
+    type: application
+    platform: iOS
+    sources:
+      - { path: App }
+      - { path: ../../engine, excludes: ["**/*.md"] }
+      - { path: ../../assets, type: folder }        # copied as <bundle>/assets (textures/ used by SampleScene)
+    dependencies:
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: ImageIO.framework
+      - sdk: CoreGraphics.framework
+      - sdk: AVFAudio.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_BUNDLE_ID)
+        PRODUCT_NAME: NexusEngine
+        SWIFT_OBJC_BRIDGING_HEADER: App/NexusEngine-Bridging-Header.h
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/../../engine", "$(SRCROOT)/App"]
+        MTL_HEADER_SEARCH_PATHS: ["$(SRCROOT)/App"]          # ShaderCommon.h for Shaders/Sky/PostFX.metal
+        MTL_FAST_MATH: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        GCC_OPTIMIZATION_LEVEL: s
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: NEXUS ENGINE
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true   # allows 120 Hz on ProMotion iPhones
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIStatusBarHidden: true
+
+  # Stage 5 editor app. Links the headless editor core (../../editor); the runtime app target above does NOT include editor/ code.
+  # UNVERIFIED: never generated/built (no macOS in the development sandbox).
+  NexusEditor:
+    type: application
+    platform: iOS
+    sources:
+      - { path: Editor }
+      - { path: ../../engine, excludes: ["**/*.md"] }
+      - { path: ../../editor, excludes: ["**/*.md"] }
+      - { path: App/MetalDevice.mm }
+      - { path: App/MetalDevice.h }
+      - { path: App/ImageIODecoder.mm }
+      - { path: App/ImageIODecoder.h }
+      - { path: App/AppleAudioBackend.mm }
+      - { path: App/AppleAudioBackend.h }
+      - { path: App/ShaderCommon.h }
+      - { path: App/Shaders.metal }
+      - { path: App/Sky.metal }
+      - { path: App/PostFX.metal }
+      - { path: App/Overlay.metal }
+      - { path: App/Particles.metal }
+      - { path: ../../assets, type: folder }
+    dependencies:
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: ImageIO.framework
+      - sdk: CoreGraphics.framework
+      - sdk: AVFAudio.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_BUNDLE_ID).editor
+        PRODUCT_NAME: NexusEditor
+        SWIFT_OBJC_BRIDGING_HEADER: Editor/NexusEditor-Bridging-Header.h
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/../../engine", "$(SRCROOT)/../..", "$(SRCROOT)/App", "$(SRCROOT)/Editor"]
+        MTL_HEADER_SEARCH_PATHS: ["$(SRCROOT)/App"]
+        MTL_FAST_MATH: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        GCC_OPTIMIZATION_LEVEL: s
+    info:
+      path: Editor/Info.plist
+      properties:
+        CFBundleDisplayName: NEXUS EDITOR
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true               # project folder (Documents/NexusProject) visible in the Files app
+        LSSupportsOpeningDocumentsInPlace: true
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

@@ -34,6 +34,7 @@ static void testMoveJumpCameras(){
   ObjectId hero=makeHero(E); if(!hero) return;
   w.addComponent(hero,"Collider"); w.addComponent(hero,"Rigidbody");                                                       // must be removed for the Play session
   CHECK(!ed.playerActive()); CHECK(ed.play()); CHECK(ed.playerActive()); CHECK(!w.hasComponent(hero,"Collider")&&!w.hasComponent(hero,"Rigidbody"));
+  { Json st=ed.panel("status"); CHECK(st["playing"].asBool()&&st["player"].asBool()&&st["playerCamera"].asString()=="third"); }   // the iPhone UI reads these two keys from the status panel
   E.run(30); CHECK(near(E.pos(hero).x,0,.05f)&&near(E.pos(hero).z,0,.05f)); CHECK(ed.playerJson()["grounded"].asBool());
   // third person: behind the player (player faces +Z, the camera sits at -Z) and pulled in by the wall behind it
   Camera c=ed.viewCamera(); CHECK(c.position.z<E.pos(hero).z&&c.position.z>-2.5f); CHECK(c.forward().z>.5f);
@@ -79,7 +80,7 @@ static void testFitCollider(){
 static void testNoPlayerAndInput(){
   std::printf("player: no Player object, bad input\n");
   Env E("pl_none"); Editor& ed=E.ed; box(E,"Floor",{0,-.5f,0},{20,1,20});
-  CHECK(ed.play()); CHECK(!ed.playerActive()); ed.playerMove(1,1); ed.playerJump(); ed.playerLook(5,5); CHECK(!ed.playerSetCamera("next")); E.run(5); ed.stop();
+  CHECK(ed.play()); CHECK(!ed.playerActive()); CHECK(!ed.panel("status")["player"].asBool()); ed.playerMove(1,1); ed.playerJump(); ed.playerLook(5,5); CHECK(!ed.playerSetCamera("next")); E.run(5); ed.stop();
   ObjectId h=E.world.create("H"); E.world.addComponent(h,"Player"); E.world.setLocal(h,Transform{{0,.05f,0},Quat{},{1,1,1}}); E.world.find(h)->mesh=MeshRendererC{};
   CHECK(ed.play()); CHECK(ed.playerActive()); ed.playerMove(NAN,INFINITY); E.run(10); CHECK(std::isfinite(E.pos(h).x)&&std::isfinite(E.pos(h).z)); ed.playerLook(NAN,1); ed.playerZoom(0.f); ed.playerZoom(-1.f); E.run(3);
   CHECK(std::isfinite(ed.viewCamera().position.x)); ed.stop(); CHECK(!ed.playerActive());

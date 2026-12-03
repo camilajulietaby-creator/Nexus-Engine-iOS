@@ -136,10 +136,10 @@ Json Editor::toolbarJson(){
   Json j=Json::object(); j.set("tool",tool==Tool::Select?"select":(tool==Tool::Move?"move":(tool==Tool::Rotate?"rotate":"scale"))); j.set("space",space==Space::Global?"global":"local");
   Json s=Json::object(); s.set("enabled",snap.enabled); s.set("move",snap.move); s.set("rotate",snap.rotateDeg); s.set("scale",snap.scale); j.set("snap",s);
   j.set("showGrid",showGrid); j.set("showAxes",showAxes); j.set("showIcons",showIcons); j.set("showSelectionBounds",showSelectionBounds); j.set("viewThroughActiveCamera",viewThroughActiveCamera);
-  j.set("playing",playing_); j.set("paused",isPaused()); j.set("player",playerActive()); j.set("playerCamera",std::string(playerActive()?toString(rig_->mode()):"")); j.set("showColliders",showColliders); j.set("canUndo",canUndo()); j.set("canRedo",canRedo()); j.set("undoLabel",undoLabel()); j.set("redoLabel",redoLabel()); return j; }
+  j.set("playing",playing_); j.set("paused",isPaused()); j.set("showColliders",showColliders); j.set("canUndo",canUndo()); j.set("canRedo",canRedo()); j.set("undoLabel",undoLabel()); j.set("redoLabel",redoLabel()); return j; }
 Json Editor::statusJson(){
   const RenderStats& st=w_.renderer().stats(); Json j=Json::object(); j.set("objects",(uint64_t)w_.objectCount()); j.set("selected",(uint64_t)sel_.size()); j.set("scene",scenePath_.empty()?w_.sceneName:scenePath_);
-  j.set("dirty",dirty_); j.set("playing",playing_); j.set("paused",isPaused()); j.set("drawCalls",st.drawCalls); j.set("drawn",st.drawn); j.set("culled",st.culled); j.set("lights",st.lightsVisible);
+  j.set("dirty",dirty_); j.set("player",playerActive()); j.set("playerCamera",std::string(playerActive()?toString(rig_->mode()):"")); j.set("playing",playing_); j.set("paused",isPaused()); j.set("drawCalls",st.drawCalls); j.set("drawn",st.drawn); j.set("culled",st.culled); j.set("lights",st.lightsVisible);
   j.set("errors",Log::instance().errorCount()); j.set("warnings",Log::instance().warningCount()); j.set("revision",w_.revision()); return j; }
 void Editor::registerBuiltinPanels(){
   panels_["hierarchy"]=[this]{ return hierarchyJson(); }; panels_["inspector"]=[this]{ return inspectorJson(); }; panels_["assets"]=[this]{ return assetsJson(); };

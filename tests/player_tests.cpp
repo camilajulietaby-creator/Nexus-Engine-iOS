@@ -56,6 +56,17 @@ static void testMoveJumpCameras(){
   CHECK(ed.playerSetCamera("third")); CHECK(!ed.playerSetCamera("bogus")); CHECK(ed.playerJson()["camera"].asString()=="third");
   ed.stop(); CHECK(!ed.playerActive()); CHECK(near(E.pos(hero).z,0,.01f)&&near(E.pos(hero).y,.05f,.01f)); CHECK(w.hasComponent(hero,"Collider")&&w.hasComponent(hero,"Rigidbody")&&w.find(hero)->visible);
 }
+static void testAutoColliders(){
+  std::printf("player: automatic colliders on scenery\n");
+  Env E("pl_auto"); Editor& ed=E.ed; World& w=E.world;
+  ObjectId slab=w.create("Slab"); { Object* o=w.find(slab); o->mesh=MeshRendererC{}; } w.setLocal(slab,Transform{{0,-.5f,0},Quat{},{30,1,30}});     // visible mesh, NO collider
+  ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{0,.6f,0},Quat{},{1,1,1}});
+  CHECK(ed.play()); E.run(120); CHECK(E.pos(hero).y>-.05f&&E.pos(hero).y<.3f&&ed.playerJson()["grounded"].asBool()); ed.stop();        // stands on the slab
+  CHECK(!w.hasComponent(slab,"Collider")); CHECK(near(E.pos(hero).y,.6f,.01f));                                                          // the temporary collider is gone after Stop
+  CHECK(w.setProperty(hero,"Player","autoColliders",Json("off"))); CHECK(ed.play()); E.run(120); CHECK(E.pos(hero).y<-2.f); ed.stop();   // off: falls through
+  CHECK(w.setProperty(hero,"Player","autoColliders",Json("mesh"))); CHECK(ed.play()); E.run(120); CHECK(E.pos(hero).y>-.05f); ed.stop();
+  CHECK(!w.setProperty(hero,"Player","autoColliders",Json("bogus")));
+}
 static void testFitCollider(){
   std::printf("player: collider fitted to the model\n");
   Env E("pl_fit"); Editor& ed=E.ed; ObjectId hero=makeHero(E); if(!hero) return;
@@ -84,4 +95,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testMoveJumpCameras(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testMoveJumpCameras(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

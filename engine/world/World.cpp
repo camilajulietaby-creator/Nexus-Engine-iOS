@@ -101,6 +101,10 @@ static std::vector<ComponentSchema> buildSchemas(){
       c.props.push_back(p); }
     c.props.push_back(floatProp("cameraDistance","Camera distance (2nd / 3rd person)",.5f,50.f,[](const Object& o){ return o.player->cameraDistance; },[](Object& o,float f){ o.player->cameraDistance=f; }));
     c.props.push_back(floatProp("fovYDeg","Camera field of view (deg)",20.f,120.f,[](const Object& o){ return o.player->fovYDeg; },[](Object& o,float f){ o.player->fovYDeg=f; }));
+    { PropDef p; p.key="autoColliders"; p.label="Auto colliders on scenery while playing"; p.type=PropType::Enum; p.options={"off","box","mesh"};
+      p.get=[](const Object& o){ return Json(toString(o.player->autoColliders)); };
+      p.set=[](Object& o,const Json& j){ if(!j.isString()) return false; for(int i=0;i<3;i++) if(j.asString()==toString((PlayerAutoCollider)i)){ o.player->autoColliders=(PlayerAutoCollider)i; return true; } return false; };
+      c.props.push_back(p); }
     c.props.push_back(boolProp("hideBodyInFirstPerson","Hide body in first person",[](const Object& o){ return o.player->hideBodyInFirstPerson; },[](Object& o,bool b){ o.player->hideBodyInFirstPerson=b; }));
     v.push_back(std::move(c)); }
   { ComponentSchema c; c.name="Camera";

@@ -67,11 +67,13 @@ struct AnimatorC { std::string controller;                 // .nxcontroller (sta
 // The object's origin must be at its feet. A Collider / Rigidbody on the same object is removed for the Play session (the controller owns the capsule).
 enum class PlayerCameraMode:uint8_t { First, Second, Third };     // Second = in front of the player, looking back at it
 inline const char* toString(PlayerCameraMode m){ switch(m){ case PlayerCameraMode::First: return "first"; case PlayerCameraMode::Second: return "second"; case PlayerCameraMode::Third: return "third"; } return "third"; }
+enum class PlayerAutoCollider:uint8_t { Off, Box, Mesh };         // Play adds temporary static colliders to visible Model / Mesh objects that have none
+inline const char* toString(PlayerAutoCollider m){ switch(m){ case PlayerAutoCollider::Off: return "off"; case PlayerAutoCollider::Box: return "box"; case PlayerAutoCollider::Mesh: return "mesh"; } return "box"; }
 struct PlayerC { float walkSpeed=1.5f, runSpeed=4.f, jumpSpeed=5.f, turnSpeedDeg=540.f;   // m/s at 60% / 100% stick, jump take-off speed, body turn rate
                  bool autoFit=true; float radius=.3f, height=1.8f, stepOffset=.35f, slopeLimitDeg=45.f;   // autoFit: capsule from the model bounds
-                 PlayerCameraMode camera=PlayerCameraMode::Third; float cameraDistance=4.f, fovYDeg=65.f; bool hideBodyInFirstPerson=true;
+                 PlayerCameraMode camera=PlayerCameraMode::Third; float cameraDistance=4.f, fovYDeg=65.f; bool hideBodyInFirstPerson=true; PlayerAutoCollider autoColliders=PlayerAutoCollider::Box;
                  bool operator==(const PlayerC& o)const{ return walkSpeed==o.walkSpeed&&runSpeed==o.runSpeed&&jumpSpeed==o.jumpSpeed&&turnSpeedDeg==o.turnSpeedDeg&&autoFit==o.autoFit&&radius==o.radius&&height==o.height&&
-                   stepOffset==o.stepOffset&&slopeLimitDeg==o.slopeLimitDeg&&camera==o.camera&&cameraDistance==o.cameraDistance&&fovYDeg==o.fovYDeg&&hideBodyInFirstPerson==o.hideBodyInFirstPerson; } };
+                   stepOffset==o.stepOffset&&slopeLimitDeg==o.slopeLimitDeg&&camera==o.camera&&cameraDistance==o.cameraDistance&&fovYDeg==o.fovYDeg&&hideBodyInFirstPerson==o.hideBodyInFirstPerson&&autoColliders==o.autoColliders; } };
 
 // Scripts (Stage 8): the C# scripts attached to an object, in execution order. One entry = one script instance. `fields` holds only the values the user
 // changed from the script's defaults (JSON object: name -> value); the defaults themselves come from the script class (managed reflection).

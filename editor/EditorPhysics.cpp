@@ -37,6 +37,19 @@ bool Editor::fitColliderImpl(ObjectId id,std::string* err){
   if(shape=="capsule"){ float r=std::max(.001f,std::max(h.x,h.z)); w_.setProperty(id,"Collider","center",jv3(c)); w_.setProperty(id,"Collider","radius",Json(r)); w_.setProperty(id,"Collider","height",Json(std::max(h.y*2,r*2))); return true; }
   return fail("a '"+shape+"' collider follows the geometry on its own");
 }
+size_t Editor::addPlayColliders(){
+  PlayerAutoCollider mode=PlayerAutoCollider::Off; bool anyPlayer=false;
+  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->player&&w_.effectiveVisible(id)){ mode=o->player->autoColliders; anyPlayer=true; break; } }
+  if(!anyPlayer||mode==PlayerAutoCollider::Off) return 0;
+  size_t n=0, pending=0;
+  for(ObjectId id:w_.allIds()){
+    const Object* o=w_.find(id); if(!o||o->player||o->collider||o->rigidbody||o->animator||o->terrain||o->water||!(o->mesh||o->model)||!w_.effectiveVisible(id)) continue;
+    if(!w_.hasGeometry(id)){ pending++; continue; }
+    std::string e; if(!w_.addComponent(id,"Collider",&e)) continue;
+    w_.setProperty(id,"Collider","shape",Json(std::string(toString(mode)))); if(mode==PlayerAutoCollider::Box) fitColliderImpl(id,&e); n++; }
+  if(n) logInfo("player","auto colliders ("+std::string(toString(mode))+") added to "+std::to_string(n)+" scenery object(s) for this Play session");
+  if(pending) logWarn("player",std::to_string(pending)+" object(s) are still loading and got no automatic collider");
+  return n; }
 bool Editor::fitCollider(ObjectId id,std::string* err){
   if(!w_.contains(id)) { if(err)*err="unknown object"; return false; } if(!guardLocked(id,"Fit Collider")){ if(err)*err="object is locked"; return false; }
   beginGroup("Fit Collider"); touch(id); bool ok=fitColliderImpl(id,err); endGroup(); return ok; }
@@ -51,6 +64,7 @@ bool Editor::play(std::string* err){
   if(playing_) return true;
   w_.refreshTransforms(); playSnapshot_.clear(); for(ObjectId r:w_.roots()) for(auto& s:w_.captureSubtree(r)) playSnapshot_.push_back(std::move(s));
   playSettings_=w_.settings; playCamera_=w_.activeCamera; playUndo_=std::move(undo_); playRedo_=std::move(redo_); undo_.clear(); redo_.clear(); group_=Group{}; dirtyBeforePlay_=dirty_;
+  addPlayColliders();
   sim_=std::make_unique<phys::ScenePhysics>(w_,jobs_); if(terrain_) terrain_->bindPhysics(sim_.get()); std::string first; sim_->start(&first);
   { bool anyB=false; for(ObjectId id:w_.allIds()) if(const Object* o=w_.find(id)) if(o->buoyancy){ anyB=true; break; } if(anyB){ buoy_=std::make_unique<water::BuoyancySystem>(w_,&waterSystem()); buoy_->attach(*sim_); } }   // buoyancy forces run as a physics pre-step (Stage 9.4)
   { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")"); }

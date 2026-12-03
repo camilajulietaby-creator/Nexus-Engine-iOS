@@ -8,6 +8,10 @@ Press **Play** with a **Player** component in the scene and the editor becomes a
 3. Floors / walls need a **Collider** (no Rigidbody = static). A Collider or Rigidbody on the player itself is removed for the Play session (the controller owns the capsule) and comes back on Stop.
 4. Play (▶ in the top-right pill, or Physics tab). Stop (■ top-right) restores the scene exactly as it was.
 
+## Automatic floor (no collider setup)
+Player → **Auto colliders on scenery while playing** (default `box`): when Play starts, every visible Model / Mesh object that has no Collider, Rigidbody or Animator gets a temporary static collider (box fitted to its bounds, or `mesh` = exact geometry); Stop removes them. `off` = only the colliders you added yourself. Objects still loading at Play start are skipped (a warning goes to the Console).
+Manual tools: *Add component → Collider* now fits the box to the model; Physics tab → *Fit selected object's collider to its model* refits an existing one (undoable).
+
 ## Controls (play mode)
 * **Left joystick**: move. 0–60 % of the stick = 0 → walk speed, 60–100 % = walk → run speed (analog, so animation blends idle / walk / run).
 * **Drag anywhere else**: look around. **Pinch**: camera distance (2nd / 3rd person).

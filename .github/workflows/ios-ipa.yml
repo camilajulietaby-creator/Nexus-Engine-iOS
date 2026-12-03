@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   build-unsigned:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
@@ -40,7 +40,7 @@ jobs:
 
   sign-own-cert:
     needs: build-unsigned
-    runs-on: macos-latest
+    runs-on: macos-15
     env:
       IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
       IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}

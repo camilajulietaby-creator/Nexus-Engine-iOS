@@ -21,7 +21,7 @@ final class PropertyForm: UIStackView {
     let key = p.str("key"), type = p.str("type"), label = p.str("label").isEmpty ? key : p.str("label")
     let row = UIStackView(); row.axis = .horizontal; row.spacing = 8
     let l = UILabel(); l.text = label; l.font = .systemFont(ofSize: 13); l.setContentHuggingPriority(.required, for: .horizontal)
-    l.widthAnchor.constraint(equalToConstant: 120).isActive = true; row.addArrangedSubview(l)
+    l.widthAnchor.constraint(equalToConstant: 100).isActive = true; row.addArrangedSubview(l)
     let emit: (Any) -> Void = { [weak self] v in self?.onChange?(key, v) }
     switch type {
     case "bool":

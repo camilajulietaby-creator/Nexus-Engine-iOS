@@ -2,7 +2,7 @@ import UIKit
 import MetalKit
 import UniformTypeIdentifiers
 // Data-driven editor UI. UNVERIFIED: never compiled/run (no macOS/Xcode in the development sandbox).
-// Layout: top toolbar (tools, space, undo/redo, menus) · MTKView viewport (real Metal renderer + editor overlay) · bottom panel with tabs.
+// Layout ("Nexus Dock"): full-bleed MTKView viewport with floating tool pills; panels live in a dock with an icon rail (bottom sheet in portrait, side panel in landscape).
 // Every panel is rendered from JSON produced by the C++ editor core (Editor::panel); every user intent goes through bridge.perform().
 final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentPickerDelegate, UIGestureRecognizerDelegate {
   private var bridge: NXEditorBridge!
@@ -14,10 +14,8 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     ("terrain", "Terrain"), ("vegetation", "Vegetation"), ("water", "Water"), ("environment", "Environment"),
     ("optimization", "Optimization"), ("performance", "Performance"), ("profiler", "Profiler"), ("console", "Console")]
   private let tabIds = EditorViewController.allTabs.map { $0.id }
-  private lazy var tabs = UISegmentedControl(items: EditorViewController.allTabs.map { $0.title })
-  private let tabScroll = UIScrollView()
   private let scroll = UIScrollView(); private let form = PropertyForm()
-  private let status = UILabel(); private let toolbar = UIStackView()
+  private let status = UILabel()
   private var lastPanel = ""; private var lastTime = CACurrentMediaTime(); private var lastRefresh = 0.0
   private var dragGrabbed = false; private var lastPan = CGPoint.zero
 
@@ -28,52 +26,183 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     guard let b = NXEditorBridge(view: mtk, projectPath: docs) else { fatalError("Metal device unavailable") }
     bridge = b
     mtk.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(mtk)
-    setupToolbar(); setupPanel(); setupGestures(); layout()
     form.onChange = { [weak self] k, v in self?.propertyChanged(k, v) }
+    setupToolbar(); setupPanel(); setupGestures(); layout()
   }
   override var prefersStatusBarHidden: Bool { true }
 
-  // MARK: layout
+  // MARK: layout ("Nexus Dock")
+  // Portrait: viewport on top, the dock is a bottom sheet with 3 detents (peek / half / full) and an icon rail. Landscape: viewport on the left,
+  // dock on the right with a vertical icon rail. Tools and undo/redo float over the viewport (no toolbar row), status is a small overlay.
+  private static let symbols: [String: String] = [
+    "hierarchy": "list.bullet.indent", "inspector": "slider.horizontal.3", "assets": "folder", "materials": "paintpalette", "scene": "cube.transparent",
+    "physics": "arrow.down.to.line", "animation": "figure.walk", "scripting": "chevron.left.forwardslash.chevron.right", "navigation": "map",
+    "audio": "speaker.wave.2", "particles": "sparkles", "terrain": "mountain.2", "vegetation": "leaf", "water": "drop", "environment": "cloud.sun",
+    "optimization": "bolt", "performance": "speedometer", "profiler": "chart.xyaxis.line", "console": "terminal"]
+  private let dock = UIView(); private let rail = UIScrollView(); private let railStack = UIStackView()
+  private let titleLabel = UILabel(); private let grabber = UIView(); private let grabberBar = UIView()
+  private let toolsPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+  private let actionsPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+  private let toolsBar = UIStackView(); private let actionsBar = UIStackView()
+  private var railButtons: [UIButton] = []; private var toolButtons: [String: UIButton] = [:]
+  private var selectedTab = 0; private var detent = 1; private var detentBeforeKeyboard: Int? = nil
+  private var landscape: Bool? = nil; private var panStartHeight: CGFloat = 0
+  private var portraitC: [NSLayoutConstraint] = [], landscapeC: [NSLayoutConstraint] = []
+  private var dockHeight: NSLayoutConstraint!, viewportInset: NSLayoutConstraint!
+
   private func layout() {
-    for v in [toolbar, tabScroll, scroll, status] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+    for v in [dock, toolsPill, actionsPill, status] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+    for v in [grabber, rail, titleLabel, scroll] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; dock.addSubview(v) }
+    grabberBar.translatesAutoresizingMaskIntoConstraints = false; grabberBar.backgroundColor = .tertiaryLabel; grabberBar.layer.cornerRadius = 2; grabber.addSubview(grabberBar)
+    rail.addSubview(railStack); railStack.translatesAutoresizingMaskIntoConstraints = false
+    dock.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.97); dock.layer.cornerRadius = 14
     let g = view.safeAreaLayoutGuide
-    NSLayoutConstraint.activate([
-      toolbar.topAnchor.constraint(equalTo: g.topAnchor), toolbar.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), toolbar.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8),
-      mtk.topAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: 4), mtk.leadingAnchor.constraint(equalTo: view.leadingAnchor), mtk.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      mtk.bottomAnchor.constraint(equalTo: tabScroll.topAnchor, constant: -4), mtk.heightAnchor.constraint(greaterThanOrEqualTo: view.heightAnchor, multiplier: 0.35),
-      tabScroll.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), tabScroll.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8), tabScroll.heightAnchor.constraint(equalToConstant: 34),
-      tabs.topAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.topAnchor), tabs.bottomAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.bottomAnchor),
-      tabs.leadingAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.leadingAnchor), tabs.trailingAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.trailingAnchor),
-      tabs.heightAnchor.constraint(equalTo: tabScroll.frameLayoutGuide.heightAnchor),
-      scroll.topAnchor.constraint(equalTo: tabScroll.bottomAnchor, constant: 4), scroll.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), scroll.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8),
-      scroll.heightAnchor.constraint(equalTo: view.heightAnchor, multiplier: 0.34),
-      status.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 2), status.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8),
-      status.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8), status.bottomAnchor.constraint(equalTo: g.bottomAnchor),
+    dockHeight = dock.heightAnchor.constraint(equalToConstant: 300)
+    viewportInset = mtk.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -300)
+    let scrollBottomP = scroll.bottomAnchor.constraint(equalTo: g.bottomAnchor); scrollBottomP.priority = .defaultHigh
+    NSLayoutConstraint.activate([   // common
+      mtk.topAnchor.constraint(equalTo: view.topAnchor), mtk.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      toolsPill.topAnchor.constraint(equalTo: g.topAnchor, constant: 6), toolsPill.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8),
+      actionsPill.topAnchor.constraint(equalTo: g.topAnchor, constant: 6), actionsPill.trailingAnchor.constraint(equalTo: mtk.trailingAnchor, constant: -8),
+      status.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), status.bottomAnchor.constraint(equalTo: mtk.bottomAnchor, constant: -6),
+      status.trailingAnchor.constraint(lessThanOrEqualTo: mtk.trailingAnchor, constant: -8),
+      railStack.topAnchor.constraint(equalTo: rail.contentLayoutGuide.topAnchor), railStack.bottomAnchor.constraint(equalTo: rail.contentLayoutGuide.bottomAnchor),
+      railStack.leadingAnchor.constraint(equalTo: rail.contentLayoutGuide.leadingAnchor), railStack.trailingAnchor.constraint(equalTo: rail.contentLayoutGuide.trailingAnchor),
       form.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor), form.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
       form.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor), form.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-      form.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)])
+      form.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+      grabberBar.centerXAnchor.constraint(equalTo: grabber.centerXAnchor), grabberBar.centerYAnchor.constraint(equalTo: grabber.centerYAnchor),
+      grabberBar.widthAnchor.constraint(equalToConstant: 40), grabberBar.heightAnchor.constraint(equalToConstant: 4)])
+    portraitC = [
+      mtk.trailingAnchor.constraint(equalTo: view.trailingAnchor), viewportInset,
+      dock.leadingAnchor.constraint(equalTo: view.leadingAnchor), dock.trailingAnchor.constraint(equalTo: view.trailingAnchor), dock.bottomAnchor.constraint(equalTo: view.bottomAnchor), dockHeight,
+      grabber.topAnchor.constraint(equalTo: dock.topAnchor), grabber.centerXAnchor.constraint(equalTo: dock.centerXAnchor), grabber.widthAnchor.constraint(equalToConstant: 140), grabber.heightAnchor.constraint(equalToConstant: 14),
+      rail.topAnchor.constraint(equalTo: grabber.bottomAnchor, constant: 2), rail.leadingAnchor.constraint(equalTo: dock.leadingAnchor, constant: 6),
+      rail.trailingAnchor.constraint(equalTo: dock.trailingAnchor, constant: -6), rail.heightAnchor.constraint(equalToConstant: 40),
+      railStack.heightAnchor.constraint(equalTo: rail.frameLayoutGuide.heightAnchor),
+      titleLabel.topAnchor.constraint(equalTo: rail.bottomAnchor, constant: 2), titleLabel.leadingAnchor.constraint(equalTo: dock.leadingAnchor, constant: 12),
+      titleLabel.trailingAnchor.constraint(equalTo: dock.trailingAnchor, constant: -12), titleLabel.heightAnchor.constraint(equalToConstant: 18),
+      scroll.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2), scroll.leadingAnchor.constraint(equalTo: dock.leadingAnchor, constant: 8),
+      scroll.trailingAnchor.constraint(equalTo: dock.trailingAnchor, constant: -8), scrollBottomP]
+    let scrollBottomL = scroll.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -4); scrollBottomL.priority = .defaultHigh
+    landscapeC = [
+      dock.topAnchor.constraint(equalTo: view.topAnchor), dock.bottomAnchor.constraint(equalTo: view.bottomAnchor), dock.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      dock.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.5),
+      mtk.trailingAnchor.constraint(equalTo: dock.leadingAnchor), mtk.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      rail.leadingAnchor.constraint(equalTo: dock.leadingAnchor, constant: 4), rail.topAnchor.constraint(equalTo: dock.topAnchor, constant: 6),
+      rail.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -4), rail.widthAnchor.constraint(equalToConstant: 46),
+      railStack.widthAnchor.constraint(equalTo: rail.frameLayoutGuide.widthAnchor),
+      titleLabel.topAnchor.constraint(equalTo: g.topAnchor, constant: 4), titleLabel.leadingAnchor.constraint(equalTo: rail.trailingAnchor, constant: 8),
+      titleLabel.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8), titleLabel.heightAnchor.constraint(equalToConstant: 18),
+      scroll.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2), scroll.leadingAnchor.constraint(equalTo: rail.trailingAnchor, constant: 8),
+      scroll.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8), scrollBottomL]
+    let pan = UIPanGestureRecognizer(target: self, action: #selector(onDockPan(_:))); grabber.addGestureRecognizer(pan)
+    let tap = UITapGestureRecognizer(target: self, action: #selector(onGrabberTap)); grabber.addGestureRecognizer(tap)
+    NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(keyboardHidden(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+    selectTab(0); applyLayout(view.bounds.width > view.bounds.height)
+  }
+  private func applyLayout(_ ls: Bool) {
+    if landscape == ls { return }
+    landscape = ls
+    NSLayoutConstraint.deactivate(ls ? portraitC : landscapeC); NSLayoutConstraint.activate(ls ? landscapeC : portraitC)
+    railStack.axis = ls ? .vertical : .horizontal; grabber.isHidden = ls
+    dock.layer.maskedCorners = ls ? [.layerMinXMinYCorner, .layerMinXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+    updateDetent(animated: false)
+  }
+  override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); applyLayout(view.bounds.width > view.bounds.height) }
+  override func viewSafeAreaInsetsDidChange() { super.viewSafeAreaInsetsDidChange(); updateDetent(animated: false) }
+
+  private func detentHeight(_ d: Int) -> CGFloat {
+    let b = view.safeAreaInsets.bottom, h = view.bounds.height
+    switch d { case 0: return 76 + b; case 1: return max(260, h * 0.42); default: return h * 0.84 }
+  }
+  private func updateDetent(animated: Bool) {
+    guard landscape == false else { return }
+    dockHeight.constant = detentHeight(detent)
+    viewportInset.constant = -detentHeight(detent == 2 ? 1 : detent)   // full detent overlays the viewport instead of shrinking it to nothing
+    if animated { UIView.animate(withDuration: 0.25) { self.view.layoutIfNeeded() } } else { view.layoutIfNeeded() }
+  }
+  @objc private func onGrabberTap() { detent = detent == 1 ? 2 : 1; updateDetent(animated: true) }
+  @objc private func onDockPan(_ g: UIPanGestureRecognizer) {
+    switch g.state {
+    case .began: panStartHeight = dockHeight.constant
+    case .changed:
+      dockHeight.constant = min(max(panStartHeight - g.translation(in: view).y, detentHeight(0)), view.bounds.height * 0.9); view.layoutIfNeeded()
+    case .ended, .cancelled:
+      let projected = dockHeight.constant - g.velocity(in: view).y * 0.15   // a flick carries to the next detent
+      detent = (0...2).min { abs(detentHeight($0) - projected) < abs(detentHeight($1) - projected) } ?? 1
+      updateDetent(animated: true)
+    default: break
+    }
+  }
+  @objc private func keyboardChanged(_ n: Notification) {
+    guard let end = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+    let overlap = max(0, view.bounds.maxY - end.minY)
+    scroll.contentInset.bottom = overlap; scroll.verticalScrollIndicatorInsets.bottom = overlap
+    if landscape == false, overlap > 0, detent < 2 { detentBeforeKeyboard = detent; detent = 2; updateDetent(animated: true) }
+  }
+  @objc private func keyboardHidden(_ n: Notification) {
+    scroll.contentInset.bottom = 0; scroll.verticalScrollIndicatorInsets.bottom = 0
+    if let d = detentBeforeKeyboard { detent = d; detentBeforeKeyboard = nil; updateDetent(animated: true) }
+  }
+
+  private func buildRail() {
+    railStack.spacing = 4; rail.showsHorizontalScrollIndicator = false; rail.showsVerticalScrollIndicator = false
+    for (i, t) in EditorViewController.allTabs.enumerated() {
+      let b = UIButton(type: .system)
+      b.setImage(UIImage(systemName: EditorViewController.symbols[t.id] ?? "square") ?? UIImage(systemName: "square"), for: .normal)
+      b.accessibilityLabel = t.title; b.layer.cornerRadius = 8
+      b.widthAnchor.constraint(equalToConstant: 42).isActive = true; b.heightAnchor.constraint(equalToConstant: 38).isActive = true
+      b.addAction(UIAction { [weak self] _ in self?.tapTab(i) }, for: .touchUpInside)
+      railButtons.append(b); railStack.addArrangedSubview(b)
+    }
+  }
+  /// Tapping an icon selects the panel; tapping it again collapses the dock to the peek height, and any tap while collapsed re-opens it.
+  private func tapTab(_ i: Int) {
+    if landscape == false {
+      if detent == 0 { detent = 1 } else if i == selectedTab { detent = 0 }
+      updateDetent(animated: true)
+    }
+    selectTab(i)
+  }
+  private func selectTab(_ i: Int) {
+    selectedTab = i
+    for (k, b) in railButtons.enumerated() { b.tintColor = k == i ? .systemBlue : .secondaryLabel; b.backgroundColor = k == i ? UIColor.systemBlue.withAlphaComponent(0.18) : .clear }
+    titleLabel.text = EditorViewController.allTabs[i].title.uppercased()
+    if railButtons.indices.contains(i) { rail.scrollRectToVisible(railButtons[i].frame.insetBy(dx: -30, dy: -30), animated: true) }
+    lastPanel = ""; scroll.setContentOffset(.zero, animated: false); refreshPanel(force: true)
   }
   private func setupPanel() {
-    tabs.translatesAutoresizingMaskIntoConstraints = false; tabs.apportionsSegmentWidthsByContent = true; tabScroll.showsHorizontalScrollIndicator = false; tabScroll.addSubview(tabs)
-    tabs.selectedSegmentIndex = 0; tabs.addAction(UIAction { [weak self] _ in self?.lastPanel = ""; self?.refreshPanel(force: true) }, for: .valueChanged)
     form.translatesAutoresizingMaskIntoConstraints = false; scroll.addSubview(form); scroll.keyboardDismissMode = .interactive
-    status.font = .monospacedSystemFont(ofSize: 10, weight: .regular); status.textColor = .secondaryLabel
+    status.font = .monospacedSystemFont(ofSize: 10, weight: .regular); status.textColor = .white; status.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+    status.layer.cornerRadius = 6; status.clipsToBounds = true
+    titleLabel.font = .systemFont(ofSize: 11, weight: .semibold); titleLabel.textColor = .secondaryLabel
+    buildRail()
   }
   private func setupToolbar() {
-    toolbar.axis = .horizontal; toolbar.spacing = 6; toolbar.distribution = .fillProportionally
+    for bar in [toolsBar, actionsBar] { bar.axis = .horizontal; bar.spacing = 2; bar.translatesAutoresizingMaskIntoConstraints = false }
     for (t, sym) in [("select", "cursorarrow"), ("move", "arrow.up.and.down.and.arrow.left.and.right"), ("rotate", "arrow.triangle.2.circlepath"), ("scale", "arrow.up.left.and.arrow.down.right")] {
-      toolbar.addArrangedSubview(iconButton(sym) { [weak self] in _ = self?.bridge.perform("tool.set", args: toJSON(["tool": t])) })
+      let b = iconButton(sym) { [weak self] in _ = self?.bridge.perform("tool.set", args: toJSON(["tool": t])) }
+      toolButtons[t] = b; toolsBar.addArrangedSubview(b)
     }
-    toolbar.addArrangedSubview(iconButton("globe") { [weak self] in
+    toolsBar.addArrangedSubview(iconButton("globe") { [weak self] in
       let cur = parseJSON(self?.bridge.panelJSON("toolbar") ?? "").str("space"); _ = self?.bridge.perform("space.set", args: toJSON(["space": cur == "global" ? "local" : "global"])) })
-    toolbar.addArrangedSubview(iconButton("arrow.uturn.backward") { [weak self] in _ = self?.bridge.perform("edit.undo", args: "{}") })
-    toolbar.addArrangedSubview(iconButton("arrow.uturn.forward") { [weak self] in _ = self?.bridge.perform("edit.redo", args: "{}") })
-    let menuButton = UIButton(type: .system); menuButton.setImage(UIImage(systemName: "line.3.horizontal"), for: .normal); menuButton.showsMenuAsPrimaryAction = true
+    actionsBar.addArrangedSubview(iconButton("arrow.uturn.backward") { [weak self] in _ = self?.bridge.perform("edit.undo", args: "{}") })
+    actionsBar.addArrangedSubview(iconButton("arrow.uturn.forward") { [weak self] in _ = self?.bridge.perform("edit.redo", args: "{}") })
+    let menuButton = iconButton("line.3.horizontal") {}; menuButton.showsMenuAsPrimaryAction = true
     menuButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in done(self?.buildMenus() ?? []) }])
-    toolbar.addArrangedSubview(menuButton)
+    actionsBar.addArrangedSubview(menuButton)
+    for (pill, bar) in [(toolsPill, toolsBar), (actionsPill, actionsBar)] {
+      pill.overrideUserInterfaceStyle = .dark; pill.layer.cornerRadius = 12; pill.clipsToBounds = true; pill.contentView.addSubview(bar)
+      NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: pill.contentView.topAnchor, constant: 2), bar.bottomAnchor.constraint(equalTo: pill.contentView.bottomAnchor, constant: -2),
+        bar.leadingAnchor.constraint(equalTo: pill.contentView.leadingAnchor, constant: 4), bar.trailingAnchor.constraint(equalTo: pill.contentView.trailingAnchor, constant: -4)])
+    }
   }
   private func iconButton(_ symbol: String, _ action: @escaping () -> Void) -> UIButton {
-    let b = UIButton(type: .system); b.setImage(UIImage(systemName: symbol), for: .normal); b.addAction(UIAction { _ in action() }, for: .touchUpInside); return b
+    let b = UIButton(type: .system); b.setImage(UIImage(systemName: symbol), for: .normal); b.tintColor = .white
+    b.widthAnchor.constraint(equalToConstant: 38).isActive = true; b.heightAnchor.constraint(equalToConstant: 34).isActive = true
+    b.addAction(UIAction { _ in action() }, for: .touchUpInside); return b
   }
   /// Menus come from Editor::menus() (File/Edit/Create/Play/View); actions that need a file picker are intercepted here.
   private func buildMenus() -> [UIMenuElement] {
@@ -143,8 +272,9 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private var isEditingField: Bool { form.arrangedSubviews.contains { ($0 as? UIStackView)?.arrangedSubviews.contains { $0.isFirstResponder } ?? false } }
   private func refreshPanel(force: Bool) {
     let st = parseJSON(bridge.panelJSON("status"))
-    status.text = "objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings")))"
-    let id = tabIds[tabs.selectedSegmentIndex]; let json = bridge.panelJSON(id) ?? ""
+    status.text = " objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings"))) "
+    let curTool = parseJSON(bridge.panelJSON("toolbar")).str("tool"); for (t, b) in toolButtons { b.tintColor = t == curTool ? .systemBlue : .white }
+    let id = tabIds[selectedTab]; let json = bridge.panelJSON(id) ?? ""
     if !force && (json == lastPanel || isEditingField) { return }
     lastPanel = json; let p = parseJSON(json); form.clear()
     switch id {

@@ -303,7 +303,7 @@ static void testRobustness(){
     for(int i=0;i<150;i++){ ShapeDesc s; int k=i%3; if(k==0) s=sphere(rnd(.2f,.5f)); else if(k==1) s=box({rnd(.2f,.5f),rnd(.2f,.5f),rnd(.2f,.5f)}); else s=capsule(rnd(.15f,.3f),rnd(.8f,1.4f));
       BodyDesc d; d.shape=s; d.position={rnd(-7,7),rnd(1,20),rnd(-7,7)}; d.rotation=Quat::fromAxisAngle({rnd(-1,1),rnd(-1,1),rnd(-1,1)},rnd(0,3)); d.linearVelocity={rnd(-5,5),rnd(-5,5),rnd(-5,5)}; d.mass=rnd(.5f,5.f); d.material={rnd(.1f,.9f),rnd(0,.5f)}; hs.push_back(w.create(d)); }
     bool ok=true; for(int i=0;i<60*12;i++){ w.step(); if(i%30==0) for(auto h:hs){ Vec3 p,v; Quat q; w.pose(h,p,q); w.linearVelocity(h,v); if(!finite3(p)||!finite3(v)||std::fabs(p.x)>11.5f||std::fabs(p.z)>11.5f||p.y<-.5f||p.y>40.f) ok=false; } }
-    CHECK(ok); int slow=0; for(auto h:hs){ Vec3 v; w.linearVelocity(h,v); if(length(v)<.3f) slow++; } CHECK(slow>=140); }
+    CHECK(ok); int slow=0; for(auto h:hs){ Vec3 v; w.linearVelocity(h,v); if(length(v)<.3f) slow++; } std::printf("  pile after 12 s: %d / 150 bodies slower than 0.3 m/s\n",slow); CHECK(slow>=140); }
   // deep initial penetration is resolved without explosion
   { PhysicsWorld w; addStaticPlane(w); BodyHandle b=addBody(w,box({.5f,.5f,.5f}),{0,-.3f,0}); run(w,2.f); Vec3 p=posOf(w,b),v; w.linearVelocity(b,v); CHECK(p.y>0&&p.y<1.2f&&length(v)<5.f); }
   { PhysicsWorld w; BodyHandle a=addBody(w,box({.5f,.5f,.5f}),{0,0,0}),b=addBody(w,box({.5f,.5f,.5f}),{0,0,0}); (void)a; (void)b; w.settings.gravity={}; run(w,1.f); CHECK(finite3(posOf(w,a))&&finite3(posOf(w,b))); }   // exactly coincident boxes

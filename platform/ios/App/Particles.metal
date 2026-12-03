@@ -18,7 +18,7 @@ vertex ParticleOut vs_particle(uint vid [[vertex_id]], uint iid [[instance_id]],
   float3 world = I.pos + P.right.xyz * r.x + P.up.xyz * r.y;
   ParticleOut o; o.position = P.viewProj * float4(world, 1.0);
   float2 uv = c * 0.5 + 0.5; uv.y = 1.0 - uv.y;
-  float cols = P.sheet.x, rows = P.sheet.y; float f = floor(I.frame);
+  float cols = P.sheet.x; float f = floor(I.frame);
   float cx = fmod(f, cols), cy = floor(f / cols);
   o.uv = (float2(cx, cy) + uv) * float2(P.sheet.z, P.sheet.w);
   o.color = I.color; return o;

@@ -7,8 +7,15 @@ import UniformTypeIdentifiers
 final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentPickerDelegate, UIGestureRecognizerDelegate {
   private var bridge: NXEditorBridge!
   private let mtk = MTKView()
-  private let tabs = UISegmentedControl(items: ["Hierarchy", "Inspector", "Assets", "Materials", "Scene", "Physics", "Console"])
-  private let tabIds = ["hierarchy", "inspector", "assets", "materials", "scene", "physics", "console"]
+  // Every editor panel of the C++ core has a tab. The first 7 have dedicated builders; the rest use GenericPanels (stats + quick actions).
+  private static let allTabs: [(id: String, title: String)] = [
+    ("hierarchy", "Hierarchy"), ("inspector", "Inspector"), ("assets", "Assets"), ("materials", "Materials"), ("scene", "Scene"), ("physics", "Physics"),
+    ("animation", "Animation"), ("scripting", "Scripting"), ("navigation", "Navigation"), ("audio", "Audio"), ("particles", "Particles"),
+    ("terrain", "Terrain"), ("vegetation", "Vegetation"), ("water", "Water"), ("environment", "Environment"),
+    ("optimization", "Optimization"), ("performance", "Performance"), ("profiler", "Profiler"), ("console", "Console")]
+  private let tabIds = EditorViewController.allTabs.map { $0.id }
+  private lazy var tabs = UISegmentedControl(items: EditorViewController.allTabs.map { $0.title })
+  private let tabScroll = UIScrollView()
   private let scroll = UIScrollView(); private let form = PropertyForm()
   private let status = UILabel(); private let toolbar = UIStackView()
   private var lastPanel = ""; private var lastTime = CACurrentMediaTime(); private var lastRefresh = 0.0
@@ -28,14 +35,17 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
 
   // MARK: layout
   private func layout() {
-    for v in [toolbar, tabs, scroll, status] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+    for v in [toolbar, tabScroll, scroll, status] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
     let g = view.safeAreaLayoutGuide
     NSLayoutConstraint.activate([
       toolbar.topAnchor.constraint(equalTo: g.topAnchor), toolbar.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), toolbar.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8),
       mtk.topAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: 4), mtk.leadingAnchor.constraint(equalTo: view.leadingAnchor), mtk.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      mtk.bottomAnchor.constraint(equalTo: tabs.topAnchor, constant: -4), mtk.heightAnchor.constraint(greaterThanOrEqualTo: view.heightAnchor, multiplier: 0.35),
-      tabs.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), tabs.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8),
-      scroll.topAnchor.constraint(equalTo: tabs.bottomAnchor, constant: 4), scroll.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), scroll.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8),
+      mtk.bottomAnchor.constraint(equalTo: tabScroll.topAnchor, constant: -4), mtk.heightAnchor.constraint(greaterThanOrEqualTo: view.heightAnchor, multiplier: 0.35),
+      tabScroll.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), tabScroll.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8), tabScroll.heightAnchor.constraint(equalToConstant: 34),
+      tabs.topAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.topAnchor), tabs.bottomAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.bottomAnchor),
+      tabs.leadingAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.leadingAnchor), tabs.trailingAnchor.constraint(equalTo: tabScroll.contentLayoutGuide.trailingAnchor),
+      tabs.heightAnchor.constraint(equalTo: tabScroll.frameLayoutGuide.heightAnchor),
+      scroll.topAnchor.constraint(equalTo: tabScroll.bottomAnchor, constant: 4), scroll.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), scroll.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8),
       scroll.heightAnchor.constraint(equalTo: view.heightAnchor, multiplier: 0.34),
       status.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 2), status.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8),
       status.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -8), status.bottomAnchor.constraint(equalTo: g.bottomAnchor),
@@ -44,6 +54,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       form.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)])
   }
   private func setupPanel() {
+    tabs.translatesAutoresizingMaskIntoConstraints = false; tabs.apportionsSegmentWidthsByContent = true; tabScroll.showsHorizontalScrollIndicator = false; tabScroll.addSubview(tabs)
     tabs.selectedSegmentIndex = 0; tabs.addAction(UIAction { [weak self] _ in self?.lastPanel = ""; self?.refreshPanel(force: true) }, for: .valueChanged)
     form.translatesAutoresizingMaskIntoConstraints = false; scroll.addSubview(form); scroll.keyboardDismissMode = .interactive
     status.font = .monospacedSystemFont(ofSize: 10, weight: .regular); status.textColor = .secondaryLabel
@@ -143,8 +154,23 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     case "materials": buildMaterials(p)
     case "scene": buildScene(p)
     case "physics": buildPhysics(p)
-    default: buildConsole(p)
+    case "console": buildConsole(p)
+    default: buildGeneric(id, p)
     }
+  }
+  /// Remaining panels: quick-action buttons (GenericPanels.quick) followed by every value of the panel JSON, so nothing the core reports is hidden.
+  private func buildGeneric(_ id: String, _ p: JSONObject) {
+    if p.bool("ok") == false, !p.str("error").isEmpty { form.note(p.str("error"), color: .systemRed) }
+    for q in GenericPanels.quick(id) {
+      _ = form.button(q.title) { [weak self] in
+        guard let self = self else { return }
+        if let key = q.askKey {
+          self.promptName(q.title, q.placeholder) { v in var a = q.args; a[key] = q.askNumber ? (Double(v) ?? 0) : v; self.act(q.action, a) }
+        } else { self.act(q.action, q.args) }
+      }
+    }
+    if let n = GenericPanels.note(id) { form.note(n) }
+    GenericPanels.render(p, into: form)
   }
   private func act(_ a: String, _ args: JSONObject = [:]) { report(bridge.perform(a, args: toJSON(args))) }
   private func buildHierarchy(_ p: JSONObject) {

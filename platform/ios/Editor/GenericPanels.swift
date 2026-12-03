@@ -1,0 +1,107 @@
+import UIKit
+// Generic rendering + quick actions for the editor panels that have no dedicated builder (animation, scripting, navigation, audio, particles,
+// terrain, vegetation, water, environment, optimization, performance, profiler). UNVERIFIED on device: compiled in CI only.
+struct QuickAction {
+  let title: String, action: String; var args: JSONObject = [:]
+  var askKey: String? = nil, placeholder: String = "", askNumber = false
+}
+enum GenericPanels {
+  private static func q(_ t: String, _ a: String, _ args: JSONObject = [:]) -> QuickAction { QuickAction(title: t, action: a, args: args) }
+  private static func ask(_ t: String, _ a: String, key: String, placeholder: String, number: Bool = false) -> QuickAction {
+    QuickAction(title: t, action: a, askKey: key, placeholder: placeholder, askNumber: number)
+  }
+  static func note(_ id: String) -> String? {
+    switch id {
+    case "scripting": return "C# scripts build in the editor core, but there is no .NET runtime on iOS: scripts do not execute on the device."
+    case "navigation", "audio", "particles": return "Play (Physics tab) is required for runtime-only actions; selection-based actions use the selected object."
+    case "optimization": return "Antialiasing: FXAA only (MSAA/TAA are not implemented)."
+    default: return nil
+    }
+  }
+  static func quick(_ id: String) -> [QuickAction] {
+    switch id {
+    case "animation":
+      return [q("Toggle animation preview", "anim.preview"), q("Toggle skeleton overlay", "anim.skeletons"), q("Toggle all skeletons", "anim.allSkeletons"),
+              q("Toggle animation event log", "anim.logEvents"), q("Add Animator to selection", "anim.addAnimator"), q("Create test character", "anim.testCharacter"),
+              q("Pause / resume animation", "anim.pause"), q("Back to controller", "anim.stopDirect"),
+              q("Speed ×0.5", "anim.speed", ["value": 0.5]), q("Speed ×1", "anim.speed", ["value": 1.0]), q("Speed ×2", "anim.speed", ["value": 2.0]),
+              q("Global time scale ×1", "anim.timeScale", ["value": 1.0]), q("Global time scale ×0.25", "anim.timeScale", ["value": 0.25])]
+    case "scripting":
+      return [q("Build scripts", "script.build"), q("Build + reload scripts", "script.reload"), q("Keep runtime script values", "script.captureRuntime"),
+              ask("New script…", "script.create", key: "name", placeholder: "MyScript")]
+    case "navigation": return [q("Bake navmesh (check)", "nav.bake")]
+    case "audio":
+      return [q("Master volume 0", "audio.master", ["value": 0.0]), q("Master volume 0.5", "audio.master", ["value": 0.5]), q("Master volume 1", "audio.master", ["value": 1.0]),
+              q("Play selected audio source", "audio.play"), q("Stop selected audio source", "audio.stop")]
+    case "particles":
+      return ["fire", "smoke", "explosion", "sparks", "magic", "rain", "dust"].map { q("Preset: \($0) (selection)", "particles.preset", ["preset": $0]) }
+        + [q("Toggle particle preview", "particles.preview"), q("Burst 30 (selection)", "particles.burst", ["count": 30]),
+           q("Play emitter", "particles.play"), q("Stop emitter", "particles.stop")]
+    case "terrain":
+      return [q("Create terrain", "terrain.create"), q("Generate terrain", "terrain.generate"), q("Add terrain collider", "terrain.collider"),
+              q("Paint by rules", "terrain.rules"), q("Save terrain", "terrain.save"), q("Reload terrain", "terrain.reload")]
+    case "vegetation":
+      return [q("Add vegetation layer (selection)", "vegetation.add"), q("Wind on", "vegetation.wind", ["enabled": true]), q("Wind off", "vegetation.wind", ["enabled": false]),
+              q("Wind strength 0", "vegetation.wind", ["strength": 0.0]), q("Wind strength 1", "vegetation.wind", ["strength": 1.0]), q("Wind strength 2", "vegetation.wind", ["strength": 2.0])]
+    case "water": return [q("Add water body (selection)", "water.add"), q("Add buoyancy (selection)", "buoyancy.add")]
+    case "environment":
+      return [q("Add environment (selection)", "environment.add"), q("Toggle environment preview", "environment.preview"), q("Trigger lightning", "environment.lightning")]
+        + ["clear", "cloudy", "overcast", "rain", "storm", "snow", "fog"].map { q("Weather: \($0)", "environment.weather", ["weather": $0, "seconds": 3.0]) }
+        + [0.0, 6.0, 12.0, 18.0].map { q("Time of day \(Int($0)):00", "environment.time", ["hours": $0]) }
+    case "optimization":
+      return [q("Occlusion culling on", "render.optimize", ["occlusion": true]), q("Occlusion culling off", "render.optimize", ["occlusion": false]),
+              q("BVH on", "render.optimize", ["bvh": true]), q("BVH off", "render.optimize", ["bvh": false]),
+              q("LOD on", "render.optimize", ["lod": true]), q("LOD off", "render.optimize", ["lod": false]),
+              q("Texture streaming on", "render.optimize", ["streaming": true]), q("Texture streaming off", "render.optimize", ["streaming": false]),
+              q("Antialiasing: none", "render.optimize", ["antiAliasing": "none"]), q("Antialiasing: FXAA", "render.optimize", ["antiAliasing": "fxaa"]),
+              q("FXAA quality low", "render.optimize", ["aaQuality": "low"]), q("FXAA quality medium", "render.optimize", ["aaQuality": "medium"]), q("FXAA quality high", "render.optimize", ["aaQuality": "high"]),
+              q("Render scale 1.0", "render.optimize", ["renderScale": 1.0]), q("Render scale 0.75", "render.optimize", ["renderScale": 0.75]), q("Render scale 0.5", "render.optimize", ["renderScale": 0.5]),
+              q("Dynamic resolution on", "render.optimize", ["dynamicResolution": true]), q("Dynamic resolution off", "render.optimize", ["dynamicResolution": false])]
+    case "performance":
+      return [q("Profile: balanced", "performance.profile", ["profile": "balanced"]), q("Profile: quality", "performance.profile", ["profile": "quality"]),
+              q("Profile: performance", "performance.profile", ["profile": "performance"]),
+              q("Governor on", "performance.configure", ["enabled": true]), q("Governor off", "performance.configure", ["enabled": false]),
+              q("Preferred 30 fps", "performance.configure", ["preferredFps": 30]), q("Preferred 60 fps", "performance.configure", ["preferredFps": 60]),
+              q("Simulate thermal: nominal", "performance.device", ["thermal": "nominal"]), q("Simulate thermal: fair", "performance.device", ["thermal": "fair"]),
+              q("Simulate thermal: serious", "performance.device", ["thermal": "serious"]), q("Simulate thermal: critical", "performance.device", ["thermal": "critical"]),
+              q("Simulate low power on", "performance.device", ["lowPower": true]), q("Simulate low power off", "performance.device", ["lowPower": false])]
+    case "profiler":
+      return [q("Profiler on", "profiler.configure", ["enabled": true]), q("Profiler off", "profiler.configure", ["enabled": false]),
+              q("Reset counters", "profiler.configure", ["reset": true]),
+              q("Target 30 fps", "profiler.configure", ["targetFps": 30]), q("Target 60 fps", "profiler.configure", ["targetFps": 60]), q("Target 120 fps", "profiler.configure", ["targetFps": 120])]
+    default: return []
+    }
+  }
+
+  // MARK: JSON → rows
+  private static func scalar(_ v: Any) -> String {
+    if let s = v as? String { return s }
+    if let n = v as? NSNumber {
+      if CFGetTypeID(n) == CFBooleanGetTypeID() { return n.boolValue ? "✓" : "✗" }
+      return String(format: "%.4g", n.doubleValue)
+    }
+    if v is NSNull { return "–" }
+    return toJSON(v)
+  }
+  private static func line(_ o: JSONObject) -> String {
+    o.keys.sorted().map { k in
+      let v = o[k] ?? NSNull()
+      if let a = v as? [Any] { return "\(k): " + a.prefix(8).map { scalar($0) }.joined(separator: ",") }
+      if v is JSONObject { return "\(k): \(toJSON(v))" }
+      return "\(k): \(scalar(v))"
+    }.joined(separator: " · ")
+  }
+  static func render(_ o: JSONObject, into f: PropertyForm, depth: Int = 0) {
+    for k in o.keys.sorted() {
+      guard let v = o[k] else { continue }
+      if let d = v as? JSONObject {
+        if depth < 3 { f.header(k); render(d, into: f, depth: depth + 1) } else { f.note("\(k): \(toJSON(d))") }
+      } else if let a = v as? [JSONObject], !a.isEmpty {
+        f.header("\(k) (\(a.count))"); for x in a.prefix(40) { f.note(line(x)) }
+      } else if let a = v as? [Any] {
+        f.note("\(k): " + (a.isEmpty ? "–" : a.prefix(40).map { scalar($0) }.joined(separator: ", ")),
+               color: k == "issues" && !a.isEmpty ? .systemOrange : .secondaryLabel)
+      } else { f.note("\(k): \(scalar(v))") }
+    }
+  }
+}

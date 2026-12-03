@@ -71,3 +71,9 @@ Panels `environment` and `performance`; actions `environment.*`, `performance.co
 ## Stage 9.5
 Action `render.features` and panel `renderFeatures`: splat shader, impostors, GPU wind, water reflection / refraction, volumetric fog (density, steps). Runtime switches, not saved in the scene.
 
+
+## iPhone editor tabs (Stage 11)
+The iPhone editor (`NexusEditor` target) shows one scrollable tab per core panel: Hierarchy, Inspector, Assets, Materials, Scene, Physics (dedicated builders) and
+Animation, Scripting, Navigation, Audio, Particles, Terrain, Vegetation, Water, Environment, Optimization, Performance, Profiler (generic builder: quick-action
+buttons that call the registered editor actions, followed by every value of the panel JSON), plus Console.
+Status: compiled in CI only. These tabs have NOT been run on a device. Scripting: C# builds in the core but does not execute on iOS (no .NET runtime).

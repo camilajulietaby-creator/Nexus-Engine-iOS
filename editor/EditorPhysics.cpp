@@ -26,6 +26,20 @@ bool Editor::addCollider(ObjectId id,const std::string& shape,std::string* err){
     else if(shape=="sphere"){ w_.setProperty(id,"Collider","center",jv3(c)); w_.setProperty(id,"Collider","radius",Json(std::max(.001f,std::max(h.x,std::max(h.y,h.z))))); }
     else if(shape=="capsule"){ float r=std::max(.001f,std::max(h.x,h.z)); w_.setProperty(id,"Collider","center",jv3(c)); w_.setProperty(id,"Collider","radius",Json(r)); w_.setProperty(id,"Collider","height",Json(std::max(h.y*2,r*2))); } }
   endGroup(); return good; }
+bool Editor::fitColliderImpl(ObjectId id,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
+  if(!w_.contains(id)||!w_.hasComponent(id,"Collider")) return fail("the object has no Collider");
+  if(!w_.hasGeometry(id)) return fail("no geometry to fit to (the model may still be loading)");
+  const std::string shape=w_.getProperty(id,"Collider","shape").asString("box");
+  AABB b=w_.localBounds(id); Vec3 c=(b.min+b.max)*.5f,h=(b.max-b.min)*.5f;
+  if(shape=="box"){ w_.setProperty(id,"Collider","center",jv3(c)); w_.setProperty(id,"Collider","size",jv3({std::max(.001f,h.x*2),std::max(.001f,h.y*2),std::max(.001f,h.z*2)})); return true; }
+  if(shape=="sphere"){ w_.setProperty(id,"Collider","center",jv3(c)); w_.setProperty(id,"Collider","radius",Json(std::max(.001f,std::max(h.x,std::max(h.y,h.z))))); return true; }
+  if(shape=="capsule"){ float r=std::max(.001f,std::max(h.x,h.z)); w_.setProperty(id,"Collider","center",jv3(c)); w_.setProperty(id,"Collider","radius",Json(r)); w_.setProperty(id,"Collider","height",Json(std::max(h.y*2,r*2))); return true; }
+  return fail("a '"+shape+"' collider follows the geometry on its own");
+}
+bool Editor::fitCollider(ObjectId id,std::string* err){
+  if(!w_.contains(id)) { if(err)*err="unknown object"; return false; } if(!guardLocked(id,"Fit Collider")){ if(err)*err="object is locked"; return false; }
+  beginGroup("Fit Collider"); touch(id); bool ok=fitColliderImpl(id,err); endGroup(); return ok; }
 bool Editor::setLayerName(int layer,const std::string& name){
   if(layer<0||layer>31||playing_) return false; std::string n=name.substr(0,48); if(w_.settings.physics.layerNames[layer]==n) return true;
   w_.settings.physics.layerNames[layer]=n; dirty_=true; w_.touch(); return true; }

@@ -160,7 +160,7 @@ bool Editor::setTransform(ObjectId id,const std::string& comp,Vec3 v,Space sp){
     Transform t=sp==Space::Global?w_.worldTransform(id):w_.local(id);
     if(comp=="position") t.position=v; else if(comp=="rotation") t.rotation=Quat::fromEulerDeg(v); else t.scale=v;
     return sp==Space::Global?w_.setWorldTransform(id,t):w_.setLocal(id,t); }); }
-bool Editor::addComponent(ObjectId id,const std::string& c,std::string* err){ return modify(id,"Add "+c,false,[&]{ return w_.addComponent(id,c,err); }); }
+bool Editor::addComponent(ObjectId id,const std::string& c,std::string* err){ return modify(id,"Add "+c,false,[&]{ bool ok=w_.addComponent(id,c,err); if(ok&&c=="Collider"){ std::string ignore; fitColliderImpl(id,&ignore); } return ok; }); }   // a new Collider is fitted to the model / mesh bounds when they are known
 bool Editor::removeComponent(ObjectId id,const std::string& c){ return modify(id,"Remove "+c,false,[&]{ return w_.removeComponent(id,c); }); }
 bool Editor::setProperty(ObjectId id,const std::string& c,const std::string& k,const Json& v,std::string* err){
   return modify(id,"Edit "+c+"."+k,false,[&]{ return w_.setProperty(id,c,k,v,err); }); }

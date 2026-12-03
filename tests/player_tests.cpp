@@ -18,6 +18,7 @@ struct Env {
   void run(int frames){ for(int i=0;i<frames;i++) ed.simulate(1.f/60); }
   Vec3 pos(ObjectId id){ return world.worldTransform(id).position; }
 };
+static Json v3(float x,float y,float z){ Json a=Json::array(); a.push(x); a.push(y); a.push(z); return a; }
 static ObjectId box(Env& E,const char* name,Vec3 at,Vec3 size){
   ObjectId id=E.world.create(name); Object* o=E.world.find(id); o->mesh=MeshRendererC{}; o->collider=ColliderC{}; o->collider->shape=ColliderShape::Box; o->collider->size=size;
   E.world.setLocal(id,Transform{at,Quat{},{1,1,1}}); return id; }
@@ -55,6 +56,15 @@ static void testMoveJumpCameras(){
   CHECK(ed.playerSetCamera("third")); CHECK(!ed.playerSetCamera("bogus")); CHECK(ed.playerJson()["camera"].asString()=="third");
   ed.stop(); CHECK(!ed.playerActive()); CHECK(near(E.pos(hero).z,0,.01f)&&near(E.pos(hero).y,.05f,.01f)); CHECK(w.hasComponent(hero,"Collider")&&w.hasComponent(hero,"Rigidbody")&&w.find(hero)->visible);
 }
+static void testFitCollider(){
+  std::printf("player: collider fitted to the model\n");
+  Env E("pl_fit"); Editor& ed=E.ed; ObjectId hero=makeHero(E); if(!hero) return;
+  CHECK(ed.addComponent(hero,"Collider")); Json sz=E.world.getProperty(hero,"Collider","size"); CHECK(sz.isArray()&&sz.at(1).asFloat()>1.f);       // 'Add component > Collider' fits the box to the model
+  CHECK(E.world.setProperty(hero,"Collider","size",v3(1.f,1.f,1.f)));
+  CHECK(ed.fitCollider(hero)); sz=E.world.getProperty(hero,"Collider","size"); CHECK(sz.at(1).asFloat()>1.f); CHECK(ed.undo()); sz=E.world.getProperty(hero,"Collider","size"); CHECK(near(sz.at(1).asFloat(),1.f));
+  CHECK(E.world.setProperty(hero,"Collider","shape",Json("mesh"))); std::string err; CHECK(!ed.fitCollider(hero,&err)&&!err.empty());
+  ObjectId none=E.world.create("Empty"); CHECK(!ed.fitCollider(none,&err));
+}
 static void testNoPlayerAndInput(){
   std::printf("player: no Player object, bad input\n");
   Env E("pl_none"); Editor& ed=E.ed; box(E,"Floor",{0,-.5f,0},{20,1,20});
@@ -74,4 +84,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testMoveJumpCameras(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testMoveJumpCameras(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

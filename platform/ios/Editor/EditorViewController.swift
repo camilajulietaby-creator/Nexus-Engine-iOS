@@ -473,6 +473,10 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
         guard let self = self else { return }
         let sel = (parseJSON(self.bridge.panelJSON("inspector"))["id"] as? NSNumber) ?? 0
         if sel == 0 { self.form.note("Select your character first (Hierarchy tab).", color: .systemOrange) } else { self.act("component.add", ["id": sel, "component": "Player"]) } }
+      _ = form.button("Fit selected object's collider to its model") { [weak self] in
+        guard let self = self else { return }
+        let sel = (parseJSON(self.bridge.panelJSON("inspector"))["id"] as? NSNumber) ?? 0
+        if sel == 0 { self.form.note("Select the object first (Hierarchy tab).", color: .systemOrange) } else { self.act("physics.fitCollider", ["id": sel]) } }
       form.note("Player: origin = feet. Collider / Rigidbody on it are ignored while playing. Play hides the editor: left joystick moves, drag to look, CAM cycles 1st / 2nd / 3rd person.")
     }
     _ = form.button(p.bool("showColliders") ? "Collider gizmos ✓" : "Collider gizmos ✗") { [weak self] in self?.act("view.colliders") }

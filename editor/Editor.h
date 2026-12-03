@@ -78,6 +78,8 @@ public:
   ObjectId createReflectionProbe(ObjectId parent=0);
   // Physics authoring (Stage 6). A physics object = primitive + Collider (+ Rigidbody when dynamic). All undoable as one step.
   ObjectId createPhysicsPrimitive(PrimitiveKind k,bool dynamic,ObjectId parent=0);   // cube / sphere with Rigidbody + fitted Collider; dynamic=false: static (floor-like)
+  bool fitCollider(ObjectId id,std::string* err=nullptr);        // refits box / sphere / capsule to the model / mesh bounds (one undo step); mesh and plane follow the geometry on their own
+  bool fitColliderImpl(ObjectId id,std::string* err);            // no undo bookkeeping (used by addComponent("Collider") and fitCollider)
   bool addCollider(ObjectId id,const std::string& shape,std::string* err=nullptr);   // "box" | "sphere" | "capsule" | "plane" | "mesh", fitted to the object's bounds
   bool setLayerName(int layer,const std::string& name);                              // scene physics settings (saved with the scene)
   bool setLayerCollision(int a,int b,bool collide);

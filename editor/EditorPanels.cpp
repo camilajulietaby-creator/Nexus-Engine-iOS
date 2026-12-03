@@ -245,6 +245,7 @@ void Editor::registerBuiltinActions(){
   reg("view.colliders","Toggle Collider Gizmos","View","",[this](const Json&){ showColliders=!showColliders; w_.touch(); return ok(); });
   reg("physics.logEvents","Log Physics Events","Play","",[this](const Json&){ logPhysicsEvents=!logPhysicsEvents; w_.touch(); return ok(); });
   reg("physics.addCollider","Add Collider","","",[this,id](const Json& a){ std::string e; bool r=addCollider(id(a,"id"),a["shape"].asString("box"),&e); return res(r,e); });
+  reg("physics.fitCollider","Fit Collider To Model","","",[this,id](const Json& a){ std::string e; bool r=fitCollider(a["id"].isNumber()?id(a,"id"):primary(),&e); return res(r,e); });
   reg("physics.setLayerName","Set Layer Name","","",[this](const Json& a){ return res(a["layer"].isNumber()&&setLayerName(a["layer"].asInt(),a["name"].asString()),"invalid layer, or the simulation is running"); });
   reg("physics.setCollision","Set Layer Collision","","",[this](const Json& a){ return res(a["a"].isNumber()&&a["b"].isNumber()&&a["value"].isBool()&&setLayerCollision(a["a"].asInt(),a["b"].asInt(),a["value"].asBool()),"invalid layers"); });
   // ---- animation (Stage 7): preview / inspection / control of the selected object's Animator ----

@@ -77,7 +77,7 @@ final class EngineViewController: UIViewController, MTKViewDelegate {
   // Left half: virtual stick (move). Right half: drag to look. Two-finger friendly.
   override func touchesBegan(_ touches: Set<UITouch>, with e: UIEvent?) {
     for t in touches { let p = t.location(in: view)
-      let slot = engine?.touchBegan(atX: Float(p.x), y: Float(p.y)) ?? -1; if slot >= 0 { touchIds[ObjectIdentifier(t)] = slot }
+      let slot = engine?.touchBeganAtX(Float(p.x), y: Float(p.y)) ?? -1; if slot >= 0 { touchIds[ObjectIdentifier(t)] = slot }
       if p.x < view.bounds.midX, moveTouch == nil { moveTouch = t; moveOrigin = p }
       else if lookTouch == nil { lookTouch = t; lookPrev = p } }
   }

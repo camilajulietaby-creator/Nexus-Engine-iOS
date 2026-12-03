@@ -4,6 +4,7 @@ The Xcode project is **generated** from `platform/ios/project.yml` with [XcodeGe
 * Configurations Debug / Release (XcodeGen defaults), `ARCHS: arm64`, iOS 16.0+, C++17 / libc++, Swift 5.9, Metal shaders (`App/*.metal`) compiled into the default library, `assets/` copied into the bundle.
 * Frameworks: Metal, MetalKit, ImageIO, CoreGraphics, AVFAudio. No third-party binaries. No special permissions are requested (no camera/microphone/location). `ITSAppUsesNonExemptEncryption=false`.
 * Overridable: `NEXUS_BUNDLE_ID` (default `com.nexus.engine`), `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`, `DEVELOPMENT_TEAM`.
+* **Real device check (3 Dec 2026, iPhone 13 / iOS 27.2.1, installed with SideInstaller):** NexusEngine launches and renders the demo scene with Metal at 60 fps (HUD: Metal High 2279x1053, GPU ~13 ms, 42 drawn, 4 lights). Pinch / lifecycle / memory behaviour and the editor app are still untested.
 * App flow: `AppDelegate.swift` (splash -> `NXEngine` ObjC++ bridge -> C++ engine with Metal). Touch: left half = virtual stick, right half = look, **pinch = zoom**, three-finger tap = quality preset. Reusable game input API: `NXEngine touchBegan/touchMoved/touchEnded` fill `nx::InputState` (core/Input.h). Lifecycle: `willResignActive`/`didEnterBackground` -> `pause` (no GPU work in background), `didBecomeActive` -> `resume` (dt restarts), `didReceiveMemoryWarning` -> `trimMemory`.
 * Mac without XcodeGen: not supported; the spec is the source of truth.
 ## C# scripting on iOS

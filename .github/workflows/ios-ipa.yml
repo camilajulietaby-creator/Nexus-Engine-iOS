@@ -16,26 +16,30 @@ permissions:
   contents: read
 jobs:
   build-unsigned:
+    strategy:
+      fail-fast: false
+      matrix: { scheme: [NexusEngine, NexusEditor] }   # NexusEngine = demo app, NexusEditor = Stage 5 editor app
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - name: Build unsigned IPA
         env:
+          NEXUS_SCHEME: ${{ matrix.scheme }}
           NEXUS_BUNDLE_ID: ${{ inputs.bundle_id || 'com.nexus.engine' }}
           MARKETING_VERSION: ${{ inputs.version || '1.0.0' }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: tools/ios/build_unsigned_ipa.sh "$RUNNER_TEMP/ipa"
-      - name: Verify the IPA really exists and is a zip with Payload/NexusEngine.app
+      - name: Verify the IPA really exists and is a zip with Payload/<app>.app
         run: |
-          test -s "$RUNNER_TEMP/ipa/NexusEngine.ipa"
-          unzip -l "$RUNNER_TEMP/ipa/NexusEngine.ipa" | grep -q "Payload/NexusEngine.app/Info.plist"
+          test -s "$RUNNER_TEMP/ipa/${{ matrix.scheme }}.ipa"
+          unzip -l "$RUNNER_TEMP/ipa/${{ matrix.scheme }}.ipa" | grep -q "Payload/${{ matrix.scheme }}.app/Info.plist"
       - uses: actions/upload-artifact@v4
         with:
-          name: NexusEngine-unsigned-ipa
+          name: ${{ matrix.scheme }}-unsigned-ipa   # GitHub wraps every artifact in a zip: unzip it, the .ipa is inside
           path: |
-            ${{ runner.temp }}/ipa/NexusEngine.ipa
-            ${{ runner.temp }}/ipa/NexusEngine.ipa.sha256
+            ${{ runner.temp }}/ipa/${{ matrix.scheme }}.ipa
+            ${{ runner.temp }}/ipa/${{ matrix.scheme }}.ipa.sha256
           if-no-files-found: error
 
   check-secrets:   # cheap Linux job: decides whether the macOS signing job is worth requesting at all
@@ -78,12 +82,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: NexusEngine-unsigned-ipa, path: dist }
+        with: { pattern: "*-unsigned-ipa", path: dist, merge-multiple: true }
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with: { name: NexusEngine-signed-ipa, path: dist-signed }
       - name: Publish release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          files="dist/NexusEngine.ipa dist/NexusEngine.ipa.sha256"; [ -f dist-signed/NexusEngine-signed.ipa ] && files="$files dist-signed/NexusEngine-signed.ipa"
+          files="dist/NexusEngine.ipa dist/NexusEngine.ipa.sha256 dist/NexusEditor.ipa dist/NexusEditor.ipa.sha256"; [ -f dist-signed/NexusEngine-signed.ipa ] && files="$files dist-signed/NexusEngine-signed.ipa"
           gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "NEXUS ENGINE $GITHUB_REF_NAME" --notes "Unsigned NexusEngine.ipa for SideInstaller (Custom .ipa). See docs/IPA_AND_SIDEINSTALLER.md."

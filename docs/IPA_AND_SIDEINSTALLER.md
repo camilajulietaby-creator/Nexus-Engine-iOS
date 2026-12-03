@@ -13,6 +13,9 @@ Sources: [sideinstaller.net](https://sideinstaller.net/) and a third-party descr
 * Apple's free-account rules still apply (typically a few apps at a time and a short validity that has to be refreshed; the exact numbers are not stated by the sources, so check Apple's current rules).
 * SideInstaller is a setup tool that can also install other sideloading apps. This project uses it **only for the Custom .ipa path** and does not use or recommend SideStore.
 
+## Two apps, two artifacts
+`NexusEngine-unsigned-ipa` = the demo app (move / look / pinch zoom / 3-finger tap quality; no editing). `NexusEditor-unsigned-ipa` = the Stage 5 editor app (display name NEXUS EDITOR, bundle id `<id>.editor`, see docs/EDITOR.md); built in CI, **never run on a device**. Each artifact is a zip: unzip it and import only the `.ipa` inside into SideInstaller (importing the zip itself fails with "No Payload directory found", seen on a real device).
+
 ## Download the IPA
 1. GitHub repository -> **Actions** -> workflow **iOS IPA** -> latest green run -> **Artifacts** -> `NexusEngine-unsigned-ipa` (a zip containing `NexusEngine.ipa` and its `.sha256`). Runs happen on every push to `main`, on manual **Run workflow** (you can set bundle id and version) and on tags `v*`.
 2. For a tagged version (`git tag v1.0.1 && git push origin v1.0.1`) the IPA is attached to the **Releases** page (that is the easiest place to download from the iPhone).

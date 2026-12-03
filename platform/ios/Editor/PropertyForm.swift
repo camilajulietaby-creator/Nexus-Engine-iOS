@@ -9,7 +9,9 @@ final class PropertyForm: UIStackView {
 
   func header(_ text: String) { let l = UILabel(); l.text = text; l.font = .boldSystemFont(ofSize: 14); addArrangedSubview(l) }
   func button(_ title: String, _ action: @escaping () -> Void) -> UIButton {
-    let b = UIButton(type: .system); b.setTitle(title, for: .normal); b.contentHorizontalAlignment = .leading
+    let b = BoxButton(type: .system); b.style(onDark: false, corner: 10); b.setTitle(title, for: .normal); b.contentHorizontalAlignment = .leading
+    b.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12); b.heightAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
+    b.isOn = title.hasPrefix("● ")   // "● name" rows are the active item of a list
     b.addAction(UIAction { _ in action() }, for: .touchUpInside); addArrangedSubview(b); return b
   }
   func note(_ text: String, color: UIColor = .secondaryLabel) {

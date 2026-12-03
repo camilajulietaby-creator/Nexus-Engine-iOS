@@ -72,7 +72,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private let toolsPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
   private let actionsPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
   private let toolsBar = UIStackView(); private let actionsBar = UIStackView()
-  private var railButtons: [UIButton] = []; private var toolButtons: [String: UIButton] = [:]
+  private var railButtons: [BoxButton] = []; private var toolButtons: [String: BoxButton] = [:]; private var playButton: BoxButton?; private var spaceButton: BoxButton?
   private var selectedTab = 0; private var detent = 1; private var detentBeforeKeyboard: Int? = nil
   private var landscape: Bool? = nil; private var panStartHeight: CGFloat = 0
   private var portraitC: [NSLayoutConstraint] = [], landscapeC: [NSLayoutConstraint] = []
@@ -211,11 +211,11 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
 
   private func buildRail() {
-    railStack.spacing = 4; rail.showsHorizontalScrollIndicator = false; rail.showsVerticalScrollIndicator = false
+    railStack.spacing = 6; rail.showsHorizontalScrollIndicator = false; rail.showsVerticalScrollIndicator = false
     for (i, t) in EditorViewController.allTabs.enumerated() {
-      let b = UIButton(type: .system)
+      let b = BoxButton(type: .system); b.style(onDark: false, corner: 10)
       b.setImage(UIImage(systemName: EditorViewController.symbols[t.id] ?? "square") ?? UIImage(systemName: "square"), for: .normal)
-      b.accessibilityLabel = t.title; b.layer.cornerRadius = 8
+      b.accessibilityLabel = t.title
       b.widthAnchor.constraint(equalToConstant: 42).isActive = true; b.heightAnchor.constraint(equalToConstant: 38).isActive = true
       b.addAction(UIAction { [weak self] _ in self?.tapTab(i) }, for: .touchUpInside)
       railButtons.append(b); railStack.addArrangedSubview(b)
@@ -231,7 +231,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   private func selectTab(_ i: Int) {
     selectedTab = i
-    for (k, b) in railButtons.enumerated() { b.tintColor = k == i ? .systemBlue : .secondaryLabel; b.backgroundColor = k == i ? UIColor.systemBlue.withAlphaComponent(0.18) : .clear }
+    for (k, b) in railButtons.enumerated() { b.isOn = k == i }
     titleLabel.text = EditorViewController.allTabs[i].title.uppercased()
     if railButtons.indices.contains(i) { rail.scrollRectToVisible(railButtons[i].frame.insetBy(dx: -30, dy: -30), animated: true) }
     lastPanel = ""; scroll.setContentOffset(.zero, animated: false); refreshPanel(force: true)
@@ -250,9 +250,11 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       let b = iconButton(sym) { [weak self] in _ = self?.bridge.perform("tool.set", args: toJSON(["tool": t])) }
       toolButtons[t] = b; toolsBar.addArrangedSubview(b)
     }
-    toolsBar.addArrangedSubview(iconButton("globe") { [weak self] in
-      let cur = parseJSON(self?.bridge.panelJSON("toolbar") ?? "").str("space"); _ = self?.bridge.perform("space.set", args: toJSON(["space": cur == "global" ? "local" : "global"])) })
-    actionsBar.addArrangedSubview(iconButton("play.fill") { [weak self] in self?.togglePlay() })
+    let globe = iconButton("globe") { [weak self] in
+      let cur = parseJSON(self?.bridge.panelJSON("toolbar") ?? "").str("space"); _ = self?.bridge.perform("space.set", args: toJSON(["space": cur == "global" ? "local" : "global"])) }
+    spaceButton = globe; toolsBar.addArrangedSubview(globe)
+    let play = iconButton("play.fill") { [weak self] in self?.togglePlay() }
+    playButton = play; actionsBar.addArrangedSubview(play)
     actionsBar.addArrangedSubview(iconButton("arrow.uturn.backward") { [weak self] in _ = self?.bridge.perform("edit.undo", args: "{}") })
     actionsBar.addArrangedSubview(iconButton("arrow.uturn.forward") { [weak self] in _ = self?.bridge.perform("edit.redo", args: "{}") })
     let menuButton = iconButton("line.3.horizontal") {}; menuButton.showsMenuAsPrimaryAction = true
@@ -264,8 +266,8 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
         bar.leadingAnchor.constraint(equalTo: pill.contentView.leadingAnchor, constant: 4), bar.trailingAnchor.constraint(equalTo: pill.contentView.trailingAnchor, constant: -4)])
     }
   }
-  private func iconButton(_ symbol: String, _ action: @escaping () -> Void) -> UIButton {
-    let b = UIButton(type: .system); b.setImage(UIImage(systemName: symbol), for: .normal); b.tintColor = .white
+  private func iconButton(_ symbol: String, _ action: @escaping () -> Void) -> BoxButton {
+    let b = BoxButton(type: .system); b.style(onDark: true); b.setImage(UIImage(systemName: symbol), for: .normal)
     b.widthAnchor.constraint(equalToConstant: 38).isActive = true; b.heightAnchor.constraint(equalToConstant: 34).isActive = true
     b.addAction(UIAction { _ in action() }, for: .touchUpInside); return b
   }
@@ -348,7 +350,8 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private func refreshPanel(force: Bool) {
     let st = parseJSON(bridge.panelJSON("status"))
     status.text = " \(projectURL.lastPathComponent) · objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings"))) "
-    let curTool = parseJSON(bridge.panelJSON("toolbar")).str("tool"); for (t, b) in toolButtons { b.tintColor = t == curTool ? .systemBlue : .white }
+    let tb = parseJSON(bridge.panelJSON("toolbar")); let curTool = tb.str("tool"); for (t, b) in toolButtons { b.isOn = t == curTool }
+    spaceButton?.isOn = tb.str("space") == "global"; playButton?.isOn = st.bool("playing")
     setPlayMode(st.bool("playing"))
     if playMode {
       overlay.configure(hasPlayer: st.bool("player"), camera: st.str("playerCamera"))

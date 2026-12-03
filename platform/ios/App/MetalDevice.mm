@@ -161,7 +161,7 @@ public:
     dd.depthCompareFunction=(hasDepth&&d.depthTest)?toMTL(d.depthCompare):MTLCompareFunctionAlways; dd.depthWriteEnabled=hasDepth&&d.depthWrite;
     h.id=(pipes_.add({st,[dev_ newDepthStencilStateWithDescriptor:dd],d.cullBack?MTLCullModeBack:MTLCullModeNone})+1)|kPipeTag; return h;
   }
-  void destroy(Handle h) override{
+  void destroy(nx::rhi::Handle h) override{
     if(!h.valid()) return; uint32_t tag=h.id&kTagMask, i=(h.id&~kTagMask)-1;
     // Slot freed; ARC releases the object once in-flight command buffers (which retain it) complete.
     if(tag==kBufferTag&&i<buffers_.items.size()&&buffers_.items[i]){ buffers_.items[i]=nil; buffers_.freeList.push_back(i); }
@@ -263,7 +263,7 @@ public:
   }
 private:
   static constexpr uint32_t kTagMask=0xC0000000u, kPipeTag=0x00000000u, kBufferTag=0x40000000u, kTextureTag=0x80000000u, kSamplerTag=0xC0000000u;
-  static uint32_t idx(Handle h,uint32_t tag){ return (h.valid()&&(h.id&kTagMask)==tag)?(h.id&~kTagMask)-1:0xFFFFFFFFu; }
+  static uint32_t idx(nx::rhi::Handle h,uint32_t tag){ return (h.valid()&&(h.id&kTagMask)==tag)?(h.id&~kTagMask)-1:0xFFFFFFFFu; }
   id<MTLBuffer> buf(BufferHandle h)const{ uint32_t i=idx(h,kBufferTag); return i<buffers_.items.size()?buffers_.items[i]:nil; }
   id<MTLTexture> tex(TextureHandle h)const{ uint32_t i=idx(h,kTextureTag); return i<textures_.items.size()?textures_.items[i]:nil; }
   id<MTLSamplerState> smp(SamplerHandle h)const{ uint32_t i=idx(h,kSamplerTag); return i<samplers_.items.size()?samplers_.items[i]:nil; }

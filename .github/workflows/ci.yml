@@ -3,7 +3,7 @@ on: [push, pull_request, workflow_dispatch]
 jobs:
   core-tests:
     strategy:
-      matrix: { os: [ubuntu-latest, macos-15] }
+      matrix: { os: [ubuntu-latest, macos-15-intel] }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -12,7 +12,7 @@ jobs:
       - run: ctest --test-dir build --output-on-failure
 
   ios-core-build:   # compiles the C++ core for a real iPhone (arm64), no signing needed
-    runs-on: macos-15
+    runs-on: macos-15-intel   # arm64 hosted macOS runners were never granted (capacity); Intel builds iphoneos/arm64 by cross-compiling
     steps:
       - uses: actions/checkout@v4
       - run: >
@@ -23,7 +23,7 @@ jobs:
           cmake --build build-ios --config Release -- -sdk iphoneos
           CODE_SIGNING_ALLOWED=NO
   ios-app:   # compiles the real app (Swift + ObjC++ Metal + C++ engine) with signing disabled; the packaging/signing/release live in ios-ipa.yml
-    runs-on: macos-15
+    runs-on: macos-15-intel   # arm64 hosted macOS runners were never granted (capacity); Intel builds iphoneos/arm64 by cross-compiling
     steps:
       - uses: actions/checkout@v4
       - name: Compile Metal shaders standalone (fast, precise shader errors)
@@ -45,6 +45,7 @@ jobs:
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 
   metal-tests:   # renders the engine on a real GPU (headless) and checks images + Metal diagnostics
+    if: github.event_name == 'workflow_dispatch'   # needs a GPU runner; macOS arm64 capacity was too scarce to block every push
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

@@ -1,9 +1,9 @@
 # Generating NexusEngine.ipa and installing it with SideInstaller
 
 ## State (honest)
-* The workflow `.github/workflows/ios-ipa.yml` and the scripts `tools/ios/*.sh` are written and syntax-checked on Linux. **They have only been proven if a run on GitHub (macOS runner) is green**; check the Actions tab. Nothing here was compiled with Xcode by the author of this change (no Mac available).
-* The IPA is **unsigned** by design. Nothing in the repository or the CI signs it unless you configure your own certificate (optional path below).
-* No installation on an iPhone was performed. Whether SideInstaller accepts this exact IPA on your device is **untested**.
+* **Proven on GitHub (3 Dec 2026):** the workflow `ios-ipa.yml` built `NexusEngine.ipa` (unsigned, arm64, Release, bundle `com.nexus.engine`), checked it is a zip with `Payload/NexusEngine.app/Info.plist`, and uploaded it as artifact `NexusEngine-unsigned-ipa` (sha256 `d360dfef9e170596cd646c332de3566bf58f5d4728f89b86a0a5ac95e1a05756`).
+* The IPA is **unsigned** by design. Nothing signs it unless you configure your own certificate (optional path below).
+* **Not done:** no installation on an iPhone, no launch of the app, no test that SideInstaller accepts this exact IPA, no signed IPA (no credentials).
 
 ## What SideInstaller needs (from its public pages, checked 3 Dec 2026)
 Sources: [sideinstaller.net](https://sideinstaller.net/) and a third-party description at [silzee.com](https://silzee.com/sideloading-tools/sideinstaller). The two disagree on small details (version numbers, supported iOS ranges), so **read the official site / its GitHub before installing and do not take a copy from any other domain** (its own page warns about sideinstaller.com).

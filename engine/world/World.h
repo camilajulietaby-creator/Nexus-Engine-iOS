@@ -63,6 +63,16 @@ struct AnimatorC { std::string controller;                 // .nxcontroller (sta
                    bool operator==(const AnimatorC& o)const{ return controller==o.controller&&clip==o.clip&&speed==o.speed&&startTime==o.startTime&&playOnStart==o.playOnStart&&loop==o.loop&&
                      rootMotion==o.rootMotion&&cullInvisible==o.cullInvisible&&gpuSkinning==o.gpuSkinning; } };
 
+// Player (Stage 11): marks the object the editor's Play mode drives with the on-screen joystick (physics character controller + camera rig).
+// The object's origin must be at its feet. A Collider / Rigidbody on the same object is removed for the Play session (the controller owns the capsule).
+enum class PlayerCameraMode:uint8_t { First, Second, Third };     // Second = in front of the player, looking back at it
+inline const char* toString(PlayerCameraMode m){ switch(m){ case PlayerCameraMode::First: return "first"; case PlayerCameraMode::Second: return "second"; case PlayerCameraMode::Third: return "third"; } return "third"; }
+struct PlayerC { float walkSpeed=1.5f, runSpeed=4.f, jumpSpeed=5.f, turnSpeedDeg=540.f;   // m/s at 60% / 100% stick, jump take-off speed, body turn rate
+                 bool autoFit=true; float radius=.3f, height=1.8f, stepOffset=.35f, slopeLimitDeg=45.f;   // autoFit: capsule from the model bounds
+                 PlayerCameraMode camera=PlayerCameraMode::Third; float cameraDistance=4.f, fovYDeg=65.f; bool hideBodyInFirstPerson=true;
+                 bool operator==(const PlayerC& o)const{ return walkSpeed==o.walkSpeed&&runSpeed==o.runSpeed&&jumpSpeed==o.jumpSpeed&&turnSpeedDeg==o.turnSpeedDeg&&autoFit==o.autoFit&&radius==o.radius&&height==o.height&&
+                   stepOffset==o.stepOffset&&slopeLimitDeg==o.slopeLimitDeg&&camera==o.camera&&cameraDistance==o.cameraDistance&&fovYDeg==o.fovYDeg&&hideBodyInFirstPerson==o.hideBodyInFirstPerson; } };
+
 // Scripts (Stage 8): the C# scripts attached to an object, in execution order. One entry = one script instance. `fields` holds only the values the user
 // changed from the script's defaults (JSON object: name -> value); the defaults themselves come from the script class (managed reflection).
 struct ScriptEntry { std::string cls; bool enabled=true; Json fields=Json::object();
@@ -86,7 +96,7 @@ struct Object {
   std::optional<MeshRendererC> mesh; std::optional<ModelC> model; std::optional<LightC> light; std::optional<CameraC> camera; std::optional<ProbeC> probe;
   std::optional<RigidbodyC> rigidbody; std::optional<ColliderC> collider; std::optional<AnimatorC> animator; std::optional<ScriptsC> scripts;
   std::optional<NavAgentC> navAgent; std::optional<NavObstacleC> navObstacle; std::optional<AudioSourceC> audioSource; std::optional<AudioListenerC> audioListener;
-  std::optional<ParticleEmitterC> particles; std::optional<TerrainC> terrain; std::optional<VegetationC> vegetation; std::optional<WaterC> water; std::optional<EnvironmentC> environment; std::optional<BuoyancyC> buoyancy; std::optional<LodGroupC> lod;
+  std::optional<ParticleEmitterC> particles; std::optional<TerrainC> terrain; std::optional<VegetationC> vegetation; std::optional<WaterC> water; std::optional<EnvironmentC> environment; std::optional<BuoyancyC> buoyancy; std::optional<LodGroupC> lod; std::optional<PlayerC> player;
   Json unknownComponents=Json::object();                  // components this build does not know (kept for round trips)
 };
 

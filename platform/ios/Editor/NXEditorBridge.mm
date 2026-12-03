@@ -47,4 +47,9 @@ static NSString* NS(const std::string& s) { return [NSString stringWithUTF8Strin
 - (void)dragEnd { _editor->onDragEnd(); }
 - (void)panDX:(float)dx dy:(float)dy { _editor->onPan(dx, dy); }
 - (void)pinch:(float)scale { _editor->onPinch(scale); }
+- (BOOL)playerActive { return _editor->playerActive(); }
+- (void)playerMoveX:(float)x y:(float)y { _editor->playerMove(x, y); }
+- (void)playerJump { _editor->playerJump(); }
+- (void)playerLookDX:(float)dx dy:(float)dy { _editor->playerLook(dx, dy); }
+- (void)playerZoom:(float)factor { _editor->playerZoom(factor); }
 @end

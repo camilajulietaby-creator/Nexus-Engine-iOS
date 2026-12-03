@@ -19,4 +19,10 @@
 - (void)dragEnd;
 - (void)panDX:(float)dx dy:(float)dy;
 - (void)pinch:(float)scale;
+// Stage 11 play-mode player (all no-ops unless a Player object is being driven).
+- (BOOL)playerActive;
+- (void)playerMoveX:(float)x y:(float)y;                       // joystick, x right / y forward, unit disc
+- (void)playerJump;
+- (void)playerLookDX:(float)dx dy:(float)dy;                   // finger drag in points
+- (void)playerZoom:(float)factor;
 @end

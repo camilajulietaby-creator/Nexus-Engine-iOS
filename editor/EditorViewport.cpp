@@ -5,6 +5,7 @@
 namespace nx::editor {
 void Editor::resizeViewport(uint32_t w,uint32_t h){ vw_=std::max(1u,w); vh_=std::max(1u,h); w_.renderer().resize(vw_,vh_); }
 Camera Editor::viewCamera()const{
+  if(playing_&&rig_&&rig_->active()) return rig_->camera();
   Camera c;
   if(viewThroughActiveCamera&&w_.activeCamera&&w_.cameraFor(w_.activeCamera,c,(float)vw_/(float)vh_)) return c;
   return camera.toCamera(); }

@@ -84,6 +84,25 @@ static std::vector<ComponentSchema> buildSchemas(){
     c.props.push_back(floatProp("shadowStrength","Shadow strength",0.f,1.f,[](const Object& o){ return o.light->desc.shadowStrength; },[](Object& o,float f){ o.light->desc.shadowStrength=f; }));
     c.props.push_back(boolProp("enabled","Enabled",[](const Object& o){ return o.light->desc.enabled; },[](Object& o,bool b){ o.light->desc.enabled=b; }));
     v.push_back(std::move(c)); }
+  { ComponentSchema c; c.name="Player";          // Stage 11: Play-mode character (joystick + camera rig), see editor/PlayerRig.h
+    c.has=[](const Object& o){ return o.player.has_value(); }; c.add=[](Object& o){ if(!o.player) o.player=PlayerC{}; }; c.remove=[](Object& o){ o.player.reset(); };
+    c.props.push_back(floatProp("walkSpeed","Walk speed (m/s, stick 60%)",0.f,30.f,[](const Object& o){ return o.player->walkSpeed; },[](Object& o,float f){ o.player->walkSpeed=f; }));
+    c.props.push_back(floatProp("runSpeed","Run speed (m/s, stick 100%)",0.f,60.f,[](const Object& o){ return o.player->runSpeed; },[](Object& o,float f){ o.player->runSpeed=f; }));
+    c.props.push_back(floatProp("jumpSpeed","Jump speed (m/s)",0.f,30.f,[](const Object& o){ return o.player->jumpSpeed; },[](Object& o,float f){ o.player->jumpSpeed=f; }));
+    c.props.push_back(floatProp("turnSpeedDeg","Turn speed (deg/s)",1.f,3600.f,[](const Object& o){ return o.player->turnSpeedDeg; },[](Object& o,float f){ o.player->turnSpeedDeg=f; }));
+    c.props.push_back(boolProp("autoFit","Capsule from model bounds",[](const Object& o){ return o.player->autoFit; },[](Object& o,bool b){ o.player->autoFit=b; }));
+    c.props.push_back(floatProp("radius","Capsule radius (no auto fit)",.05f,5.f,[](const Object& o){ return o.player->radius; },[](Object& o,float f){ o.player->radius=f; }));
+    c.props.push_back(floatProp("height","Capsule height (no auto fit)",.2f,20.f,[](const Object& o){ return o.player->height; },[](Object& o,float f){ o.player->height=f; }));
+    c.props.push_back(floatProp("stepOffset","Max step height",0.f,2.f,[](const Object& o){ return o.player->stepOffset; },[](Object& o,float f){ o.player->stepOffset=f; }));
+    c.props.push_back(floatProp("slopeLimitDeg","Slope limit (deg)",1.f,89.f,[](const Object& o){ return o.player->slopeLimitDeg; },[](Object& o,float f){ o.player->slopeLimitDeg=f; }));
+    { PropDef p; p.key="camera"; p.label="Start camera"; p.type=PropType::Enum; p.options={"first","second","third"};
+      p.get=[](const Object& o){ return Json(toString(o.player->camera)); };
+      p.set=[](Object& o,const Json& j){ if(!j.isString()) return false; for(int i=0;i<3;i++) if(j.asString()==toString((PlayerCameraMode)i)){ o.player->camera=(PlayerCameraMode)i; return true; } return false; };
+      c.props.push_back(p); }
+    c.props.push_back(floatProp("cameraDistance","Camera distance (2nd / 3rd person)",.5f,50.f,[](const Object& o){ return o.player->cameraDistance; },[](Object& o,float f){ o.player->cameraDistance=f; }));
+    c.props.push_back(floatProp("fovYDeg","Camera field of view (deg)",20.f,120.f,[](const Object& o){ return o.player->fovYDeg; },[](Object& o,float f){ o.player->fovYDeg=f; }));
+    c.props.push_back(boolProp("hideBodyInFirstPerson","Hide body in first person",[](const Object& o){ return o.player->hideBodyInFirstPerson; },[](Object& o,bool b){ o.player->hideBodyInFirstPerson=b; }));
+    v.push_back(std::move(c)); }
   { ComponentSchema c; c.name="Camera";
     c.has=[](const Object& o){ return o.camera.has_value(); }; c.add=[](Object& o){ if(!o.camera) o.camera=CameraC{}; }; c.remove=[](Object& o){ o.camera.reset(); };
     c.props.push_back(floatProp("fovY","Vertical FOV (deg)",1.f,170.f,[](const Object& o){ return o.camera->fovYDeg; },[](Object& o,float f){ o.camera->fovYDeg=f; }));
@@ -334,7 +353,7 @@ Json World::componentsToJson(const Object& o)const{
   return out; }
 bool World::applyComponents(Object& o,const Json& comps,std::vector<std::string>* warn){
   if(!comps.isObject()) return comps.isNull();
-  o.mesh.reset(); o.model.reset(); o.light.reset(); o.camera.reset(); o.probe.reset(); o.rigidbody.reset(); o.collider.reset(); o.animator.reset(); o.scripts.reset(); o.navAgent.reset(); o.navObstacle.reset(); o.audioSource.reset(); o.audioListener.reset(); o.particles.reset(); o.terrain.reset(); o.vegetation.reset(); o.water.reset(); o.environment.reset(); o.buoyancy.reset(); o.lod.reset(); o.unknownComponents=Json::object();
+  o.mesh.reset(); o.model.reset(); o.light.reset(); o.camera.reset(); o.probe.reset(); o.rigidbody.reset(); o.collider.reset(); o.animator.reset(); o.scripts.reset(); o.navAgent.reset(); o.navObstacle.reset(); o.audioSource.reset(); o.audioListener.reset(); o.particles.reset(); o.terrain.reset(); o.vegetation.reset(); o.water.reset(); o.environment.reset(); o.buoyancy.reset(); o.lod.reset(); o.player.reset(); o.unknownComponents=Json::object();
   for(auto& kv:comps.members()){
     const ComponentSchema* c=schema(kv.first);
     if(!c){ o.unknownComponents.set(kv.first,kv.second); if(warn) warn->push_back("object "+std::to_string(o.id)+": unknown component '"+kv.first+"' preserved"); continue; }

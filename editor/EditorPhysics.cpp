@@ -39,6 +39,7 @@ bool Editor::play(std::string* err){
   playSettings_=w_.settings; playCamera_=w_.activeCamera; playUndo_=std::move(undo_); playRedo_=std::move(redo_); undo_.clear(); redo_.clear(); group_=Group{}; dirtyBeforePlay_=dirty_;
   sim_=std::make_unique<phys::ScenePhysics>(w_,jobs_); if(terrain_) terrain_->bindPhysics(sim_.get()); std::string first; sim_->start(&first);
   { bool anyB=false; for(ObjectId id:w_.allIds()) if(const Object* o=w_.find(id)) if(o->buoyancy){ anyB=true; break; } if(anyB){ buoy_=std::make_unique<water::BuoyancySystem>(w_,&waterSystem()); buoy_->attach(*sim_); } }   // buoyancy forces run as a physics pre-step (Stage 9.4)
+  { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")"); }
   animationSystem().reset(); anim_->bindPhysics(sim_.get());                                  // animators restart from their start time; characters get root motion + ground parameters
   sim_->onEvent=[this](const phys::PhysicsEvent& e,ObjectId a,ObjectId b){ if(!logPhysicsEvents) return; const Object* oa=w_.find(a); const Object* ob=w_.find(b);
     logInfo("physics",std::string(phys::toString(e.type))+" "+(oa?oa->name:"#"+std::to_string(a))+" / "+(ob?ob->name:"#"+std::to_string(b))); };
@@ -51,6 +52,7 @@ bool Editor::play(std::string* err){
   else if(withScripts) logWarn("script",std::to_string(withScripts)+" object(s) have scripts but no managed runtime is attached: scripts do not run (see docs/SCRIPTING.md)"); logInfo("editor","play: "+std::to_string(sim_->bodyCount())+" physics bodies"+(sim_->issues().empty()?"":" ("+std::to_string(sim_->issues().size())+" issue(s), see the console)")); w_.touch(); return true; }
 void Editor::stop(){
   if(!playing_) return;
+  if(rig_){ rig_->stop(); rig_.reset(); }
   if(scripts_&&scripts_->running()){ scripts_->stop(); scripts_->bindPhysics(nullptr); scripts_->bindAnimation(nullptr); scripts_->bindNavigation(nullptr); scripts_->bindAudio(nullptr); scripts_->bindParticles(nullptr); scripts_->bindTerrain(nullptr); scripts_->bindVegetation(nullptr); scripts_->bindWater(nullptr); scripts_->bindEnvironment(nullptr); }          // OnDestroy while every object still exists, before the snapshot is restored
   if(anim_){ anim_->bindPhysics(nullptr); anim_->reset(); }                                   // bind pose back before the scene snapshot is restored
   stopNavAudio(); if(particles_) particles_->stop();
@@ -69,6 +71,7 @@ void Editor::runFrame(float dt){
   const bool run=playing_&&!paused_, sc=run&&scripts_&&scripts_->running(); if(sc) scripts_->update(dt);
   if(run&&nav_) nav_->update(dt);
   advanceAnimation(dt); if(run) sim_->update(dt);
+  if(run&&rig_) rig_->update(dt);
   if(run&&audio_) audio_->update(dt);
   if(particles_&&particles_->running()&&(run||(!playing_&&particlePreview_))){ Camera pc=viewCamera(); particles_->update(dt,&pc,(float)vw_/(float)vh_,true); }
   if(sc){ scripts_->endFrame(); input.beginFrame(); } }
@@ -86,4 +89,17 @@ Json Editor::physicsJson(){
     s.set("contacts",t.contacts); s.set("steps",(uint64_t)sim_->stepCount()); s.set("joints",t.joints); s.set("stepMs",t.lastStepMs);
     for(auto& m:sim_->issues()) issues.push(m); for(auto& m:sim_->eventLog()) events.push(m); }
   j.set("stats",s); j.set("issues",issues); j.set("events",events); j.set("showColliders",showColliders); j.set("logEvents",logPhysicsEvents); return j; }
+}
+
+namespace nx::editor {
+bool Editor::playerSetCamera(const std::string& m){
+  if(!rig_||!rig_->active()) return false;
+  if(m=="next") { rig_->cycleMode(); return true; }
+  for(int i=0;i<3;i++) if(m==toString((PlayerCameraMode)i)){ rig_->setMode((PlayerCameraMode)i); return true; }
+  return false; }
+Json Editor::playerJson()const{
+  Json j=Json::object(); const bool a=rig_&&rig_->active(); j.set("active",a);
+  if(a){ j.set("camera",std::string(toString(rig_->mode()))); j.set("grounded",rig_->grounded()); j.set("speed",(double)rig_->speedNow());
+    Vec3 p=rig_->feet(); Json pos=Json::array(); pos.push((double)p.x); pos.push((double)p.y); pos.push((double)p.z); j.set("position",pos); }
+  return j; }
 }

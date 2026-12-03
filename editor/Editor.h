@@ -10,6 +10,7 @@
 #include "EditorCamera.h"
 #include "core/Profiler.h"
 #include "Gizmo.h"
+#include "PlayerRig.h"
 #include "Project.h"
 #include "../engine/core/Log.h"
 #include "../engine/physics/ScenePhysics.h"
@@ -122,6 +123,14 @@ public:
   bool showGrid=true, showAxes=true, showIcons=true, showSelectionBounds=true, viewThroughActiveCamera=false;
   EditorCamera camera;
   void resizeViewport(uint32_t w,uint32_t h);
+  // ---- Stage 11: play-mode player (joystick, jump, look, camera modes). All no-ops unless playerActive(). ----
+  bool playerActive()const{ return rig_&&rig_->active(); }
+  void playerMove(float x,float y){ if(rig_) rig_->setMove(x,y); }
+  void playerJump(){ if(rig_) rig_->jump(); }
+  void playerLook(float dxPoints,float dyPoints){ if(rig_) rig_->look(dxPoints,dyPoints); }
+  void playerZoom(float factor){ if(rig_) rig_->zoom(factor); }
+  bool playerSetCamera(const std::string& mode);                // "first" | "second" | "third" | "next"
+  Json playerJson()const;
   Camera viewCamera()const;                                     // the camera used for the next frame (editor or the scene's active camera)
   Ray pickRay(float px,float py)const;                          // screen pixel -> world ray
   ObjectId pick(float px,float py);                             // nearest visible, unlocked object under the pixel (oriented bounding boxes)
@@ -238,6 +247,7 @@ private:
   struct DragStart { ObjectId id; Transform world, local; };
   std::vector<DragStart> dragStart_; Vec3 dragPivot_{}; Quat dragOrient_{}; bool dragGrouped_=false;
   float tapPx_=0, tapPy_=0; bool inUndo_=false;
+  std::unique_ptr<PlayerRig> rig_;                              // Play-mode character + camera (only while playing, only when a Player object exists)
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;
   std::vector<ObjectState> playSnapshot_; SceneSettings playSettings_; ObjectId playCamera_=0; std::vector<Cmd> playUndo_, playRedo_;
 };

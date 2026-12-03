@@ -77,6 +77,10 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private var landscape: Bool? = nil; private var panStartHeight: CGFloat = 0
   private var portraitC: [NSLayoutConstraint] = [], landscapeC: [NSLayoutConstraint] = []
   private var dockHeight: NSLayoutConstraint!, viewportInset: NSLayoutConstraint!
+  // Stage 11 play mode: the dock / pills hide, the viewport takes the whole screen and the joystick overlay appears.
+  private let overlay = PlayOverlay()
+  private var playMode = false, hudOn = false, fps = 60.0, lookLast = CGPoint.zero
+  private var mtkTrailingL: NSLayoutConstraint!, mtkTrailingPlay: NSLayoutConstraint!
 
   private func layout() {
     for v in [dock, toolsPill, actionsPill, status] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
@@ -113,10 +117,11 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       scroll.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2), scroll.leadingAnchor.constraint(equalTo: dock.leadingAnchor, constant: 8),
       scroll.trailingAnchor.constraint(equalTo: dock.trailingAnchor, constant: -8), scrollBottomP]
     let scrollBottomL = scroll.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -4); scrollBottomL.priority = .defaultHigh
+    mtkTrailingL = mtk.trailingAnchor.constraint(equalTo: dock.leadingAnchor); mtkTrailingPlay = mtk.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     landscapeC = [
       dock.topAnchor.constraint(equalTo: view.topAnchor), dock.bottomAnchor.constraint(equalTo: view.bottomAnchor), dock.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       dock.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.5),
-      mtk.trailingAnchor.constraint(equalTo: dock.leadingAnchor), mtk.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      mtkTrailingL, mtk.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       rail.leadingAnchor.constraint(equalTo: dock.leadingAnchor, constant: 4), rail.topAnchor.constraint(equalTo: dock.topAnchor, constant: 6),
       rail.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -4), rail.widthAnchor.constraint(equalToConstant: 46),
       railStack.widthAnchor.constraint(equalTo: rail.frameLayoutGuide.widthAnchor),
@@ -128,6 +133,16 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     let tap = UITapGestureRecognizer(target: self, action: #selector(onGrabberTap)); grabber.addGestureRecognizer(tap)
     NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(keyboardHidden(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+    overlay.translatesAutoresizingMaskIntoConstraints = false; overlay.isHidden = true; view.addSubview(overlay)
+    NSLayoutConstraint.activate([overlay.topAnchor.constraint(equalTo: view.topAnchor), overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                                 overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor), overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor)])
+    overlay.onMove = { [weak self] x, y in self?.bridge.playerMoveX(x, y: y) }
+    overlay.onJump = { [weak self] in self?.bridge.playerJump() }
+    overlay.onCamera = { [weak self] in self?.act("player.camera", ["mode": "next"]) }
+    overlay.onStop = { [weak self] in self?.act("play.stop"); self?.refreshPanel(force: true) }
+    overlay.onHUD = { [weak self] in
+      guard let self = self else { return }
+      self.hudOn.toggle(); self.act("profiler.configure", self.hudOn ? ["enabled": true, "reset": true] : ["enabled": false]); if !self.hudOn { self.overlay.setHUD(nil) } }
     selectTab(0); applyLayout(view.bounds.width > view.bounds.height)
   }
   private func applyLayout(_ ls: Bool) {
@@ -136,11 +151,31 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     NSLayoutConstraint.deactivate(ls ? portraitC : landscapeC); NSLayoutConstraint.activate(ls ? landscapeC : portraitC)
     railStack.axis = ls ? .vertical : .horizontal; grabber.isHidden = ls
     dock.layer.maskedCorners = ls ? [.layerMinXMinYCorner, .layerMinXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-    updateDetent(animated: false)
+    applyPlayLayout()
   }
   override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); applyLayout(view.bounds.width > view.bounds.height) }
   override func viewSafeAreaInsetsDidChange() { super.viewSafeAreaInsetsDidChange(); updateDetent(animated: false) }
 
+  private func applyPlayLayout() {
+    if landscape == true { mtkTrailingL.isActive = !playMode; mtkTrailingPlay.isActive = playMode }
+    else { mtkTrailingPlay.isActive = false; updateDetent(animated: false) }
+  }
+  private func setPlayMode(_ on: Bool) {
+    if playMode == on { return }
+    playMode = on; dock.isHidden = on; toolsPill.isHidden = on; actionsPill.isHidden = on; status.isHidden = on; overlay.isHidden = !on
+    if on { view.endEditing(true) } else { bridge.playerMoveX(0, y: 0); if hudOn { hudOn = false; _ = bridge.perform("profiler.configure", args: toJSON(["enabled": false])); overlay.setHUD(nil) } }
+    applyPlayLayout(); view.layoutIfNeeded(); lastPanel = ""
+  }
+  private func hudText(_ st: JSONObject) -> String {
+    let fr = parseJSON(bridge.panelJSON("profiler")).obj("frames"), ph = parseJSON(bridge.panelJSON("physics")).obj("stats"), pl = parseJSON(bridge.panelJSON("player"))
+    var l1 = String(format: "FPS %.0f", fps)
+    if fr.num("frames") > 0 { l1 += String(format: " (avg %.1f, 1%% low %.0f) · %.1f ms (p99 %.1f)", fr.num("avgFps"), fr.num("onePercentLowFps"), fr.num("avgMs"), fr.num("p99Ms")) }
+    let l2 = "draws \(Int(st.num("drawCalls"))) · drawn \(Int(st.num("drawn"))) · culled \(Int(st.num("culled"))) · lights \(Int(st.num("lights")))"
+    var l3 = String(format: "physics %.2f ms · bodies %ld · awake %ld", ph.num("stepMs"), Int(ph.num("bodies")), Int(ph.num("awake")))
+    if pl.bool("active") { l3 += String(format: " · %@ · %.1f m/s · cam %@", pl.bool("grounded") ? "grounded" : "air", pl.num("speed"), pl.str("camera")) }
+    return [l1, l2, l3].joined(separator: "\n")
+  }
+  private func togglePlay() { act(parseJSON(bridge.panelJSON("status")).bool("playing") ? "play.stop" : "play.start"); refreshPanel(force: true) }
   private func detentHeight(_ d: Int) -> CGFloat {
     let b = view.safeAreaInsets.bottom, h = view.bounds.height
     switch d { case 0: return 76 + b; case 1: return max(260, h * 0.42); default: return h * 0.84 }
@@ -148,7 +183,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private func updateDetent(animated: Bool) {
     guard landscape == false else { return }
     dockHeight.constant = detentHeight(detent)
-    viewportInset.constant = -detentHeight(detent == 2 ? 1 : detent)   // full detent overlays the viewport instead of shrinking it to nothing
+    viewportInset.constant = playMode ? 0 : -detentHeight(detent == 2 ? 1 : detent)   // full detent overlays the viewport instead of shrinking it to nothing
     if animated { UIView.animate(withDuration: 0.25) { self.view.layoutIfNeeded() } } else { view.layoutIfNeeded() }
   }
   @objc private func onGrabberTap() { detent = detent == 1 ? 2 : 1; updateDetent(animated: true) }
@@ -217,6 +252,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     }
     toolsBar.addArrangedSubview(iconButton("globe") { [weak self] in
       let cur = parseJSON(self?.bridge.panelJSON("toolbar") ?? "").str("space"); _ = self?.bridge.perform("space.set", args: toJSON(["space": cur == "global" ? "local" : "global"])) })
+    actionsBar.addArrangedSubview(iconButton("play.fill") { [weak self] in self?.togglePlay() })
     actionsBar.addArrangedSubview(iconButton("arrow.uturn.backward") { [weak self] in _ = self?.bridge.perform("edit.undo", args: "{}") })
     actionsBar.addArrangedSubview(iconButton("arrow.uturn.forward") { [weak self] in _ = self?.bridge.perform("edit.redo", args: "{}") })
     let menuButton = iconButton("line.3.horizontal") {}; menuButton.showsMenuAsPrimaryAction = true
@@ -274,8 +310,13 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { true }
   private func px(_ p: CGPoint) -> CGPoint { let s = mtk.contentScaleFactor; return CGPoint(x: p.x * s, y: p.y * s) }
-  @objc private func onTap(_ g: UITapGestureRecognizer) { bridge.tap(at: px(g.location(in: mtk)), additive: false) }
+  @objc private func onTap(_ g: UITapGestureRecognizer) { if playMode { return }; bridge.tap(at: px(g.location(in: mtk)), additive: false) }
   @objc private func onDrag(_ g: UIPanGestureRecognizer) {
+    if playMode && bridge.playerActive() {            // one finger = look around (the joystick and buttons are separate views)
+      let p = g.location(in: mtk)
+      if g.state == .began { lookLast = p } else if g.state == .changed { bridge.playerLookDX(Float(p.x - lookLast.x), dy: Float(p.y - lookLast.y)); lookLast = p }
+      return
+    }
     let p = px(g.location(in: mtk))
     switch g.state {
     case .began: dragGrabbed = bridge.dragBegin(at: p); lastPan = p
@@ -285,14 +326,19 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     }
   }
   @objc private func onTwoPan(_ g: UIPanGestureRecognizer) {
+    if playMode && bridge.playerActive() { return }
     let t = g.translation(in: mtk); g.setTranslation(.zero, in: mtk); let s = Float(mtk.contentScaleFactor); bridge.panDX(Float(t.x) * s, dy: Float(t.y) * s)
   }
-  @objc private func onPinch(_ g: UIPinchGestureRecognizer) { bridge.pinch(Float(g.scale)); g.scale = 1 }
+  @objc private func onPinch(_ g: UIPinchGestureRecognizer) {
+    if playMode && bridge.playerActive() { bridge.playerZoom(Float(g.scale)) } else { bridge.pinch(Float(g.scale)) }
+    g.scale = 1
+  }
 
   // MARK: MTKViewDelegate
   func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { bridge.drawableSizeWillChange(size) }
   func draw(in view: MTKView) {
     let now = CACurrentMediaTime(); let dt = Float(now - lastTime); lastTime = now
+    if dt > 0 { fps = fps * 0.95 + (1.0 / Double(dt)) * 0.05 }
     bridge.frame(withDeltaTime: dt)
     if now - lastRefresh > 0.1 { lastRefresh = now; refreshPanel(force: false) }   // UI refresh at 10 Hz, only rebuilt when the JSON changed
   }
@@ -303,6 +349,12 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     let st = parseJSON(bridge.panelJSON("status"))
     status.text = " \(projectURL.lastPathComponent) · objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings"))) "
     let curTool = parseJSON(bridge.panelJSON("toolbar")).str("tool"); for (t, b) in toolButtons { b.tintColor = t == curTool ? .systemBlue : .white }
+    setPlayMode(st.bool("playing"))
+    if playMode {
+      overlay.configure(hasPlayer: st.bool("player"), camera: st.str("playerCamera"))
+      if hudOn { overlay.setHUD(hudText(st)) }
+      return
+    }
     let id = tabIds[selectedTab]; let json = bridge.panelJSON(id) ?? ""
     if !force && (json == lastPanel || isEditingField) { return }
     lastPanel = json; let p = parseJSON(json); form.clear()
@@ -415,7 +467,14 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       _ = form.button("Stop") { [weak self] in self?.act("play.stop") }
       _ = form.button(p.bool("paused") ? "Resume" : "Pause") { [weak self] in self?.act("play.pause") }
       if p.bool("paused") { _ = form.button("Step one physics frame") { [weak self] in self?.act("play.step") } }
-    } else { _ = form.button("Play") { [weak self] in self?.act("play.start") } }
+    } else {
+      _ = form.button("▶ Play (joystick + camera when a Player object exists)") { [weak self] in self?.act("play.start") }
+      _ = form.button("Set selected object as Player") { [weak self] in
+        guard let self = self else { return }
+        let sel = (parseJSON(self.bridge.panelJSON("inspector"))["id"] as? NSNumber) ?? 0
+        if sel == 0 { self.form.note("Select your character first (Hierarchy tab).", color: .systemOrange) } else { self.act("component.add", ["id": sel, "component": "Player"]) } }
+      form.note("Player: origin = feet. Collider / Rigidbody on it are ignored while playing. Play hides the editor: left joystick moves, drag to look, CAM cycles 1st / 2nd / 3rd person.")
+    }
     _ = form.button(p.bool("showColliders") ? "Collider gizmos ✓" : "Collider gizmos ✗") { [weak self] in self?.act("view.colliders") }
     _ = form.button(p.bool("logEvents") ? "Log events to console ✓" : "Log events to console ✗") { [weak self] in self?.act("physics.logEvents") }
     form.note("colliders \(Int(p.num("colliders"))) · rigidbodies \(Int(p.num("rigidbodies")))")

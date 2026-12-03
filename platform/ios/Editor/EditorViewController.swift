@@ -129,12 +129,12 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
 
   // MARK: panels
-  private var editing: Bool { view.window?.firstResponder is UITextField || form.arrangedSubviews.contains { ($0 as? UIStackView)?.arrangedSubviews.contains { $0.isFirstResponder } ?? false } }
+  private var isEditingField: Bool { form.arrangedSubviews.contains { ($0 as? UIStackView)?.arrangedSubviews.contains { $0.isFirstResponder } ?? false } }
   private func refreshPanel(force: Bool) {
     let st = parseJSON(bridge.panelJSON("status"))
     status.text = "objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings")))"
-    let id = tabIds[tabs.selectedSegmentIndex]; let json = bridge.panelJSON(id)
-    if !force && (json == lastPanel || editing) { return }
+    let id = tabIds[tabs.selectedSegmentIndex]; let json = bridge.panelJSON(id) ?? ""
+    if !force && (json == lastPanel || isEditingField) { return }
     lastPanel = json; let p = parseJSON(json); form.clear()
     switch id {
     case "hierarchy": buildHierarchy(p)

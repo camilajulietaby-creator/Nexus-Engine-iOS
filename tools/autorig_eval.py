@@ -10,8 +10,7 @@ s=(gt['P'][:,1].max()-gt['P'][:,1].min())/(tgt['P'][:,1].max()-tgt['P'][:,1].min
 tp=(tgt['P']-[ (tgt['P'][:,0].max()+tgt['P'][:,0].min())/2, tgt['P'][:,1].min(), (tgt['P'][:,2].max()+tgt['P'][:,2].min())/2 ])*s
 gp=gt['P']-[(gt['P'][:,0].max()+gt['P'][:,0].min())/2, gt['P'][:,1].min(), (gt['P'][:,2].max()+gt['P'][:,2].min())/2]
 print('vertex-order check, max |diff| after normalising: %.5f m'%np.abs(tp-gp).max())
-rD=ar.dense_weights(ref['J'],ref['W'],len(rn)); k,off=ar.align_icp(ref["P"],tgt["P"]); print("icp scale %.4f offset %s"%(k,off.round(3)))
-D=ar.transfer_weights(ref['P'],rD,tgt['P'],tgt['idx'],k,off,knn,sm)
+f=ar.fit(ref_path,tgt_path,knn,sm,pose=(len(sys.argv)<=6)); D=f['D']; print('icp scale %.4f'%f['k'])
 # map to GT joint order
 M=np.zeros((len(gn),len(rn))); 
 for i,n in enumerate(rn):
@@ -60,3 +59,9 @@ for b in range(len(gn)):
     m=dom==b
     if m.sum()>500: rows.append((gn[b].replace('mixamorig:',''),int(m.sum()),diff[m].mean(),agree[m].mean()))
 for r in sorted(rows,key=lambda r:-r[1]*r[2])[:10]: print('  %-16s verts %6d  L1 %.2f  agree %.0f%%'%(r[0],r[1],r[2],100*r[3]))
+# worst vertices (last frame evaluated): who is confused with whom
+bad=e>0.1; print('vertices with error > 10%% of height: %d (%.2f%%)'%(bad.sum(),100*bad.mean()))
+from collections import Counter
+c=Counter(zip([gn[i].replace('mixamorig:','') for i in Dt.argmax(1)[bad]],[gn[i].replace('mixamorig:','') for i in Dp.argmax(1)[bad]]))
+for (a_,b_),n in c.most_common(8): print('   GT %-14s predicted %-14s %d'%(a_,b_,n))
+print('mean y of bad vertices %.2f, mean |x| %.2f'%(Pg[bad][:,1].mean(),np.abs(Pg[bad][:,0]).mean()))

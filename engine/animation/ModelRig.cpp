@@ -70,7 +70,11 @@ int addLibraryClips(ModelRig& rig,const std::vector<std::string>& dirs,std::vect
       int rootL=-1; const float hl=hipHeight(*lr.skeleton,rootL); const float ratio=(hl>1e-5f&&hc>1e-5f)?hc/hl:1.f;
       const std::string rootName=rootL>=0?lr.skeleton->bone(rootL).name:std::string();
       for(const ModelAnimation& a:md.animations){ if(rig.clips->find(a.name)) continue; AnimationClip c; std::string ce; if(!buildClip(md,a,lr,c,&ce)) continue;
-        for(BoneTrack& t:c.tracks){ if(t.bone==rootName){ for(Vec3& v:t.translation.values) v=v*ratio; for(Vec3& v:t.translation.inTan) v=v*ratio; for(Vec3& v:t.translation.outTan) v=v*ratio; } else { t.translation=Vec3Track(); } }
+        for(BoneTrack& t:c.tracks){   // delta retarget: rotation = charRest * inverse(libRest) * clipRotation, so a character whose bind pose differs (A-pose vs T-pose) still plays the clip correctly
+          const int bl=lr.skeleton->find(t.bone), bc=rig.skeleton->find(t.bone);
+          if(bl>=0&&bc>=0&&!t.rotation.empty()){ const Quat rl=lr.skeleton->bone(bl).bind.r.normalized(), rc=rig.skeleton->bone(bc).bind.r.normalized(); const Quat d=rc*rl.conjugate();
+            for(Quat& q:t.rotation.values) q=(d*q).normalized(); for(Quat& q:t.rotation.inTan) q=d*q; for(Quat& q:t.rotation.outTan) q=d*q; }
+          if(t.bone==rootName){ for(Vec3& v:t.translation.values) v=v*ratio; for(Vec3& v:t.translation.inTan) v=v*ratio; for(Vec3& v:t.translation.outTan) v=v*ratio; } else { t.translation=Vec3Track(); } }
         c.updateDuration(); rig.clips->add(c); added++; } } }
   return added; }
 }

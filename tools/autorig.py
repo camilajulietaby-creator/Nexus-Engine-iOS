@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""NEXUS auto-rig v1: puts a Mixamo skeleton on an un-rigged humanoid mesh by copying the skeleton and skin weights from an already rigged reference.
+"""NEXUS auto-rig v2: puts a Mixamo skeleton on an un-rigged humanoid mesh by copying the skeleton and skin weights from an already rigged reference.
 
   autorig.py REFERENCE_RIGGED.glb TARGET_STATIC.glb OUT.glb [--smooth N] [--knn K]
 
-Steps: (1) align the target to the reference (same height, feet on the floor, centred in X/Z); (2) every target vertex takes the weights of its nearest reference
+Steps: (1) align the target to the reference (trimmed ICP: scale + position); (1b) articulated ICP rotates the reference limbs (arms/legs, with angle limits) onto the target so T-pose and A-pose bodies match; (2) every target vertex takes the weights of its nearest reference
 vertices (inverse-distance blend), which are then smoothed over the mesh (Laplacian) and cut to 4 influences; (3) the reference skeleton, scaled to the target, is
 written with the mesh as a skinned glTF (bone names are kept, so clips from the shared animation library apply).
-Limits (v1): humanoid in a pose close to the reference (T/A), one mesh, uniform scale only, no hair/cloth layers. Needs numpy + scipy.
+Vertices with no reference surface nearby get their weights by diffusion over the mesh (hands the fit could not reach). The skeleton is written in the TARGET's pose; the engine retargets clips by rest-rotation delta.
+Limits (v2): humanoid, one mesh, hands/fingers and toes are the weak spot (see tools/autorig_eval.py), uniform scale only, no hair/cloth layers. Needs numpy + scipy.
 """
 import sys, json, struct, argparse
 import numpy as np
@@ -22,7 +23,9 @@ def read_glb(path):
         cl, ct = struct.unpack('<II', d[off:off + 8]); ch = d[off + 8:off + 8 + cl]; off += 8 + cl
         if ct == 0x4E4F534A: js = json.loads(ch)
         elif ct == 0x004E4942: b = ch
+    if js is not None: read_glb.cache[id(js)] = b
     return js, b
+read_glb.cache = {}
 
 def accessor(j, b, i):
     a = j['accessors'][i]; bv = j['bufferViews'][a['bufferView']]; n = NC[a['type']]; dt = np.dtype(CT[a['componentType']])
@@ -90,35 +93,101 @@ def align_icp(ref_P, tgt_P, iters=30, keep=0.5):
         if best is None or err < best[0]: best = (err, k, off)
     return best[1], best[2]
 
-def transfer_weights(ref_P, ref_D, tgt_P, idx, k, off, knn=6, smooth=6, lam=0.5):
+def _rot_about(p, R):
+    M = np.eye(4); M[:3, :3] = R; M[:3, 3] = p - R @ p; return M
+
+def _kabsch(a, b):
+    H = a.T @ b; U, _, Vt = np.linalg.svd(H); d = np.sign(np.linalg.det(Vt.T @ U.T)); return Vt.T @ np.diag([1, 1, d]) @ U.T
+
+def _axis_angle(ax, ang):
+    ax = np.asarray(ax, float); ax /= np.linalg.norm(ax); K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+
+CHAINS = [['LeftArm', 'LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm', 'RightHand'], ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase'], ['RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase']]
+
+LIMITS = {'Arm': 110, 'ForeArm': 60, 'Hand': 35, 'UpLeg': 40, 'Leg': 35, 'Foot': 40, 'ToeBase': 40}   # max rotation (degrees) the fit may apply to each bone
+
+def _angle(R):
+    return float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))))
+
+def _clamp(R, lim):
+    a = _angle(R)
+    if a <= lim or a < 1e-6: return R
+    w, v = np.linalg.eig(R); ax = np.real(v[:, np.argmin(np.abs(w - 1))]); ax /= np.linalg.norm(ax)
+    if np.dot(np.cross(ax, [1, 0, 0]), R @ np.array([1, 0, 0]) - np.array([1, 0, 0])) < -1e-9 and False: ax = -ax
+    for sgn in (1, -1):                                                # pick the sign whose rotation matches R
+        Rc = _axis_angle(sgn * ax, np.radians(lim))
+        if _angle(Rc.T @ R) < a - lim + 1e-3: return Rc
+    return _axis_angle(ax, np.radians(lim))
+
+def pose_reference(ref, rj, rD_J, rD_W, tgt_Pq, passes=3):
+    """Articulated ICP: rotates the limbs of the reference (about their joints) until the reference surface lies on the target surface, so the weights can be
+    copied between bodies in different poses (T vs A). Returns the per-bone world deltas D (nb,4,4) and the posed reference vertices."""
+    jn = rj['skins'][0]['joints']; names = [rj['nodes'][n]['name'].replace('mixamorig:', '') for n in jn]; nb = len(jn)
+    ibm = np.stack([m.T for m in accessor(rj, read_glb.cache[id(rj)], rj['skins'][0]['inverseBindMatrices']).reshape(-1, 4, 4)])
+    bindW = np.stack([np.linalg.inv(m) for m in ibm]); piv = bindW[:, :3, 3]
+    idxmap = {n: i for i, n in enumerate(jn)}; _, par = node_world(rj); parent = [idxmap.get(par.get(n), -1) for n in jn]
+    kids = [[] for _ in range(nb)]
+    for i, p in enumerate(parent):
+        if p >= 0: kids[p].append(i)
+    def subtree(b):
+        out = [b]
+        for c in kids[b]: out += subtree(c)
+        return out
+    D = np.stack([np.eye(4)] * nb); tree = cKDTree(tgt_Pq)
+    def posed():
+        out = np.zeros_like(ref['P']); vh = np.c_[ref['P'], np.ones(len(ref['P']))]
+        for k in range(4): out += rD_W[:, k:k + 1] * np.einsum('vij,vj->vi', D[rD_J[:, k]], vh)[:, :3]
+        return out
+    for _ in range(passes):
+        for chain in CHAINS:
+            for nm in chain:
+                if nm not in names: continue
+                b = names.index(nm); S = subtree(b); inS = np.zeros(nb, bool); inS[S] = True
+                wS = np.zeros(len(ref['P']))
+                for k in range(4): wS += rD_W[:, k] * inS[rD_J[:, k]]
+                sel = wS > 0.5
+                if sel.sum() < 8: continue
+                P0 = posed()[sel]; pv = (D[b] @ np.r_[piv[b], 1])[:3]
+                def trimmed(R):
+                    q = (P0 - pv) @ R.T + pv; d, _ = tree.query(q); return np.sqrt(np.mean(np.sort(d)[:int(len(d) * .7)] ** 2))
+                starts = [np.eye(3)] + [_axis_angle(ax, np.radians(a)) for ax in ([0, 0, 1], [1, 0, 0], [0, 1, 0]) for a in range(-80, 81, 20) if a]
+                lim = next((v for kk, v in LIMITS.items() if nm.endswith(kk) and (kk != 'Arm' or not nm.endswith('ForeArm'))), 60)
+                starts = [R_ for R_ in starts if _angle(R_) <= lim]; R = min(starts, key=trimmed); Rt = R
+                for _i in range(15):
+                    q = (P0 - pv) @ Rt.T + pv; d, nn = tree.query(q); keep = d <= np.quantile(d, .7)
+                    dR = _kabsch(q[keep] - pv, tgt_Pq[nn[keep]] - pv); Rt = _clamp(dR @ Rt, lim)
+                if trimmed(Rt) < trimmed(np.eye(3)):
+                    M = _rot_about(pv, Rt)
+                    for s_ in S: D[s_] = M @ D[s_]
+    return D, posed()
+
+def transfer_weights(ref_P, ref_D, tgt_P, idx, k, off, knn=6, smooth=6, lam=0.5, tau=0.03, fill_iters=300):
+    """weights of the nearest reference vertices (inverse-distance blend). Target vertices with no reference surface within `tau` x body height are 'unmatched'
+    (typically a limb the pose fit could not reach): they get their weights by diffusion from the matched neighbours over the mesh instead of from a wrong body part."""
     q = tgt_P * k + off; tree = cKDTree(ref_P); dist, nn = tree.query(q, k=knn)
     h = np.maximum(dist[:, :1], 1e-4) * 1.5; w = np.exp(-(dist / h) ** 2); w /= w.sum(1, keepdims=True)
-    D = np.einsum('vk,vkb->vb', w, ref_D[nn])
-    A = adjacency(idx, len(tgt_P)); deg = np.asarray(A.sum(1)).ravel(); deg[deg == 0] = 1; Dg = sp.diags(1 / deg)
-    for _ in range(smooth): D = (1 - lam) * D + lam * (Dg @ A @ D)
+    D = np.einsum('vk,vkb->vb', w, ref_D[nn]); H = ref_P[:, 1].max() - ref_P[:, 1].min(); ok = dist[:, 0] <= tau * H
+    A = adjacency(idx, len(tgt_P)); deg = np.asarray(A.sum(1)).ravel(); deg[deg == 0] = 1; Dg = sp.diags(1 / deg); T = Dg @ A
+    if not ok.all():
+        D[~ok] = 0; fixed = D[ok].copy()
+        for _ in range(fill_iters):
+            D = T @ D; D[ok] = fixed
+    for _ in range(smooth): D = (1 - lam) * D + lam * (T @ D)
     return D
 
 def top4(D):
     J = np.argsort(-D, axis=1)[:, :4]; W = np.take_along_axis(D, J, 1); W /= np.maximum(W.sum(1, keepdims=True), 1e-9); return J.astype(np.uint16), W.astype(np.float32)
 
-def write_glb(path, tgt, jointsJ, jointsW, rj, k, off):
+def write_glb(path, tgt, jointsJ, jointsW, rj, k, off, jointWorld):
     """new glTF: target mesh + reference skeleton (translations scaled by 1/k, root placed at the aligned position)."""
-    skin = rj['skins'][0]; jn = skin['joints']; Wref, par = node_world(rj); N = rj['nodes']
-    inv = 1.0 / k; idxmap = {n: i for i, n in enumerate(jn)}
-    nodes = []; ibm = []
-    for n in jn: nodes.append({'name': N[n].get('name', str(n))})
-    gw = {}
+    skin = rj['skins'][0]; jn = skin['joints']; N = rj['nodes']; _, par = node_world(rj); idxmap = {n: i for i, n in enumerate(jn)}; inv = 1.0 / k
+    nodes = [{'name': N[n].get('name', str(n))} for n in jn]; Wt = []
+    for i in range(len(jn)):                                            # posed reference joint -> target space (rotation kept, position (p-off)/k)
+        M = jointWorld[i].copy(); R = M[:3, :3]; R = R / np.linalg.norm(R, axis=0); M[:3, :3] = R; M[:3, 3] = (M[:3, 3] - off) * inv; Wt.append(M)
     for si, n in enumerate(jn):
-        L = node_local(N[n]); p = par.get(n)
-        if p in idxmap:
-            L = L.copy(); L[:3, 3] *= inv; nodes[idxmap[p]].setdefault('children', []).append(si)
-        else:                                                           # root joint: world position mapped target-side, rotation kept
-            Wm = Wref[n].copy(); Wm[:3, 3] = (Wm[:3, 3] - off) * inv; L = Wm
-        nodes[si]['_L'] = L
-    for si, n in enumerate(jn):
-        L = nodes[si].pop('_L'); R = L[:3, :3]; sc = np.linalg.norm(R, axis=0); R = R / sc
-        q = _mat2quat(R); nodes[si]['translation'] = L[:3, 3].tolist(); nodes[si]['rotation'] = q.tolist()
-        if not np.allclose(sc, 1, atol=1e-4): nodes[si]['scale'] = sc.tolist()
+        p = idxmap.get(par.get(n)); L = np.linalg.inv(Wt[p]) @ Wt[si] if p is not None else Wt[si]
+        if p is not None: nodes[p].setdefault('children', []).append(si)
+        nodes[si]['translation'] = L[:3, 3].tolist(); nodes[si]['rotation'] = _mat2quat(L[:3, :3]).tolist()
     # world matrices of the new skeleton -> inverse bind
     Wn = {}
     npar = {c: i for i, n in enumerate(nodes) for c in n.get('children', [])}
@@ -160,12 +229,20 @@ def _mat2quat(R):
         else: s = np.sqrt(1 + R[2, 2] - R[0, 0] - R[1, 1]) * 2; q = [(R[0, 2] + R[2, 0]) / s, (R[1, 2] + R[2, 1]) / s, .25 * s, (R[1, 0] - R[0, 1]) / s]
     q = np.array(q); return q / np.linalg.norm(q)
 
-def autorig(ref_path, tgt_path, out_path, knn=6, smooth=6):
+def fit(ref_path, tgt_path, knn=6, smooth=6, pose=True):
+    """the whole weight/skeleton fit; returns everything the writer and the evaluator need."""
     rj, rb = read_glb(ref_path); tj, tb = read_glb(tgt_path); ref = load_mesh(rj, rb); tgt = load_mesh(tj, tb)
-    nb = len(rj['skins'][0]['joints']); rD = dense_weights(ref['J'], ref['W'], nb)
-    k, off = align_icp(ref['P'], tgt['P']); D = transfer_weights(ref['P'], rD, tgt['P'], tgt['idx'], k, off, knn, smooth); J, W = top4(D)
-    write_glb(out_path, tgt, J, W, rj, k, off); return D, k, off
+    nb = len(rj['skins'][0]['joints']); k, off = align_icp(ref['P'], tgt['P']); q = tgt['P'] * k + off
+    ibm = np.stack([m.T for m in accessor(rj, rb, rj['skins'][0]['inverseBindMatrices']).reshape(-1, 4, 4)]); bindW = np.stack([np.linalg.inv(m) for m in ibm])
+    if pose: D, Pp = pose_reference(ref, rj, ref['J'], ref['W'], q)
+    else: D, Pp = np.stack([np.eye(4)] * nb), ref['P']
+    rD = dense_weights(ref['J'], ref['W'], nb); Dw = transfer_weights(Pp, rD, tgt['P'], tgt['idx'], k, off, knn, smooth)
+    return dict(rj=rj, tgt=tgt, k=k, off=off, D=Dw, jointWorld=np.einsum('bij,bjk->bik', D, bindW))
+
+def autorig(ref_path, tgt_path, out_path, knn=6, smooth=6, pose=True):
+    f = fit(ref_path, tgt_path, knn, smooth, pose); J, W = top4(f['D'])
+    write_glb(out_path, f['tgt'], J, W, f['rj'], f['k'], f['off'], f['jointWorld']); return f['D'], f['k'], f['off']
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('reference'); ap.add_argument('target'); ap.add_argument('out'); ap.add_argument('--knn', type=int, default=6); ap.add_argument('--smooth', type=int, default=6)
-    a = ap.parse_args(); D, k, off = autorig(a.reference, a.target, a.out, a.knn, a.smooth); print('scale %.4f  offset %s  -> %s' % (k, np.round(off, 3), a.out))
+    ap = argparse.ArgumentParser(); ap.add_argument('reference'); ap.add_argument('target'); ap.add_argument('out'); ap.add_argument('--knn', type=int, default=6); ap.add_argument('--smooth', type=int, default=6); ap.add_argument('--no-pose', action='store_true', help='skip the articulated pose fit')
+    a = ap.parse_args(); D, k, off = autorig(a.reference, a.target, a.out, a.knn, a.smooth, not a.no_pose); print('scale %.4f  offset %s  -> %s' % (k, np.round(off, 3), a.out))

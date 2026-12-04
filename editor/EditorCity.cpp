@@ -16,9 +16,11 @@ ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err)
   fs::create_directories(project_.abs("Assets/Models/City"),ec);
   const std::string rel="Assets/Models/City/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(srcDir+file,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
   Json lights=Json::array(); { std::ifstream in(srcDir+"block_"+v+".lights.json"); if(in){ std::stringstream ss; ss<<in.rdbuf(); std::string pe; Json j; if(Json::parse(ss.str(),j,&pe)&&j.isArray()) lights=j; } }
+  for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(q&&q->terrain){ Vec3 tp=w_.worldTransform(i).position; if(std::fabs(tp.x-corner.x)<.5f&&std::fabs(tp.z-corner.z)<.5f){ logWarn("editor","a terrain zone ('"+q->name+"') is under this city block: delete or hide it, the block has its own ground"); break; } } }
   beginGroup("Add city block");
   ObjectId n=addModel(rel,0); if(!n){ endGroup(); return fail("could not add the block model"); }
   rename(n,"City Block "+v+" "+std::to_string(nextCityNumber_++)); Transform tr; tr.position=corner; w_.setLocal(n,tr);
+  { std::string ce; if(w_.addComponent(n,"Collider",&ce)){ w_.setProperty(n,"Collider","shape",Json("mesh")); w_.setProperty(n,"Collider","mesh",Json("")); } }   // the block's own triangles are solid (a box around the whole block would wall in the street)
   int neon=0; for(size_t i=0;i<lights.size();i++){ const Json& L=lights.at(i); const std::string kind=L["kind"].asString("lamp"); if(kind=="beacon") continue; if(kind=="neon"&&++neon>3) continue;      // few lights: lamps + 3 neon glows per block (mobile budget)
     ObjectId l=createLight(LightType::Point,n); if(!l) continue; const Json& P=L["pos"]; Transform lt; lt.position={P.at(0).asFloat(),P.at(1).asFloat(),P.at(2).asFloat()}; w_.setLocal(l,lt);
     rename(l,kind=="lamp"?"Street lamp":"Neon glow"); w_.setProperty(l,"Light","intensity",Json(L["intensity"].asFloat(30.f))); w_.setProperty(l,"Light","range",Json(L["range"].asFloat(10.f)));

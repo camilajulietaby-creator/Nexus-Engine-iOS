@@ -78,13 +78,15 @@ static void circle(DebugDraw& dd,Vec3 c,Vec3 u,Vec3 v,float r,Vec3 col,float a=1
   const int N=24; Vec3 prev=c+u*r; for(int i=1;i<=N;i++){ float t=2.f*kPi*i/N; Vec3 p=c+(u*std::cos(t)+v*std::sin(t))*r; dd.line(prev,p,col,a,w); prev=p; } }
 void Editor::buildOverlay(){
   dd_.clear(); DebugDraw& dd=dd_; Camera cam=viewCamera();
-  if(showGrid){
+  // grid / axes lie in the plane y=0: depth-tested lines exactly on a flat terrain, road or slab at y=0 z-fight (flicker, 'tilting' ground). They are lifted a little (more when far) and hidden while playing.
+  const float gy=std::max(.03f,camera.distance*.003f);
+  if(showGrid&&!playing_){
     float d=camera.distance; float step=d<20?1.f:(d<200?10.f:100.f); const int N=20; float ox=std::round(camera.target.x/step)*step, oz=std::round(camera.target.z/step)*step;
     for(int i=-N;i<=N;i++){ bool major=(i%10)==0; float a=major?.45f:.18f; Vec3 g{.6f,.6f,.65f};
-      if(std::fabs(ox+i*step)>1e-4f) dd.line({ox+i*step,0,oz-N*step},{ox+i*step,0,oz+N*step},g,a,1.f);
-      if(std::fabs(oz+i*step)>1e-4f) dd.line({ox-N*step,0,oz+i*step},{ox+N*step,0,oz+i*step},g,a,1.f); } }
-  if(showAxes){ float L=std::max(1.5f,camera.distance*2.f); dd.line({-L,0,0},{L,0,0},{.9f,.25f,.25f},.55f,1.5f); dd.line({0,0,-L},{0,0,L},{.3f,.45f,.95f},.55f,1.5f);
-    dd.line({0,0,0},{0,std::min(L,2.f),0},{.3f,.9f,.3f},.9f,2.f); }
+      if(std::fabs(ox+i*step)>1e-4f) dd.line({ox+i*step,gy,oz-N*step},{ox+i*step,gy,oz+N*step},g,a,1.f);
+      if(std::fabs(oz+i*step)>1e-4f) dd.line({ox-N*step,gy,oz+i*step},{ox+N*step,gy,oz+i*step},g,a,1.f); } }
+  if(showAxes&&!playing_){ float L=std::max(1.5f,camera.distance*2.f); dd.line({-L,gy,0},{L,gy,0},{.9f,.25f,.25f},.55f,1.5f); dd.line({0,gy,-L},{0,gy,L},{.3f,.45f,.95f},.55f,1.5f);
+    dd.line({0,gy,0},{0,std::min(L,2.f),0},{.3f,.9f,.3f},.9f,2.f); }
   w_.refreshTransforms();
   for(ObjectId id:w_.allIds()){
     const Object* o=w_.find(id); if(!w_.effectiveVisible(id)) continue; bool sel=isSelected(id); Mat4 W=w_.worldMatrix(id); Vec3 p=W.transformPoint({0,0,0});

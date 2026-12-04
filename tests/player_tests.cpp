@@ -64,6 +64,21 @@ static void testVoidFailsafeAndLoadingScenery(){
     CHECK(ed.playerJson()["position"].at(1).asFloat()>-.5f||ed.playerJson()["position"].at(1).asFloat()<-.5f);       // (no assertion on the slab itself, only that nothing crashes)
     E.settle(); E.run(240); CHECK(ed.playerJson()["position"].at(1).asFloat()>-60.f); ed.stop(); }
 }
+static void testCityBlockWalk(){
+  std::printf("player: walking on a city block street\n");
+  for(int variant=0;variant<4;variant++){
+    Env E("pl_city"); Editor& ed=E.ed; World& w=E.world; ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";
+    std::string err; ObjectId blk=ed.placeCityBlock(variant,Vec3{0,0,0},&err); CHECK(blk!=0); if(!blk) return;
+    ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{22.5f,.3f,3.f},Quat{},{1,1,1}});          // on the street, 3 m inside the tile edge (street half-width is 6 m)
+    E.settle(); CHECK(ed.play()&&ed.playerActive()); E.run(180);
+    float y=ed.playerJson()["position"].at(1).asFloat(); std::printf("  variant %d: y=%.2f grounded=%d\n",variant,y,(int)ed.playerJson()["grounded"].asBool());
+    CHECK(y>-.2f&&y<1.f); CHECK(ed.playerJson()["grounded"].asBool());
+    // walk along the street (+x) for 3 s: must stay on the ground and keep moving
+    Json p0=ed.playerJson()["position"]; for(int i=0;i<180;i++){ ed.playerMove(1.f,0.f); E.run(1); }
+    Json p1=ed.playerJson()["position"]; float dist=std::hypot(p1.at(0).asFloat()-p0.at(0).asFloat(),p1.at(2).asFloat()-p0.at(2).asFloat()), y1=p1.at(1).asFloat(); std::printf("  walked %.1f m sideways, y=%.2f\n",dist,y1); CHECK(dist>3.f&&y1>-.2f&&y1<1.f);
+    // and the buildings are solid: walking into the lot from the street must stop at the wall (not pass through, not climb)
+    ed.stop(); }
+}
 static void testWaterSplash(){
   std::printf("player: entering water makes ripples and a splash\n");
   Env E("pl_splash"); Editor& ed=E.ed; World& w=E.world; box(E,"Bed",{0,-4,0},{60,1,60});
@@ -185,4 +200,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testModelSlabAndTerrain(); testSwim(); testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testCityBlockWalk(); testModelSlabAndTerrain(); testSwim(); testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

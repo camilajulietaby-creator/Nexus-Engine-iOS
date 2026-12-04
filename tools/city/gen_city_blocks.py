@@ -37,7 +37,8 @@ def build_block(variant, seed):
     FAC = {'office': 'facade_office', 'apartment': 'facade_apartment', 'tile': 'facade_tile', 'dark': 'facade_dark'}
     for k, v in FAC.items(): g.mat('fac_'+k, base=v+'_albedo.jpg', mr=v+'_mr.jpg', em=v+'_emissive.jpg', rough=1.0, metal=1.0, emissive=[1, 1, 1], estrength=3.0)
     # road: whole tile, UV 0..1 (45 m)
-    g.quad('road', [(0, 0, 45), (45, 0, 45), (45, 0, 0), (0, 0, 0)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    RY = 0.05   # road 5 cm above y=0: a flat terrain / grid / slab at y=0 under the block does not z-fight with it
+    g.quad('road', [(0, RY, 45), (45, RY, 45), (45, RY, 0), (0, RY, 0)], [(0, 0), (1, 0), (1, 1), (0, 1)])
     # sidewalk platform 6..39
     H = .15; box(g, 'concrete', 6, 0, 6, 39, H, 39, lambda f, a, b: (a/4, b/4), top=('paving', lambda x, z: (x/4, z/4)))
     # lamps at the four platform corners

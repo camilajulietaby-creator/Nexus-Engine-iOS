@@ -97,6 +97,22 @@ std::vector<int> EditMesh::insetFaces(const std::set<int>& sel,float amount){
     faces[f].v=inner; faces[f].uv=iuv; out.push_back(f); }
   for(Face& q:add) faces.push_back(q); return out; }
 
+std::vector<int> EditMesh::subdivideFaces(const std::set<int>& sel){
+  std::vector<int> out; std::map<Edge,int> mid; std::map<Edge,UV> midUv;
+  auto midOf=[&](int a,int b)->int{ Edge k=ek(a,b); auto it=mid.find(k); if(it!=mid.end()) return it->second; int n=(int)verts.size(); verts.push_back((verts[a]+verts[b])*.5f); mid[k]=n; return n; };
+  const int nOld=(int)faces.size(); std::vector<Face> add;
+  for(int f:sel){ if(f<0||f>=nOld) continue; Face F=faces[f]; const int c=(int)F.v.size(); if(c<3) continue;
+    Vec3 ctr=faceCenter(f); UV uc{}; for(const UV& u:F.uv){ uc.u+=u.u/c; uc.v+=u.v/c; } const int ci=(int)verts.size(); verts.push_back(ctr);
+    std::vector<int> m(c); std::vector<UV> mu(c); for(int i=0;i<c;i++){ int j=(i+1)%c; m[i]=midOf(F.v[i],F.v[j]); mu[i]={(F.uv[i].u+F.uv[j].u)*.5f,(F.uv[i].v+F.uv[j].v)*.5f}; }
+    for(int i=0;i<c;i++){ int p=(i+c-1)%c; Face q; q.material=F.material; q.v={F.v[i],m[i],ci,m[p]}; q.uv={F.uv[i],mu[i],uc,mu[p]}; add.push_back(q); } faces[f].v.clear(); }
+  std::vector<Face> keep; for(Face& F:faces) if(!F.v.empty()) keep.push_back(std::move(F));
+  faces=std::move(keep);
+  for(Face& F:faces){ std::vector<int> nv; std::vector<UV> nu; const int c=(int)F.v.size();                       // neighbours: insert the midpoint into shared edges
+    for(int i=0;i<c;i++){ int j=(i+1)%c; nv.push_back(F.v[i]); nu.push_back(F.uv[i]); auto it=mid.find(ek(F.v[i],F.v[j])); if(it!=mid.end()){ nv.push_back(it->second); nu.push_back({(F.uv[i].u+F.uv[j].u)*.5f,(F.uv[i].v+F.uv[j].v)*.5f}); } }
+    F.v=nv; F.uv=nu; }
+  for(Face& q:add){ out.push_back((int)faces.size()); faces.push_back(std::move(q)); }
+  return out; }
+void EditMesh::array(int count,Vec3 offset){ if(count<2) return; EditMesh base=*this; for(int i=1;i<count;i++) append(base,offset*(float)i); }
 void EditMesh::compact(){
   std::vector<int> map(verts.size(),-1); std::vector<Vec3> nv; for(Face& F:faces) for(int& v:F.v){ if(map[v]<0){ map[v]=(int)nv.size(); nv.push_back(verts[v]); } v=map[v]; } verts=std::move(nv); }
 void EditMesh::deleteFaces(const std::set<int>& sel){

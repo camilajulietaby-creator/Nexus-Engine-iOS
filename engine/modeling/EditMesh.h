@@ -26,6 +26,8 @@ public:
   // ---- editing; every operation keeps the index sets valid by returning the new selection
   std::vector<int> extrudeFaces(const std::set<int>& sel,float distance);   // region extrude along the averaged normal; returns the moved (top) faces
   std::vector<int> insetFaces(const std::set<int>& sel,float amount);       // each face individually; returns the inner faces
+  std::vector<int> subdivideFaces(const std::set<int>& sel);                // splits each face into corner quads around its centre; neighbours get the edge midpoint too (no T-junction cracks); returns the new faces
+  void array(int count,Vec3 offset);                                        // count>=2 copies of the whole mesh, each moved by offset from the previous one
   void deleteFaces(const std::set<int>& sel);                               // removes faces; unused vertices are dropped
   void translate(const std::set<int>& vertSel,Vec3 delta);
   void scale(const std::set<int>& vertSel,Vec3 pivot,Vec3 factor);

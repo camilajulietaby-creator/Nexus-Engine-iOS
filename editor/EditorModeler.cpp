@@ -79,8 +79,10 @@ Json Editor::modelerOp(const std::string& op,const Json& a){
     w_.touch(); Json j=ok(); j.set("selected",(uint64_t)st->faces.size()); return j; }
   if(op=="undo"||op=="redo"){ auto& from=op=="undo"?st->undo:st->redo; auto& to=op=="undo"?st->redo:st->undo; if(from.empty()) return fail("nothing to "+op);
     to.push_back(st->mesh); st->mesh=from.back(); from.pop_back(); st->faces.clear(); return done(); }
-  const bool needSel=op=="extrude"||op=="inset"||op=="delete"||op=="move"||op=="scale"||op=="flip";
+  const bool needSel=op=="subdivide"||op=="extrude"||op=="inset"||op=="delete"||op=="move"||op=="scale"||op=="flip";
   if(needSel&&st->faces.empty()) return fail("select a face first");
+  if(op=="subdivide"){ snapshot(); auto r=st->mesh.subdivideFaces(st->faces); st->faces=std::set<int>(r.begin(),r.end()); return done(); }
+  if(op=="array"){ snapshot(); st->mesh.array(a["count"].asInt(2),{a["x"].asFloat(0),a["y"].asFloat(0),a["z"].asFloat(0)}); st->faces.clear(); return done(); }
   if(op=="extrude"){ snapshot(); auto r=st->mesh.extrudeFaces(st->faces,a["distance"].asFloat(.5f)); st->faces=std::set<int>(r.begin(),r.end()); return done(); }
   if(op=="inset"){ snapshot(); auto r=st->mesh.insetFaces(st->faces,a["amount"].asFloat(.1f)); st->faces=std::set<int>(r.begin(),r.end()); return done(); }
   if(op=="delete"){ snapshot(); st->mesh.deleteFaces(st->faces); st->faces.clear(); return done(); }

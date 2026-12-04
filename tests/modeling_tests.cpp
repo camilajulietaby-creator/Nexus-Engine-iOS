@@ -20,4 +20,7 @@ int main(){
   { EditMesh c=EditMesh::cylinder(1,2,10); MeshData m=c.toMeshData(false); float a=0; for(size_t i=0;i+2<m.indices.size();i+=3){ Vec3 p[3]; for(int k=0;k<3;k++){ auto& v=m.vertices[m.indices[i+k]]; p[k]={v.px,v.py,v.pz}; } a+=length(cross(p[1]-p[0],p[2]-p[0]))*.5f; }
     float ex=0; for(int f=0;f<(int)c.faces.size();f++) ex+=c.faceArea(f); CHECK(near(a,ex,1e-2f)); CHECK(m.indices.size()==3*(10*2+8*2)); }
   { EditMesh e=EditMesh::fromMeshData(MeshData::makeCube(1.f)); CHECK(e.stats().verts==8); CHECK(e.stats().closed); }
+  { EditMesh b=EditMesh::box(1,1,1); int top=-1; for(int f=0;f<6;f++) if(b.faceNormal(f).y>.9f) top=f; float a0=b.faceArea(top);
+    auto r=b.subdivideFaces({top}); CHECK(r.size()==4); float a=0; for(int f:r) a+=b.faceArea(f); CHECK(near(a,a0)); CHECK(near(b.volume(),1.f)); auto s=b.stats(); CHECK(s.closed&&s.euler==2); }
+  { EditMesh b=EditMesh::box(1,1,1); b.array(3,{0,1,0}); CHECK(b.faces.size()==18); CHECK(near(b.volume(),3.f)); CHECK(near(b.bounds().max.y,2.5f)); }
   if(fails){ std::printf("%d failures\n",fails); return 1; } std::printf("modeling_tests OK\n"); return 0; }

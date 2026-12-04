@@ -15,6 +15,8 @@ public:
   WaterSystem(World& w,terrain::TerrainSystem* terrain=nullptr);
   ~WaterSystem();
   void setTerrain(terrain::TerrainSystem* t){ terrain_=t; }
+  bool underwaterFx=true, caustics=true;           // Phase 4: tinted fog when the camera is under a body / sun light patterns on lit surfaces below the water level
+  bool cameraUnderwater()const{ return camUnder_; }
   bool reflections=true, refraction=true; float reflectionScale=.5f;   // Stage 9.5: planar reflection (Medium+ quality) / refraction (High+) of the first visible body's level; the renderer only runs them while a water material is visible
   float distanceScale=1.f;                        // governor: multiplies every body's animDistance (wave animation range)
   void update(const Camera& cam,double time);     // after TerrainSystem::update, before Renderer::render
@@ -30,6 +32,7 @@ public:
   void ripple(Vec3 pos,float amplitude);                                         // one expanding ring on the water (max 8 at once; the weakest is replaced)
   void actor(ObjectId id,Vec3 base,Vec3 velocity,float dt);                      // base = the lowest point of the actor; detects entering / leaving / wading
   void forgetActor(ObjectId id){ actors_.erase(id); }
+  std::vector<Splash> takeBubbles(){ std::vector<Splash> s; s.swap(bubbles_); return s; }
   std::vector<Splash> takeSplashes(){ std::vector<Splash> s; s.swap(splashes_); return s; }
   size_t activeRipples()const{ size_t n=0; for(auto& r:rip_) if(r.amp>.001f) n++; return n; }
   const WaterStats& stats()const{ return stats_; }
@@ -38,7 +41,8 @@ private:
   struct Body { WaterC applied; Vec3 centre{}; bool built=false; GpuMesh mesh; uint32_t dyn=0xFFFFFFFFu; Entity ent; MaterialHandle mat; TextureId tex; std::vector<Vertex> verts; int N=0;
     uint64_t bakeTver=0; WaterC bakeC; Vec3 bakeCentre{}; bool baked=false; double pendingSince=0; bool pendingSet=false; double simTime=0; bool haveTime=false; WaveSet waves; float level=0; bool frozen=false; AABB bounds{}; };
   void build(ObjectId id,Body& b,const WaterC& c,Vec3 centre); void unload(Body& b); void bake(ObjectId id,Body& b,const WaterC& c,Vec3 centre); void fillVertices(Body& b,const WaterC& c,double t);
-  struct Rip { float x=0,z=0,age=0,amp=0; }; struct ActorState { bool in=false; float wade=0; };
+  struct Rip { float x=0,z=0,age=0,amp=0; }; struct ActorState { bool in=false; float wade=0, bub=0; };
+  bool camUnder_=false, fogSaved_=false; FogSettings fogSaved_v; std::vector<Splash> bubbles_;
   Rip rip_[8]; std::unordered_map<ObjectId,ActorState> actors_; std::vector<Splash> splashes_; double lastTime_=-1;
   World& w_; terrain::TerrainSystem* terrain_; std::unordered_map<ObjectId,Body> bodies_; WaterStats stats_; std::vector<std::string> issues_; bool gc_=false;
 };

@@ -25,8 +25,9 @@ struct FrameUniforms {
   float windParams[4];      // Stage 9.4 vertex wind: cos(direction), sin(direction), global strength, speed
   float waterParams[4];     // Stage 9.5: planar reflection bound, refraction bound, reflection strength, refraction strength
   float waterRipples[8][4]; // Water phase 3: interaction ripples (x, z, age, amplitude)
+  float waterCaustics[4];   // Water phase 4: enabled, water level (world y), strength, reserved
 };
-static_assert(sizeof(FrameUniforms)==6*64+26*16,"must match FrameUniforms in ShaderCommon.h");
+static_assert(sizeof(FrameUniforms)==6*64+27*16,"must match FrameUniforms in ShaderCommon.h");
 
 constexpr uint32_t kMaxLightsPerInstance=16;
 struct InstanceGPU {

@@ -16,3 +16,8 @@ Each phase ends with host tests + a CI-built IPA to check on the device. Metal c
 - Triggers (Play): the player's feet and every dynamic Rigidbody with a Collider; entering = big ring + splash, wading = small rings every 0.2 s, leaving = small ring.
 - Splash droplets: one shared `__WaterSplash` emitter created at Play start when water exists, removed by Stop.
 - Water presets / Add water body on a character or scenery now create a SEPARATE Water object below everything (before, the Water component was added to the selected object and followed it).
+
+## Phase 4 status (done, Metal part unverified on device)
+- Underwater: when the camera is below a body the fog becomes dense blue-green (colour from the body's shallow/deep colours, denser with depth); the previous fog comes back on surfacing (`WaterSystem::underwaterFx`).
+- Caustics: moving light patterns on lit surfaces below the first water level, fading with depth, only with the sun above the horizon (`WaterSystem::caustics`, Medium quality and up; uniform `waterCaustics`).
+- Bubbles: a shared `__WaterBubbles` emitter; bursts on entering and while moving more than 1.2 m under the surface.

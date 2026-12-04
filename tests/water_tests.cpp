@@ -20,6 +20,16 @@ struct Env {
 static WaterC base(){ WaterC c; c.waves[1].amplitude=c.waves[2].amplitude=0; c.sizeX=c.sizeZ=64; c.gridCells=32; c.bakeResolution=100; return c; }
 static Camera camAt(Vec3 p){ Camera c; c.position=p; c.farZ=500; return c; }
 
+static void testUnderwater(){
+  std::printf("water: underwater fog + caustics settings\n");
+  Env E; WaterC c=base(); E.body("Lake",{0,0,0},c); WaterSystem ws(E.world); Renderer& R=E.renderer; FogSettings f0=R.settings.fog; R.settings.quality=QualityLevel::High;
+  ws.update(camAt({0,5,0}),0.0); CHECK(!ws.cameraUnderwater()); CHECK(R.settings.fog.density==f0.density); CHECK(R.settings.water.caustics&&near(R.settings.water.causticLevel,0.f));
+  ws.update(camAt({0,-2,0}),.1); CHECK(ws.cameraUnderwater()); CHECK(R.settings.fog.density>.07f&&!R.settings.fog.tintFromSky&&R.settings.fog.startDistance==0.f);
+  ws.update(camAt({0,5,0}),.2); CHECK(!ws.cameraUnderwater()); CHECK(near(R.settings.fog.density,f0.density,1e-6f)&&R.settings.fog.tintFromSky==f0.tintFromSky);   // surfacing restores the fog
+  ws.caustics=false; ws.update(camAt({0,5,0}),.3); CHECK(!R.settings.water.caustics);
+  ws.underwaterFx=false; ws.update(camAt({0,-2,0}),.4); CHECK(!ws.cameraUnderwater());
+  ws.actor(77,{0,.5f,0},{0,-2,0},.016f); ws.actor(77,{0,-.5f,0},{0,-3,0},.016f); CHECK(ws.takeBubbles().size()>=1&&ws.takeSplashes().size()==1);
+}
 static void testMath(){
   std::printf("water: Gerstner waves\n");
   WaterC c=base(); WaveSet s=WaveSet::from(c); CHECK(s.n==1&&s.maxAmplitude>0);   // only wave 1 has amplitude by default
@@ -134,5 +144,5 @@ static void testReflectionRefraction(){
   ws.reset(); E.renderer.removeDeadDrawables(E.scene); ws.update(cam,1); CHECK(E.renderer.settings.water.planarReflection);   // the object still exists: the body is rebuilt
 }
 int main(){
-  testMath(); testSystem(); testBakeAndTerrain(); testComponentAndLeaks(); testBuoyancy(); testReflectionRefraction();
+  testUnderwater(); testMath(); testSystem(); testBakeAndTerrain(); testComponentAndLeaks(); testBuoyancy(); testReflectionRefraction();
   if(fails){ std::printf("WATER TESTS FAILED: %d\n",fails); return 1; } std::printf("WATER TESTS PASSED\n"); return 0; }

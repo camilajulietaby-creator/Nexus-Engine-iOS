@@ -15,10 +15,13 @@ void Editor::updateNature(const Camera& cam){
   if(v&&playing_&&sim_&&sim_->running()){ if(!vegPhys_){ vegPhys_=std::make_unique<vegetation::VegetationPhysics>(vegetationSystem()); vegPhys_->attach(sim_.get()); } vegPhys_->update(cam.position); }   // Stage 9.5: solid tree trunks around the camera / player
   if(wa) waterSystem().update(cam,natureTime_); }
 void Editor::ensureSplashEmitter(){                                                    // one shared droplet emitter, created at Play start when there is water (Stop removes it: it is not in the scene snapshot)
-  bool anyWater=false; for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->water){ anyWater=true; break; } } if(!anyWater||(splashEmitter_&&w_.contains(splashEmitter_))) return;
+  bool anyWater=false; for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->water){ anyWater=true; break; } } if(!anyWater||(splashEmitter_&&w_.contains(splashEmitter_)&&bubbleEmitter_&&w_.contains(bubbleEmitter_))) return;
     { splashEmitter_=w_.create("__WaterSplash"); std::string e; w_.addComponent(splashEmitter_,"ParticleEmitter",&e);
       if(Object* o=w_.find(splashEmitter_)){ if(o->particles){ ParticleEmitterC& c=*o->particles; c=ParticleEmitterC{}; c.playOnStart=true; c.loop=true; c.rate=0.f; c.burstCount=0; c.maxParticles=200; c.shape=EmitShape::Cone; c.coneAngle=38.f; c.shapeSize=.12f;
         c.lifeMin=.45f; c.lifeMax=.95f; c.speedMin=1.8f; c.speedMax=4.2f; c.gravity=1.f; c.drag=.1f; c.sizeStart=.07f; c.sizeEnd=.025f; c.sizeVariance=.5f; c.colorStart={.85f,.93f,1.f}; c.colorEnd={.7f,.85f,.95f}; c.alphaStart=.85f; c.alphaEnd=0.f; c.fadeIn=0.f; c.intensity=1.f; c.autoDestroy=false; } } }
+  if(!bubbleEmitter_||!w_.contains(bubbleEmitter_)){ bubbleEmitter_=w_.create("__WaterBubbles"); std::string e; w_.addComponent(bubbleEmitter_,"ParticleEmitter",&e);
+    if(Object* o=w_.find(bubbleEmitter_)) if(o->particles){ ParticleEmitterC& c=*o->particles; c=ParticleEmitterC{}; c.playOnStart=true; c.loop=true; c.rate=0.f; c.burstCount=0; c.maxParticles=150; c.shape=EmitShape::Sphere; c.shapeSize=.25f; c.coneAngle=60.f;
+      c.lifeMin=1.f; c.lifeMax=2.f; c.speedMin=.15f; c.speedMax=.5f; c.gravity=-.12f; c.drag=1.4f; c.turbulence=.6f; c.sizeStart=.05f; c.sizeEnd=.03f; c.sizeVariance=.5f; c.colorStart={.85f,.95f,1.f}; c.colorEnd={.8f,.92f,1.f}; c.alphaStart=.6f; c.alphaEnd=0.f; c.fadeIn=.05f; c.autoDestroy=false; } }
 }
 void Editor::waterInteract(float dt){
   if(!(dt>0.f)||!sim_) return; bool anyWater=false; for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->water){ anyWater=true; break; } } if(!anyWater) return;
@@ -27,7 +30,8 @@ void Editor::waterInteract(float dt){
   for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->rigidbody||o->rigidbody->kinematic||!o->collider||o->player||!w_.effectiveVisible(id)) continue;
     Vec3 v; if(!sim_->linearVelocity(id,v)) continue; AABB b=w_.worldBounds(id); ws.actor(id,Vec3{(b.min.x+b.max.x)*.5f,b.min.y,(b.min.z+b.max.z)*.5f},v,dt); }
   for(const water::WaterSystem::Splash& s:ws.takeSplashes()){                        // droplets: one shared emitter that is created on the first splash (removed again by Stop, it did not exist in the scene snapshot)
-    if(!splashEmitter_) break; Transform t; t.position=s.pos; w_.setWorldTransform(splashEmitter_,t); w_.refreshTransforms(); particleSystem().burst(splashEmitter_,(int)std::max(6.f,std::min(60.f,s.strength*40.f))); } }
+    if(!splashEmitter_) break; Transform t; t.position=s.pos; w_.setWorldTransform(splashEmitter_,t); w_.refreshTransforms(); particleSystem().burst(splashEmitter_,(int)std::max(6.f,std::min(60.f,s.strength*40.f))); }
+  for(const water::WaterSystem::Splash& b:ws.takeBubbles()){ if(!bubbleEmitter_) break; Transform t; t.position=b.pos; w_.setWorldTransform(bubbleEmitter_,t); w_.refreshTransforms(); particleSystem().burst(bubbleEmitter_,(int)std::max(3.f,std::min(24.f,b.strength*18.f))); } }
 bool Editor::addVegetation(ObjectId id,const std::string& kind,std::string* err){
   static const char* K[]={"conifer","broadleaf","bush","grass","flower"}; int ki=-1; for(int i=0;i<5;i++) if(kind==K[i]) ki=i;
   if(ki<0){ if(err)*err="unknown kind '"+kind+"' (conifer, broadleaf, bush, grass, flower)"; return false; } if(!w_.find(id)){ if(err)*err="no such object"; return false; }

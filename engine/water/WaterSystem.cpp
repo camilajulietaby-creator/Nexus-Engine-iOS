@@ -17,7 +17,7 @@ void WaterSystem::unload(Body& b){
   Renderer& R=w_.renderer(); if(b.ent.valid()&&w_.scene().alive(b.ent)){ R.removeDrawablesFor(b.ent); w_.scene().destroy(b.ent); }
   if(b.dyn!=0xFFFFFFFFu) R.destroyDynamicMesh(b.dyn); if(b.mesh.vb.valid()) R.releaseMesh(b.mesh); if(b.mat.valid()) R.materials().destroy(b.mat); if(b.tex.valid()) R.textures().release(b.tex); gc_=true;
   b.ent=Entity{}; b.mesh=GpuMesh{}; b.mat={}; b.tex={}; b.dyn=0xFFFFFFFFu; b.built=false; b.baked=false; b.verts.clear(); b.haveTime=false; }
-void WaterSystem::reset(){ for(auto& r:rip_) r=Rip{}; actors_.clear(); splashes_.clear(); lastTime_=-1; for(auto& kv:bodies_) unload(kv.second); bodies_.clear(); w_.renderer().textures().collectGarbage(); stats_=WaterStats{}; }
+void WaterSystem::reset(){ for(auto& r:rip_) r=Rip{}; actors_.clear(); splashes_.clear(); bubbles_.clear(); if(fogSaved_){ w_.renderer().settings.fog=fogSaved_v; fogSaved_=false; } camUnder_=false; lastTime_=-1; for(auto& kv:bodies_) unload(kv.second); bodies_.clear(); w_.renderer().textures().collectGarbage(); stats_=WaterStats{}; }
 void WaterSystem::build(ObjectId id,Body& b,const WaterC& c,Vec3 centre){
   Renderer& R=w_.renderer(); const int N=c.gridCells; b.N=N; b.centre=centre; b.waves=WaveSet::from(c); b.level=centre.y; MeshData m; m.vertices.resize((size_t)(N+1)*(N+1));
   const float x0=centre.x-c.sizeX*.5f, z0=centre.z-c.sizeZ*.5f;
@@ -53,9 +53,10 @@ void WaterSystem::actor(ObjectId id,Vec3 base,Vec3 vel,float dt){
   if(!std::isfinite(base.x)||!std::isfinite(base.y)||!std::isfinite(base.z)||!(dt>0.f)) return;
   ActorState& a=actors_[id]; float y; const bool over=surfaceAny(base.x,base.z,y); const bool in=over&&base.y<y; const float hs=std::sqrt(vel.x*vel.x+vel.z*vel.z);
   const Vec3 at{base.x,over?y:base.y,base.z};
-  if(in&&!a.in){ const float s=std::max(.2f,std::min(1.5f,(std::max(0.f,-vel.y)+hs*.5f)/6.f+.2f)); ripple(at,s*1.3f); splashes_.push_back(Splash{at,s}); a.wade=0.f; }
+  if(in&&!a.in){ bubbles_.push_back(Splash{Vec3{at.x,at.y-.5f,at.z},.8f}); const float s=std::max(.2f,std::min(1.5f,(std::max(0.f,-vel.y)+hs*.5f)/6.f+.2f)); ripple(at,s*1.3f); splashes_.push_back(Splash{at,s}); a.wade=0.f; }
   else if(!in&&a.in){ ripple(at,.35f); }
   else if(in&&hs>.4f){ a.wade-=dt; if(a.wade<=0.f){ a.wade=.2f; ripple(at,.18f+.12f*std::min(1.f,hs/4.f)); if(hs>2.5f) splashes_.push_back(Splash{at,.2f}); } }
+  if(in&&y-base.y>1.2f&&(hs>.3f||std::fabs(vel.y)>.5f)){ a.bub-=dt; if(a.bub<=0.f){ a.bub=.45f; bubbles_.push_back(Splash{Vec3{base.x,base.y+.4f,base.z},.35f}); } }
   a.in=in; }
 void WaterSystem::update(const Camera& cam,double time){
   { const float dt=lastTime_<0?0.f:(float)std::max(0.0,std::min(.25,time-lastTime_)); lastTime_=time; for(Rip& r:rip_){ if(r.amp<=.001f) continue; r.age+=dt; if(r.age>6.f||r.amp*std::exp(-r.age*.8f)<.01f) r=Rip{}; } }
@@ -82,7 +83,14 @@ void WaterSystem::update(const Camera& cam,double time){
   { WaterRenderSettings& W=R.settings.water; bool any=false; float lvl=0.f;
     for(auto& kv:bodies_){ const Object* o=w_.find(kv.first); if(o&&o->water&&kv.second.built&&w_.effectiveVisible(kv.first)){ any=true; lvl=kv.second.level; break; } }
     const int q=(int)R.settings.quality; W.planarReflection=any&&reflections&&q>=(int)QualityLevel::Medium; W.refraction=any&&refraction&&q>=(int)QualityLevel::High; W.reflectionHeight=lvl; W.reflectionScale=reflectionScale;
+    W.caustics=any&&caustics&&q>=(int)QualityLevel::Medium; W.causticLevel=lvl;
     for(int i=0;i<8;i++){ W.ripples[i][0]=rip_[i].x; W.ripples[i][1]=rip_[i].z; W.ripples[i][2]=rip_[i].age; W.ripples[i][3]=any?rip_[i].amp:0.f; } }
+  { // camera under a body: dense blue-green fog (the previous fog settings come back when it surfaces)
+    float sy; ObjectId which=0; bool under=underwaterFx&&surfaceAny(cam.position.x,cam.position.z,sy,&which)&&cam.position.y<sy-.03f; FogSettings& fg=R.settings.fog;
+    if(under){ if(!fogSaved_){ fogSaved_v=fg; fogSaved_=true; } const Object* wo=w_.find(which); Vec3 c{.05f,.28f,.34f}; if(wo&&wo->water){ const WaterC& wc=*wo->water; c=(wc.shallowColor+wc.deepColor)*.5f*.55f; }
+      const float depth=sy-cam.position.y; fg.enabled=true; fg.tintFromSky=false; fg.color=c; fg.density=std::min(.3f,.07f+depth*.012f); fg.heightFalloff=0.f; fg.heightOffset=0.f; fg.startDistance=0.f; fg.maxOpacity=.97f; }
+    else if(fogSaved_){ fg=fogSaved_v; fogSaved_=false; }
+    camUnder_=under; }
   if(gc_){ R.textures().collectGarbage(); gc_=false; }
   stats_.updateMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); }
 

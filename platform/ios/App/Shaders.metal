@@ -232,6 +232,12 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
   float specAO = mix(1.0, saturate(pow(NoV + ao, exp2(-16.0 * a - 1.0)) - 1.0 + ao), f.aoParams.y);   // Lagarde specular occlusion
   s.diffuse = dif + diffuseColor * irradiance * ao;
   s.specular = spe + prefiltered * (f0 * dfg.x + dfg.y) * energyComp * specAO + emissive;
+  if (!(flags & kWater) && f.waterCaustics.x > 0.5 && P.y < f.waterCaustics.y) {   // Water phase 4 (UNVERIFIED on device): sun light patterns on surfaces under the water, fading with depth
+    const float wd = f.waterCaustics.y - P.y; const float tc = f.cameraParams.y * 0.6; const float2 cp = P.xz * 0.7;
+    const float c1 = 0.5 + 0.5 * sin(cp.x * 3.0 + sin(cp.y * 2.3 + tc) * 1.5 + tc), c2 = 0.5 + 0.5 * sin(cp.y * 3.4 + sin(cp.x * 2.1 - tc) * 1.7 - tc * 1.2);
+    const float caus = pow(c1 * c2, 3.0) * 6.0 * exp(-wd * 0.3) * smoothstep(0.0, 0.25, wd) * saturate(N.y) * saturate(f.sunDir.y * 2.0);
+    s.diffuse += diffuseColor * f.sunColor.rgb * caus * f.waterCaustics.z * ao;
+  }
   if (flags & kWater) {   // Stage 9.5 (UNVERIFIED on device): planar reflection replaces the probe reflection, refraction replaces the alpha blend with the distorted opaque scene
     const float2 suv = in.position.xy * f.renderParams.xy; const float2 dN = (N.xz - normalize(in.normal).xz);       // ripple-induced normal offset
     const float fr = pow(1.0 - NoV, 4.0); const float F = mix(0.02, 0.85, fr);

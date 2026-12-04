@@ -69,7 +69,7 @@ static void testWaterSplash(){
   ObjectId lake=w.create("Water"); std::string err; CHECK(ed.waterPreset(lake,"pond",&err)); w.setLocal(lake,Transform{{0,0,0},Quat{},{1,1,1}});
   ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{0,2.5f,0},Quat{},{1,1,1}}); E.settle();
   CHECK(ed.play()); size_t maxRip=0, maxAlive=0; for(int i=0;i<150;i++){ E.run(1); maxRip=std::max(maxRip,ed.waterSystem().activeRipples()); if(Object* o=w.find(w.find(hero)?w.find(hero)->id:0)){ (void)o; } ObjectId em=0; for(ObjectId id:w.allIds()) if(w.find(id)->name=="__WaterSplash") em=id; if(em) maxAlive=std::max(maxAlive,ed.particleSystem().aliveCount(em)); }
-  std::printf("  ripples=%zu droplets=%zu\n",maxRip,maxAlive); CHECK(maxRip>0); CHECK(maxAlive>0); ed.stop();
+  size_t bub=0; for(ObjectId id:w.allIds()) if(w.find(id)->name=="__WaterBubbles") bub=ed.particleSystem().aliveCount(id); std::printf("  ripples=%zu droplets=%zu bubbles(now)=%zu\n",maxRip,maxAlive,bub); CHECK(maxRip>0); CHECK(maxAlive>0); ed.stop();
   bool left=false; for(ObjectId id:w.allIds()) if(w.find(id)->name=="__WaterSplash") left=true; CHECK(!left);
 }
 static void testWaterPresetOnCharacter(){

@@ -2,6 +2,8 @@
 #include "../core/FileIO.h"
 #include <algorithm>
 #include <numeric>
+#include <cctype>
+#include <initializer_list>
 namespace nx::anim {
 const char* toString(BlendType t){ switch(t){ case BlendType::Simple1D: return "simple1d"; case BlendType::Freeform2DCartesian: return "freeform2d_cartesian";
   case BlendType::Freeform2DDirectional: return "freeform2d_directional"; default: return "direct"; } }
@@ -107,6 +109,20 @@ bool AnimationController::save(const std::string& path,std::string* err)const{
 bool AnimationController::load(const std::string& path,AnimationController& o,std::string* err){ std::string txt; if(!readWholeFile(path,txt,err)) return false; Json j; if(!Json::parse(txt,j,err)) return false; return fromJson(j,o,err); }
 
 // ---------------------------------------------------------------------------------------------- presets
+HumanoidClipNames matchHumanoidClips(const std::vector<std::string>& names){
+  auto low=[](std::string t){ for(char& c:t) c=(char)std::tolower((unsigned char)c); return t; };
+  auto pick=[&](std::initializer_list<const char*> keys,std::initializer_list<const char*> avoid)->std::string{
+    std::string best; int bestScore=-1;
+    for(const std::string& n:names){ std::string l=low(n); bool bad=false; for(const char* a:avoid) if(l.find(a)!=std::string::npos) bad=true; if(bad) continue;
+      for(const char* k:keys){ size_t at=l.find(k); if(at==std::string::npos) continue; int sc=1000-(int)l.size()-(int)at; if(l=="inplace"||l.find("inplace")!=std::string::npos) sc+=50; if(sc>bestScore){ bestScore=sc; best=n; } } }
+    return best; };
+  const char* none[]={"turn","weapon","woman","sit","stand"};   // directional / stylised variants are not the plain locomotion clips
+  HumanoidClipNames h; std::string idle=pick({"idle"},{}), walk=pick({"walk"},{"turn","weapon","woman"}), run=pick({"run"},{"turn","weapon"}), jump=pick({"jump"},{}),
+    attack=pick({"attack","punch","slash","shoot"},{}), hit=pick({"hit","damage"},{}), death=pick({"death","die"},{}), reload=pick({"reload"},{}); (void)none;
+  if(idle.empty()&&!names.empty()) idle=names.front();
+  if(walk.empty()) walk=idle; if(run.empty()) run=walk;
+  h.idle=idle; h.walk=walk; h.run=run; h.jump=jump.empty()?idle:jump; h.fall=jump.empty()?idle:jump;
+  h.attack=attack.empty()?idle:attack; h.hit=hit.empty()?idle:hit; h.death=death.empty()?idle:death; h.reload=reload.empty()?idle:reload; return h; }
 AnimationController makeHumanoidController(const HumanoidClipNames& n,float walkSpeed,float runSpeed){
   AnimationController c; c.name="Humanoid";
   c.addParam("Speed",ParamType::Float,0); c.addParam("Grounded",ParamType::Bool,1); c.addParam("VerticalSpeed",ParamType::Float,0);

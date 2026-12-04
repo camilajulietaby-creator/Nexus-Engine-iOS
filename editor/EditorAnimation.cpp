@@ -26,6 +26,18 @@ ObjectId Editor::createTestCharacter(std::string* err){
   const std::string dir="Assets/TestCharacter", gltf=dir+"/TestCharacter.gltf", ctl=dir+"/TestCharacter.nxcontroller"; std::error_code ec; fs::create_directories(project_.abs(dir),ec);
   std::string e; if(!writeTestCharacterFiles(project_.abs(dir),&e)) return fail("cannot write the test character: "+e);
   ObjectId id=addModel(gltf); if(!id) return 0; beginGroup("Test character"); touch(id); w_.addComponent(id,"Animator"); w_.setProperty(id,"Animator","controller",Json(ctl)); endGroup(); w_.touch(); return id; }
+ObjectId Editor::importCharacter(const std::string& glb,std::string* err){
+  std::string e; std::string rel=project_.importModelFiles(glb,&e);
+  if(rel.empty()){ if(err)*err=e; logError("editor","import failed: "+e); return 0; }
+  ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie;
+  if(!nx::importModel(project_.abs(rel),md,&ie,opt)){ if(err)*err=ie; logError("editor","import failed: "+ie); return 0; }
+  std::vector<std::string> names; for(auto& a:md.animations) names.push_back(a.name);
+  HumanoidClipNames hn=matchHumanoidClips(names); AnimationController c=makeHumanoidController(hn,1.5f,4.f);
+  std::string stem=fs::path(rel).stem().string(), ctl=fs::path(rel).parent_path().generic_string()+"/"+stem+".nxcontroller"; c.name=stem;
+  std::string se; if(!c.save(project_.abs(ctl),&se)){ if(err)*err=se; return 0; }
+  ObjectId id=addModel(rel); if(!id) return 0;
+  beginGroup("Import character"); touch(id); w_.addComponent(id,"Animator"); w_.setProperty(id,"Animator","controller",Json(ctl)); endGroup(); w_.touch();
+  logInfo("editor","character "+stem+": idle="+hn.idle+" walk="+hn.walk+" run="+hn.run+" jump="+hn.jump); return id; }
 bool Editor::addAnimator(ObjectId id,std::string* err){
   if(!w_.hasComponent(id,"Model")){ if(err)*err="the object has no Model component"; return false; } return addComponent(id,"Animator",err); }
 

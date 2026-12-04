@@ -59,6 +59,9 @@ struct AnimationController {
 // Standard humanoid / creature set. Parameters: Speed(float) Grounded(bool, default true) VerticalSpeed(float) Jump Attack Hit Death Reload (triggers).
 // States: Locomotion (1D tree Idle@0, Walk@walkSpeed, Run@runSpeed) Jump Fall Attack Hit Death Reload. Clip names are the defaults below.
 struct HumanoidClipNames { std::string idle="Idle", walk="Walk", run="Run", jump="Jump", fall="Fall", attack="Attack", hit="Hit", death="Death", reload="Reload"; };
+// Maps the clip names of an imported model (Mixamo: Idle_7, Walking, Running, Jump_Over_Obstacle_2...) onto the standard slots by case-insensitive keywords.
+// Slots without a matching clip fall back to the idle clip (fall -> jump clip) so the controller always validates. `walkInPlaceFirst` prefers in-place walk clips.
+HumanoidClipNames matchHumanoidClips(const std::vector<std::string>& clipNames);
 AnimationController makeHumanoidController(const HumanoidClipNames& n={},float walkSpeed=1.5f,float runSpeed=4.f);
 // Adds an upper-body layer (override, masked to `maskBones` + children) with states Empty / Shoot / Reload driven by the bool `Shoot` and trigger `Reload`
 // (walk while shooting: the legs keep the base layer, the arms play the shoot clip).

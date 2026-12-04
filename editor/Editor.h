@@ -190,6 +190,7 @@ public:
   // ---------------------------------------------------------------- animation (Stage 7)
   // Runs in play mode (frame order: animation -> physics -> world.sync -> render) and, with animPreview, in the editor (root motion is never applied outside play mode).
   anim::AnimationSystem& animationSystem();
+  ObjectId importCharacter(const std::string& glb,std::string* err=nullptr);  // import a skinned GLB, map its clips onto the humanoid controller (Idle/Walk/Run/Jump), add Model + Animator
   ObjectId createTestCharacter(std::string* err=nullptr);        // procedural skinned humanoid (glTF + humanoid controller) written to Assets/TestCharacter and added to the scene
   bool addAnimator(ObjectId id,std::string* err=nullptr);        // Animator component on an object with a Model (undoable)
   void simulate(float dt);                                      // advance the simulation (when playing and not paused) and update(); frame() calls it

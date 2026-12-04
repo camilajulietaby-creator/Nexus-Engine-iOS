@@ -564,7 +564,19 @@ static void testParticlesEditor(){
   ObjectId ex=w.create("Boom"); ed.perform("particles.preset",J("{\"id\":"+std::to_string(ex)+",\"preset\":\"explosion\"}")); size_t n=w.objectCount(); std::string e; CHECK(ed.play(&e));
   for(int i=0;i<240;i++) ed.simulate(1.f/60); CHECK(!w.contains(ex)&&w.contains(o)); ed.stop(); CHECK(w.contains(ex)&&w.objectCount()==n&&!ed.panel("particles")["running"].asBool());
 }
+static void testImportCharacters(){
+  std::printf("editor: import bundled characters (Mixamo clip mapping)\n");
+  { std::vector<std::string> n={"Running","Walking","Idle_7","Jump_Over_Obstacle_2","Walk_Turn_Left_with_Weapon","Walk_Turn_Right_Idle_Style","Walking_Woman"};
+    nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_7"&&h.walk=="Walking"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&h.fall==h.jump); }
+  { std::vector<std::string> n={"Running","Walking","Idle_6","Jump_Over_Obstacle_2","Sit_to_Stand_Transition_M","walking_2_inplace"};
+    nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_6"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&(h.walk=="walking_2_inplace"||h.walk=="Walking")); }
+  Env E("ed_chars"); Editor& ed=E.ed; World& w=E.world;
+  for(const char* f:{"Ixa.glb","personaje.glb"}){
+    std::string err; ObjectId id=ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/"+f,&err); CHECK(id!=0); if(!id){ std::printf("  %s: %s\n",f,err.c_str()); continue; }
+    CHECK(w.hasComponent(id,"Model")&&w.hasComponent(id,"Animator")); E.settle();
+    nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
+}
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

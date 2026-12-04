@@ -254,6 +254,7 @@ void Editor::registerBuiltinActions(){
   reg("terrain.collider","Add Terrain Collider","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("collider",a,&e); return res(r,e); });
   reg("terrain.create","Create Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("create",a,&e); return res(r,e); });
   reg("terrain.generate","Generate Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("generate",a,&e); return res(r,e); });
+  reg("terrain.erode","Erode Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("erode",a,&e); return res(r,e); });
   reg("terrain.import","Import Heightmap","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("import",a,&e); return res(r,e); });
   reg("terrain.resample","Resample Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("resample",a,&e); return res(r,e); });
   reg("terrain.brush","Sculpt","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("brush",a,&e); return res(r,e); });

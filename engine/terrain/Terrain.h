@@ -11,7 +11,12 @@ namespace nx::terrain {
 constexpr int kMaxLayers=8, kMinResolution=9, kMaxResolution=2049, kMinSplat=16, kMaxSplat=1024; constexpr float kMaxHeight=5000.f;
 struct TerrainLayer { std::string name="Layer", texture; Vec3 color{.5f,.5f,.5f}; float tileSize=4.f, roughness=.9f, metallic=0.f;   // tileSize: metres per texture repeat
   bool operator==(const TerrainLayer& o)const{ return name==o.name&&texture==o.texture&&color.x==o.color.x&&color.y==o.color.y&&color.z==o.color.z&&tileSize==o.tileSize&&roughness==o.roughness&&metallic==o.metallic; } };
-struct GenParams { uint32_t seed=1; int octaves=5; float frequency=3.f, persistence=.5f, lacunarity=2.f, heightRange=40.f, baseHeight=0.f; bool ridged=false; float islandFalloff=0.f; int thermalIterations=0; float talus=.7f; };
+struct GenParams { uint32_t seed=1; int octaves=5; float frequency=3.f, persistence=.5f, lacunarity=2.f, heightRange=40.f, baseHeight=0.f; bool ridged=false; float islandFalloff=0.f; int thermalIterations=0; float talus=.7f;
+  float warp=0.f;            // domain warp 0..1: bends the noise so ridges meander instead of lining up with the grid
+  float curve=1.f;           // exponent on the normalised height (>1: wide flat lowlands and sharper peaks, <1: broad plateaus)
+  float terraces=0.f;        // number of soft steps (0 = off): mesas / canyon walls
+  int hydraulicDroplets=0;   // water-droplet erosion after generation (valleys, gullies, sediment fans); 0 = off
+  float erosionStrength=1.f; };
 enum class BrushMode:uint8_t { Raise, Lower, Smooth, Flatten, SetHeight, Noise };
 const char* toString(BrushMode m); bool brushModeFromString(const std::string& s,BrushMode& out);
 struct Brush { BrushMode mode=BrushMode::Raise; float radius=8.f, strength=1.f /*metres for Raise / Lower / Noise, 0..1 blend otherwise*/, falloff=.5f /*0 hard edge .. 1 fully smooth*/, target=0.f /*Flatten / SetHeight*/; };
@@ -33,6 +38,7 @@ public:
   AABB bounds()const;                                       // local space, exact (cached until edited)
   // ---- creation / import / export ----
   void generate(const GenParams& g);
+  void erodeHydraulic(int droplets,uint32_t seed=1,float strength=1.f);   // droplet erosion of the current heights (up to 600000 droplets, strength 0..2)
   bool importRaw16(const uint8_t* data,size_t size,int w,int h,bool littleEndian,float minH,float maxH,std::string* err=nullptr);   // size must be w*h*2
   bool importRaw8(const uint8_t* data,size_t size,int w,int h,float minH,float maxH,std::string* err=nullptr);
   bool importImageFile(const std::string& path,float minH,float maxH,std::string* err=nullptr);   // PNG / JPEG; red channel, 8 bit (use RAW16 for precision)

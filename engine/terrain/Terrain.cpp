@@ -53,18 +53,44 @@ void Terrain::generate(const GenParams& g){
   if(!valid()) return; Noise nz(g.seed); const int oct=std::max(1,std::min(12,g.octaves)); const float pers=std::max(.05f,std::min(.95f,g.persistence)), lac=std::max(1.1f,std::min(4.f,g.lacunarity)), freq=std::max(.05f,std::min(64.f,g.frequency));
   float lo=1e30f,hi=-1e30f; std::vector<float> t((size_t)res_*res_);
   for(int z=0;z<res_;z++) for(int x=0;x<res_;x++){
-    float u=(float)x/(res_-1), v=(float)z/(res_-1), amp=1.f, f=freq, sum=0, norm=0;
+    float u=(float)x/(res_-1), v=(float)z/(res_-1), amp=1.f, f=freq, sum=0, norm=0; const float u0=u, v0=v;
+    if(g.warp>0.f){ const float k=std::max(0.f,std::min(1.f,g.warp))*.12f; u+=k*nz.at(u0*2.f+91.7f,v0*2.f+13.3f); v+=k*nz.at(u0*2.f+7.1f,v0*2.f+55.5f); }
     for(int o=0;o<oct;o++){ float n=nz.at(u*f+17.3f*o,v*f+9.1f*o); if(g.ridged){ n=1.f-std::fabs(n)*1.4f; n=n*n; } else n=n*.5f+.5f; sum+=n*amp; norm+=amp; amp*=pers; f*=lac; }
-    float val=sum/norm; if(g.islandFalloff>0.f){ float dx=u*2-1, dz=v*2-1; float d=std::min(1.f,std::sqrt(dx*dx+dz*dz)); float k=std::max(0.f,std::min(1.f,g.islandFalloff)); val*=1.f-k*smooth((d-.35f)/.65f); }
+    float val=sum/norm; if(g.islandFalloff>0.f){ float dx=u0*2-1, dz=v0*2-1; float d=std::min(1.f,std::sqrt(dx*dx+dz*dz)); float k=std::max(0.f,std::min(1.f,g.islandFalloff)); val*=1.f-k*smooth((d-.35f)/.65f); }
     t[(size_t)z*res_+x]=val; lo=std::min(lo,val); hi=std::max(hi,val); }
-  const float inv=hi>lo?1.f/(hi-lo):0.f; for(size_t i=0;i<t.size();i++) h_[i]=clampH(g.baseHeight+(t[i]-lo)*inv*g.heightRange);
+  const float inv=hi>lo?1.f/(hi-lo):0.f; const float curve=std::max(.2f,std::min(4.f,g.curve)); const float steps=std::max(0.f,std::min(64.f,g.terraces));
+  for(size_t i=0;i<t.size();i++){ float n=(t[i]-lo)*inv; if(curve!=1.f) n=std::pow(std::max(0.f,n),curve); if(steps>=2.f){ float k=n*steps, fl=std::floor(k), fr=k-fl; n=(fl+smooth((fr-.25f)/.5f))/steps; } h_[i]=clampH(g.baseHeight+n*g.heightRange); }
   if(g.thermalIterations>0){ const float tal=std::max(.05f,std::min(5.f,g.talus))*std::min(cellX(),cellZ()); std::vector<float> d(h_.size());
     for(int it=0;it<std::min(200,g.thermalIterations);it++){ std::fill(d.begin(),d.end(),0.f);
       for(int z=1;z<res_-1;z++) for(int x=1;x<res_-1;x++){ size_t i=(size_t)z*res_+x; float h=h_[i]; float maxd=0,tot=0; const int nb[4]={-1,1,-res_,res_};
         for(int k=0;k<4;k++){ float dh=h-h_[(size_t)((long)i+nb[k])]; if(dh>tal){ tot+=dh-tal; maxd=std::max(maxd,dh); } }
         if(tot>0){ float move=.5f*(maxd-tal); for(int k=0;k<4;k++){ float dh=h-h_[(size_t)((long)i+nb[k])]; if(dh>tal){ float share=move*(dh-tal)/tot; d[i]-=share; d[(size_t)((long)i+nb[k])]+=share; } } } }
       for(size_t i=0;i<h_.size();i++) h_[i]+=d[i]; } }
+  if(g.hydraulicDroplets>0) erodeHydraulic(g.hydraulicDroplets,g.seed,g.erosionStrength);
   markAll(); }
+
+void Terrain::erodeHydraulic(int droplets,uint32_t seed,float strength){
+  if(!valid()) return; droplets=std::max(0,std::min(600000,droplets)); strength=std::max(0.f,std::min(2.f,strength)); if(droplets==0||strength<=0.f) return;
+  const int R=res_; const float cell=std::max(1e-3f,std::min(cellX(),cellZ())); std::vector<float> hn(h_.size()); for(size_t i=0;i<h_.size();i++) hn[i]=h_[i]/cell;     // height in cell units: slopes are dimensionless
+  // erosion brush (radius 3): weights of the cells around a droplet
+  struct BW { int dx,dz; float w; }; std::vector<BW> brush; { float sum=0; for(int dz=-3;dz<=3;dz++) for(int dx=-3;dx<=3;dx++){ float d=std::sqrt((float)(dx*dx+dz*dz)); if(d<=3.f){ float w=1.f-d/3.f; brush.push_back({dx,dz,w}); sum+=w; } } for(auto& b:brush) b.w/=sum; }
+  uint32_t rng=seed*2654435761u+977u; auto rnd=[&]{ rng^=rng<<13; rng^=rng>>17; rng^=rng<<5; return (rng&0xFFFFFF)/16777216.f; };
+  const float inertia=.05f, capacityK=4.f, minSlope=.01f, depositK=.3f, erodeK=.3f*strength, evaporate=.01f, gravity=4.f; const int maxLife=40;
+  auto heightGrad=[&](float px,float pz,float& h,float& gx,float& gz){ int ix=(int)px, iz=(int)pz; float fx=px-ix, fz=pz-iz; size_t i=(size_t)iz*R+ix; float h00=hn[i],h10=hn[i+1],h01=hn[i+R],h11=hn[i+R+1];
+    gx=(h10-h00)*(1-fz)+(h11-h01)*fz; gz=(h01-h00)*(1-fx)+(h11-h10)*fx; h=h00*(1-fx)*(1-fz)+h10*fx*(1-fz)+h01*(1-fx)*fz+h11*fx*fz; };
+  for(int n=0;n<droplets;n++){
+    float px=rnd()*(R-3)+1, pz=rnd()*(R-3)+1, dx=0, dz=0, speed=1.f, water=1.f, sediment=0.f;
+    for(int life=0;life<maxLife;life++){
+      int ix=(int)px, iz=(int)pz; if(ix<1||iz<1||ix>=R-2||iz>=R-2) break; float fx=px-ix, fz=pz-iz; float h,gx,gz; heightGrad(px,pz,h,gx,gz);
+      dx=dx*inertia-gx*(1-inertia); dz=dz*inertia-gz*(1-inertia); float len=std::sqrt(dx*dx+dz*dz); if(len<1e-6f){ float a=rnd()*6.2831853f; dx=std::cos(a); dz=std::sin(a); len=1.f; } dx/=len; dz/=len;
+      float nx=px+dx, nz=pz+dz; int nix=(int)nx, niz=(int)nz; if(nix<1||niz<1||nix>=R-2||niz>=R-2) break; float nh,ngx,ngz; heightGrad(nx,nz,nh,ngx,ngz); float dh=nh-h;
+      float capacity=std::max(-dh,minSlope)*speed*water*capacityK;
+      if(sediment>capacity||dh>0){ float dep=dh>0?std::min(dh,sediment):(sediment-capacity)*depositK; sediment-=dep; size_t i=(size_t)iz*R+ix;       // deposit bilinearly
+        hn[i]+=dep*(1-fx)*(1-fz); hn[i+1]+=dep*fx*(1-fz); hn[i+R]+=dep*(1-fx)*fz; hn[i+R+1]+=dep*fx*fz; }
+      else { float amt=std::min((capacity-sediment)*erodeK,-dh); for(const BW& b:brush){ int x=ix+b.dx, z=iz+b.dz; if(x<0||z<0||x>=R||z>=R) continue; float& c=hn[(size_t)z*R+x]; float take=std::min(c,amt*b.w); c-=take; sediment+=take; } }
+      speed=std::sqrt(std::max(0.f,speed*speed-dh*gravity)); water*=1.f-evaporate; px=nx; pz=nz; }
+  }
+  for(size_t i=0;i<h_.size();i++) h_[i]=clampH(hn[i]*cell); markAll(); }
 
 bool Terrain::importRaw16(const uint8_t* data,size_t size,int w,int h,bool le,float minH,float maxH,std::string* err){
   if(!valid()){ if(err)*err="terrain not created"; return false; }

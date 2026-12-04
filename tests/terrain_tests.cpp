@@ -200,6 +200,20 @@ static void testPhysicsCollider(){
   // no data / missing hook: the body is rejected with an issue, nothing crashes
   { TEnv E2; ObjectId t2=E2.terr(0,0); E2.world.addComponent(t2,"Collider"); E2.world.setProperty(t2,"Collider","shape",Json("mesh")); phys::ScenePhysics sp(E2.world); sp.start(nullptr); CHECK(!sp.issues().empty()&&sp.bodyCount()==0); sp.stop(); }
 }
+static void testLandscape(){
+  std::printf("terrain: relief (warp, curve, terraces) + hydraulic erosion\n");
+  auto stats=[](const Terrain& t,float& mn,float& mx,double& rough){ mn=1e30f; mx=-1e30f; rough=0; int R=t.resolution(); for(int z=0;z<R;z++) for(int x=0;x<R;x++){ float h=t.vertexHeight(x,z); mn=std::min(mn,h); mx=std::max(mx,h); if(x>0) rough+=std::fabs(h-t.vertexHeight(x-1,z)); } rough/=(double)R*R; };
+  Terrain a; CHECK(a.create(129,128,128)); GenParams g; g.seed=3; g.heightRange=40; a.generate(g); Terrain b=a; float mn,mx; double r0,r1; stats(a,mn,mx,r0); CHECK(near(mn,0,.01f)&&near(mx,40,.01f));
+  b.erodeHydraulic(60000,3,1.f); stats(b,mn,mx,r1); CHECK(mx<=40.5f&&mn>=-.5f); bool changed=false; for(int i=0;i<129*129;i+=7) if(std::fabs(a.heights()[i]-b.heights()[i])>.01f) changed=true; CHECK(changed);   // erosion changes the relief, inside the original range
+  { Terrain c=a; c.erodeHydraulic(60000,3,1.f); CHECK(c.heights()==b.heights()); }                                                                           // deterministic
+  { Terrain c=a; c.erodeHydraulic(60000,3,0.f); CHECK(c.heights()==a.heights()); c.erodeHydraulic(0,3,1.f); CHECK(c.heights()==a.heights()); }                     // strength 0 / no droplets: untouched
+  { Terrain c=a; c.erodeHydraulic(5000000,9,5.f); stats(c,mn,mx,r1); CHECK(std::isfinite(mn)&&std::isfinite(mx)&&mx<=41.f); }                                  // limits are clamped
+  { GenParams w=g; w.warp=.8f; Terrain c; c.create(129,128,128); c.generate(w); CHECK(c.heights()!=a.heights()); stats(c,mn,mx,r1); CHECK(near(mx,40,.01f)); }
+  { GenParams w=g; w.terraces=6; Terrain c; c.create(129,128,128); c.generate(w); int flat=0; for(int i=1;i<129*129;i++) if(std::fabs(c.heights()[i]-c.heights()[i-1])<.02f) flat++; int flat0=0; for(int i=1;i<129*129;i++) if(std::fabs(a.heights()[i]-a.heights()[i-1])<.02f) flat0++; CHECK(flat>flat0); }   // terraces make flat steps
+  { GenParams w=g; w.curve=2.f; Terrain c; c.create(129,128,128); c.generate(w); double m0=0,m1=0; for(float h:a.heights()) m0+=h; for(float h:c.heights()) m1+=h; CHECK(m1<m0); }   // curve > 1 lowers the plains
+  { Terrain c; c.create(9,16,16); c.generate(g); c.erodeHydraulic(1000,1,1.f); for(float h:c.heights()) CHECK(std::isfinite(h)); }                              // tiny terrain does not crash
+  { Terrain c; CHECK(!c.valid()); c.erodeHydraulic(1000,1,1.f); }
+}
 int main(){
-  testBasics(); testIO(); testBrushes(); testLayers(); testPersistence(); testRaycast(); testMesher(); testSystem(); testPhysicsCollider(); testSplatShader();
+  testLandscape(); testBasics(); testIO(); testBrushes(); testLayers(); testPersistence(); testRaycast(); testMesher(); testSystem(); testPhysicsCollider(); testSplatShader();
   if(fails){ std::printf("TERRAIN TESTS FAILED: %d\n",fails); return 1; } std::printf("TERRAIN TESTS PASSED\n"); return 0; }

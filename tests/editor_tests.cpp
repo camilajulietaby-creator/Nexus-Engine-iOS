@@ -528,6 +528,15 @@ static void testRiverAndBasinTools(){
   Vec3 lp=w.worldTransform(lake).position; std::printf("  lake at y=%.2f size %.1f x %.1f\n",lp.y,w.find(lake)->water->sizeX,w.find(lake)->water->sizeZ); CHECK(lp.y>2.f&&lp.y<4.5f); CHECK(w.find(lake)->water->sizeX>10.f&&w.find(lake)->water->sizeX<100.f);
   CHECK(!ed.perform("water.fillBasin",J("{\"depth\":40}"))["ok"].asBool());                                  // overflows: the bowl rim is only 10 m high
 }
+static void testLandscapePresets(){
+  std::printf("editor: landscape presets + erode\n");
+  Env E("ed_land"); Editor& ed=E.ed; World& w=E.world; ObjectId o=w.create("Ground"); ed.select(o); const std::string I=std::to_string(o);
+  CHECK(ed.perform("terrain.create",J("{\"resolution\":129,\"sizeX\":128,\"preset\":\"hills\"}"))["ok"].asBool()); terrain::Terrain* t=ed.terrainSystem().terrain(o); CHECK(t!=nullptr); if(!t) return;
+  float mx=-1e30f; for(float h:t->heights()) mx=std::max(mx,h); std::printf("  hills max height %.1f\n",mx); CHECK(mx>20.f&&mx<36.f);   // erosion shaves the peaks a little
+  for(const char* p:{"mountains","plains","islands","canyon"}){ size_t d0=ed.undoDepth(); CHECK(ed.perform("terrain.generate",J(std::string("{\"preset\":\"")+p+"\"}"))["ok"].asBool()&&ed.undoDepth()==d0+1); }
+  CHECK(!ed.perform("terrain.generate",J("{\"preset\":\"bogus\"}"))["ok"].asBool());
+  std::vector<float> before=t->heights(); size_t d0=ed.undoDepth(); CHECK(ed.perform("terrain.erode",J("{\"droplets\":20000}"))["ok"].asBool()&&ed.undoDepth()==d0+1&&t->heights()!=before); CHECK(ed.undo()&&t->heights()==before);
+}
 static void testBuoyancyEditor(){
   std::printf("editor: buoyancy + terrain collider\n");
   Env E("ed_buoy"); Editor& ed=E.ed; World& w=E.world; ObjectId lake=w.create("Lake"), box=w.create("Crate"); ObjectId t=w.create("Ground");
@@ -625,6 +634,6 @@ static void testImportCharacters(){
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

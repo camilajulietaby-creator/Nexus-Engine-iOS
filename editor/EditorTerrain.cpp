@@ -25,6 +25,25 @@ void Editor::terrainSnapshotCmd(ObjectId id,const std::string& label,std::shared
   auto setTo=[this,id](std::shared_ptr<Terrain> s){ return [this,id,s]{ if(Terrain* x=terrainSystem().terrain(id)){ *x=*s; x->markAll(); w_.touch(); } }; };
   push(Cmd{label,setTo(before),setTo(after)}); }
 
+namespace {
+// Landscape presets (Terrain phase 1): sensible generator settings; every explicit argument of the action overrides the preset.
+bool landscapeParams(GenParams& g,const Json& a,std::string* err){
+  const std::string pr=a["preset"].asString("");
+  if(!pr.empty()){
+    if(pr=="mountains"){ g.octaves=6; g.frequency=2.5f; g.persistence=.5f; g.ridged=true; g.heightRange=120.f; g.warp=.35f; g.curve=1.4f; g.hydraulicDroplets=150000; g.thermalIterations=4; }
+    else if(pr=="hills"){ g.octaves=5; g.frequency=2.f; g.persistence=.45f; g.heightRange=35.f; g.warp=.2f; g.curve=1.1f; g.hydraulicDroplets=60000; g.thermalIterations=6; }
+    else if(pr=="plains"){ g.octaves=4; g.frequency=1.5f; g.persistence=.4f; g.heightRange=8.f; g.warp=.1f; g.curve=1.5f; g.hydraulicDroplets=20000; }
+    else if(pr=="islands"){ g.octaves=5; g.frequency=2.5f; g.heightRange=45.f; g.islandFalloff=1.f; g.warp=.25f; g.curve=1.2f; g.baseHeight=-8.f; g.hydraulicDroplets=60000; g.thermalIterations=4; }
+    else if(pr=="canyon"){ g.octaves=5; g.frequency=2.f; g.heightRange=70.f; g.warp=.3f; g.curve=.9f; g.terraces=7.f; g.hydraulicDroplets=120000; }
+    else { if(err) *err="unknown preset '"+pr+"' (mountains, hills, plains, islands, canyon)"; return false; } }
+  if(a["seed"].isNumber()) g.seed=(uint32_t)a["seed"].asInt(1); else if(pr.empty()) g.seed=1;
+  if(a["octaves"].isNumber()) g.octaves=std::max(1,std::min(10,a["octaves"].asInt(5))); if(a["frequency"].isNumber()) g.frequency=a["frequency"].asFloat(3.f); if(a["persistence"].isNumber()) g.persistence=a["persistence"].asFloat(.5f);
+  if(a["heightRange"].isNumber()) g.heightRange=a["heightRange"].asFloat(40.f); if(a["baseHeight"].isNumber()) g.baseHeight=a["baseHeight"].asFloat(0.f); if(a["ridged"].isBool()) g.ridged=a["ridged"].asBool(false);
+  if(a["islandFalloff"].isNumber()) g.islandFalloff=a["islandFalloff"].asFloat(0.f); if(a["thermal"].isNumber()) g.thermalIterations=std::max(0,std::min(200,a["thermal"].asInt(0)));
+  if(a["warp"].isNumber()) g.warp=a["warp"].asFloat(0.f); if(a["curve"].isNumber()) g.curve=a["curve"].asFloat(1.f); if(a["terraces"].isNumber()) g.terraces=a["terraces"].asFloat(0.f);
+  if(a["erosion"].isNumber()) g.hydraulicDroplets=std::max(0,std::min(600000,a["erosion"].asInt(0))); if(a["erosionStrength"].isNumber()) g.erosionStrength=a["erosionStrength"].asFloat(1.f);
+  return true; }
+}
 bool Editor::terrainAction(const std::string& what,const Json& a,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(playing_&&what!="save") return fail("terrain editing is disabled in Play mode");
@@ -37,7 +56,7 @@ bool Editor::terrainAction(const std::string& what,const Json& a,std::string* er
     if(ok) ok=setProperty(id,"Collider","shape",Json("mesh"),err)&&setProperty(id,"Collider","mesh",Json(""),err); endGroup(); return ok; }
   if(what=="create"){
     int res=a["resolution"].asInt(257); float sx=a["sizeX"].asFloat(256), sz=a["sizeZ"].asFloat(sx); if(!finite(sx)||!finite(sz)) return fail("invalid size");
-    GenParams g; bool gen=a["generate"].asBool(true); g.seed=(uint32_t)a["seed"].asInt(1); g.octaves=std::max(1,std::min(10,a["octaves"].asInt(5))); g.heightRange=a["heightRange"].asFloat(40.f); g.frequency=a["frequency"].asFloat(3.f);
+    GenParams g; bool gen=a["generate"].asBool(true); if(!landscapeParams(g,a,err)) return false;
     beginGroup("Create terrain"); bool ok=true; if(!w_.hasComponent(id,"Terrain")) ok=addComponent(id,"Terrain",err);
     std::shared_ptr<Terrain> before; if(ok&&ts.terrain(id)) before=std::make_shared<Terrain>(*ts.terrain(id));
     if(ok) ok=ts.create(id,res,sx,sz,gen?&g:nullptr,err);
@@ -58,7 +77,8 @@ bool Editor::terrainAction(const std::string& what,const Json& a,std::string* er
     push(Cmd{what=="brush"?"Sculpt terrain":"Paint terrain",[this,id,before,tsp]{ if(Terrain* x=tsp->terrain(id)){ x->apply(*before); } w_.touch(); },[this,id,after,tsp]{ if(Terrain* x=tsp->terrain(id)){ x->apply(*after); } w_.touch(); }}); return true; }
   // whole-terrain operations: full snapshot undo
   auto before=std::make_shared<Terrain>(*t); std::string label; bool ok=true;
-  if(what=="generate"){ GenParams g; g.seed=(uint32_t)a["seed"].asInt(1); g.octaves=std::max(1,std::min(10,a["octaves"].asInt(5))); g.frequency=a["frequency"].asFloat(3.f); g.persistence=a["persistence"].asFloat(.5f); g.heightRange=a["heightRange"].asFloat(40.f); g.baseHeight=a["baseHeight"].asFloat(0.f); g.ridged=a["ridged"].asBool(false); g.islandFalloff=a["islandFalloff"].asFloat(0.f); g.thermalIterations=std::max(0,std::min(200,a["thermal"].asInt(0))); t->generate(g); label="Generate terrain"; }
+  if(what=="generate"){ GenParams g; if(!landscapeParams(g,a,err)){ *t=*before; return false; } t->generate(g); label="Generate terrain"; }
+  else if(what=="erode"){ t->erodeHydraulic(std::max(1000,std::min(600000,a["droplets"].asInt(80000))),(uint32_t)a["seed"].asInt(1),a["strength"].asFloat(1.f)); label="Erode terrain"; }
   else if(what=="import"){ ok=ts.importHeightmap(id,a["path"].asString(),a["min"].asFloat(0.f),a["max"].asFloat(100.f),err); label="Import heightmap"; }
   else if(what=="resample"){ ok=t->resample(a["resolution"].asInt(257),err); label="Resample terrain"; }
   else if(what=="layerAdd"||what=="layerSet"){ TerrainLayer L; int i=a["index"].asInt(-1); if(what=="layerSet"){ if(i<0||i>=(int)t->layers().size()) return fail("invalid layer index"); L=t->layers()[(size_t)i]; }

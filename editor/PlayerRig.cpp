@@ -1,4 +1,5 @@
 #include "PlayerRig.h"
+#include "../engine/core/Log.h"
 #include <algorithm>
 #include <cmath>
 namespace nx::editor {
@@ -21,6 +22,7 @@ bool PlayerRig::start(World& w,phys::ScenePhysics& sp,std::string* err){
   else { footOff_=0; d.height=pc_.height; d.radius=std::min(pc_.radius,pc_.height*.45f); }
   d.stepOffset=std::min(pc_.stepOffset,d.height*.4f); d.slopeLimitDeg=pc_.slopeLimitDeg; height_=d.height; radius_=d.radius;
   cc_=sp.addCharacter(id_,d,err); if(!cc_){ w_=nullptr; sp_=nullptr; return false; }
+  start_=cc_->position();
   const Vec3 f=wt.rotation.rotate({0,0,1}); heading_=std::atan2(-f.x,-f.z);          // the model faces +Z (glTF)
   mode_=pc_.camera; distance_=pc_.cameraDistance; camPitch_=-.3f; camOffset_=0; camYaw_=mode_==PlayerCameraMode::Second?heading_+kPi:heading_;
   mx_=my_=0; jumpReq_=false; wish_={};
@@ -44,6 +46,8 @@ float PlayerRig::speedFor(float m)const{ return m<=.6f?pc_.walkSpeed*(m/.6f):pc_
 float PlayerRig::speedNow()const{ if(!cc_||!sp_||sp_->fixedDt()<=0.f) return 0.f; Vec3 m=cc_->state().moved; return std::sqrt(m.x*m.x+m.z*m.z)/sp_->fixedDt(); }
 void PlayerRig::step(float fixed){
   if(!cc_) return;
+  if(hold_){ cc_->teleport(start_); return; }
+  if(cc_->position().y<start_.y-80.f){ nx::logWarn("player","fell out of the world (nothing to stand on below the start): back to the start point"); cc_->teleport(start_); wish_={}; return; }   // void failsafe
   if(jumpReq_){ cc_->jump(pc_.jumpSpeed); jumpReq_=false; }
   cc_->move(wish_,fixed);
 }

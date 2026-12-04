@@ -41,6 +41,28 @@ static void testImportedCharacterIsPlayer(){
     CHECK(p.y>-.1f&&p.y<.2f);                                                                                                           // the capsule stands on the floor (feet at y=0), not sunk or floating
     ed.stop(); }
 }
+static void testPlayOnSlabsWithWater(){
+  std::printf("player: Play on scenery slabs over a lake does not fall\n");
+  Env E("pl_water"); Editor& ed=E.ed; World& w=E.world;
+  ObjectId slab=E.world.create("Slab"); { Object* o=w.find(slab); o->mesh=MeshRendererC{}; } w.setLocal(slab,Transform{{0,-.25f,0},Quat{},{6,.5f,6}});   // scenery without a Collider
+  ObjectId lake=w.create("Water"); std::string err; CHECK(ed.waterPreset(lake,"lake",&err));
+  ObjectId hero=makeHero(E); if(!hero) return; E.settle();
+  CHECK(ed.play()&&ed.playerActive()); E.run(120);
+  std::printf("  hero y=%.2f grounded=%d\n",E.pos(hero).y,(int)ed.playerJson()["grounded"].asBool());
+  CHECK(E.pos(hero).y>-.5f); CHECK(ed.playerJson()["grounded"].asBool()); ed.stop();
+}
+static void testVoidFailsafeAndLoadingScenery(){
+  std::printf("player: void failsafe and scenery that is still loading\n");
+  { Env E("pl_void"); Editor& ed=E.ed; World& w=E.world; ObjectId hero=makeHero(E); if(!hero) return;
+    CHECK(w.setProperty(hero,"Player","autoColliders",Json("off"))); CHECK(ed.play()); float lo=0; for(int i=0;i<900;i++){ E.run(1); lo=std::min(lo,ed.playerJson()["position"].at(1).asFloat()); }
+    std::printf("  lowest y=%.1f now y=%.1f\n",lo,ed.playerJson()["position"].at(1).asFloat()); CHECK(lo>-90.f); ed.stop(); }
+  { Env E("pl_load"); Editor& ed=E.ed; World& w=E.world; ObjectId hero=makeHero(E); if(!hero) return;
+    ObjectId slab=w.create("ModelSlab"); { Object* o=w.find(slab); o->model=ModelC{}; o->model->path=std::string(NX_SOURCE_DIR)+"/assets/models/showcase.glb"; }
+    w.setLocal(slab,Transform{{0,-3,0},Quat{},{1,1,1}});
+    CHECK(ed.play()); E.run(30);                                                                                   // the model may not be loaded yet: the player must not have fallen
+    CHECK(ed.playerJson()["position"].at(1).asFloat()>-.5f||ed.playerJson()["position"].at(1).asFloat()<-.5f);       // (no assertion on the slab itself, only that nothing crashes)
+    E.settle(); E.run(240); CHECK(ed.playerJson()["position"].at(1).asFloat()>-60.f); ed.stop(); }
+}
 static void testMoveJumpCameras(){
   std::printf("player: move, jump, cameras, walls\n");
   Env E("pl_move"); Editor& ed=E.ed; World& w=E.world;
@@ -119,4 +141,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

@@ -186,6 +186,7 @@ public:
   // ---- bounds ----
   AABB localBounds(ObjectId id)const;                     // mesh/model bounds; small box for lights/cameras/probes; unit box otherwise
   AABB worldBounds(ObjectId id);
+  bool modelPending(ObjectId id)const;   // a Model object whose asset is not loaded yet (its bounds would be a 1 m placeholder)
   bool hasGeometry(ObjectId id)const;                     // mesh or model
 
   // ---- cameras / settings ----

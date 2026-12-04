@@ -397,6 +397,10 @@ ObjectId World::duplicate(ObjectId id){
   return root; }
 // ================================================================================================ bounds / cameras / settings
 bool World::hasGeometry(ObjectId id)const{ const Object* o=find(id); return o&&(o->mesh||o->model); }
+bool World::modelPending(ObjectId id)const{
+  const Object* o=find(id); if(!o||!o->model) return false;
+  ModelHandle h=assets_.find(assets_.canonicalPath(resolve(o->model->path))); if(!h.valid()) return true;
+  const ModelAsset* a=assets_.get(h); return !a||a->data.bounds.max.x<a->data.bounds.min.x; }
 AABB World::localBounds(ObjectId id)const{
   const Object* o=find(id); if(!o) return {{-.5f,-.5f,-.5f},{.5f,.5f,.5f}};
   if(o->mesh){ if(o->mesh->primitive==PrimitiveKind::Plane) return {{-.5f,-.01f,-.5f},{.5f,.01f,.5f}}; return {{-.5f,-.5f,-.5f},{.5f,.5f,.5f}}; }

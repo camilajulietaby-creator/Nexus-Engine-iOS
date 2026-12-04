@@ -34,6 +34,8 @@ public:
   Vec3 feet()const{ return cc_?cc_->position():Vec3{}; }
   float heading()const{ return heading_; }
   float capsuleHeight()const{ return height_; }
+  void setHold(bool h){ hold_=h; }                     // frozen in place (no gravity, no input) while the scenery is still loading
+  bool held()const{ return hold_; }
   float speedNow()const;                               // horizontal m/s of the last physics step
 private:
   void step(float fixedDt);
@@ -41,6 +43,6 @@ private:
   World* w_=nullptr; phys::ScenePhysics* sp_=nullptr; phys::CharacterController* cc_=nullptr; ObjectId id_=0; int preStep_=0;
   float footOff_=0;                                    // height of the object's origin above the model's lowest point (autoFit): the capsule's feet are the MODEL bottom
   PlayerC pc_; PlayerCameraMode mode_=PlayerCameraMode::Third; float height_=1.8f, radius_=.3f;
-  float mx_=0, my_=0, heading_=0, camYaw_=0, camPitch_=-.3f, camOffset_=0, distance_=4.f; bool jumpReq_=false; Vec3 wish_{};
+  float mx_=0, my_=0, heading_=0, camYaw_=0, camPitch_=-.3f, camOffset_=0, distance_=4.f; bool jumpReq_=false, hold_=false; Vec3 wish_{}; Vec3 start_{};   // start_: where Play began (void failsafe returns here)
 };
 }

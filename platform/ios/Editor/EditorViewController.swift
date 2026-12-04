@@ -285,7 +285,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     }
   }
   private func run(_ action: String) {
-    if action == "model.import" { pickModel(); return }
+    if action == "model.import" || action == "anim.importCharacter" || action == "anim.addToLibrary" { pickModel(action: action); return }
     if action == "scene.saveAs" { promptName("Save scene as", "Scenes/NewScene.nxscene") { [weak self] n in self?.report(self?.bridge.perform(action, args: toJSON(["path": n])) ?? "") }; return }
     if action == "scene.load" { promptName("Open scene", "Scenes/Main.nxscene") { [weak self] n in self?.report(self?.bridge.perform(action, args: toJSON(["path": n])) ?? "") }; return }
     report(bridge.perform(action, args: "{}"))
@@ -299,12 +299,14 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
 
   // MARK: import (file picker -> core copies into <project>/Assets/Models, validates, adds to the scene)
-  private func pickModel() {
+  private var pickAction = "model.import"   // what to do with the picked file (import as model / import as character / add its clips to the library)
+  private func pickModel(action: String = "model.import") {
+    pickAction = action
     var types: [UTType] = [.data]; for e in ["glb", "gltf", "obj"] { if let t = UTType(filenameExtension: e) { types.append(t) } }
     let p = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true); p.delegate = self; present(p, animated: true)
   }
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    for u in urls { report(bridge.perform("model.import", args: toJSON(["path": u.path]))) }   // asCopy: the file lives in our sandbox temp dir
+    for u in urls { report(bridge.perform(pickAction, args: toJSON(["path": u.path]))) }   // asCopy: the file lives in our sandbox temp dir
   }
 
   // MARK: gestures (one finger = orbit / gizmo drag, two fingers = pan, pinch = zoom, tap = select)
@@ -413,7 +415,10 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     if p.bool("ok") == false, !p.str("error").isEmpty { liveRows.note(p.str("error"), color: .systemRed) }
     GenericPanels.render(p, into: liveRows)
   }
-  private func act(_ a: String, _ args: JSONObject = [:]) { report(bridge.perform(a, args: toJSON(args))); refreshPanel(force: false) }   // show the result at once
+  private func act(_ a: String, _ args: JSONObject = [:]) {
+    if a == "anim.importCharacter" || a == "anim.addToLibrary" { pickModel(action: a); return }   // these need a file: open the picker first
+    report(bridge.perform(a, args: toJSON(args))); refreshPanel(force: false)   // show the result at once
+  }
   private func buildHierarchy(_ p: JSONObject) {
     let rows = p.arr("rows"); if rows.isEmpty { form.note("Empty scene. Use the menu → Create.") }
     for r in rows {

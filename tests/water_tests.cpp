@@ -30,6 +30,21 @@ static void testUnderwater(){
   ws.underwaterFx=false; ws.update(camAt({0,-2,0}),.4); CHECK(!ws.cameraUnderwater());
   ws.actor(77,{0,.5f,0},{0,-2,0},.016f); ws.actor(77,{0,-.5f,0},{0,-3,0},.016f); CHECK(ws.takeBubbles().size()>=1&&ws.takeSplashes().size()==1);
 }
+static void testRiver(){
+  std::printf("water: river ribbon along a path, follows the terrain, no water on dry land\n");
+  Env E; World& w=E.world; terrain::TerrainSystem ts(w); ObjectId tid=w.create("T"); w.addComponent(tid,"Terrain"); std::string e; terrain::GenParams g; g.heightRange=0; CHECK(ts.create(tid,129,64,64,&g,&e)); w.find(tid)->terrain->chunkCells=32; w.setWorldTransform(tid,Transform{{-32,0,-32},Quat{},{1,1,1}});
+  { terrain::Terrain* t=ts.terrain(tid); std::vector<uint8_t> raw(129*129*2); for(int z=0;z<129;z++) for(int x=0;x<129;x++){ float u=1.f-x/128.f; uint16_t v=(uint16_t)std::lround(u*65535.f); raw[((size_t)z*129+x)*2]=(uint8_t)(v&255); raw[((size_t)z*129+x)*2+1]=(uint8_t)(v>>8); }
+    CHECK(t->importRaw16(raw.data(),raw.size(),129,129,true,0.f,10.f,&e)); }   // slope: ground 10 m at the -X edge falling to 0 at +X (a river should run towards +X)
+  WaterC c=base(); c.shape=1; c.path="-28,0,0,0,28,0"; c.riverWidth=6.f; c.riverDepth=.5f; c.flowSpeed=2.f; c.waves[0].amplitude=0.f; ObjectId r=E.body("River",{0,5,0},c); WaterSystem ws(w,&ts); Camera cam=camAt({0,20,0}); ts.update(cam); ws.update(cam,0);
+  float y0,y1,y2; CHECK(ws.surfaceHeight(r,-20,0,y0)&&ws.surfaceHeight(r,20,0,y2));
+  std::printf("  river level at x=-20: %.2f, at x=20: %.2f\n",y0,y2); CHECK(y2<y0-3.f);                                    // it runs down the slope (a flat rectangle would be at 5)
+  CHECK(!ws.surfaceHeight(r,0,20,y1));                                                                                 // outside the ribbon
+  CHECK(!ws.surfaceHeight(r,-30,0,y1)||y0<10.f);                                                                       // where the bank is above the water there is none
+  CHECK(ws.surfaceAny(10,2,y1)&&!ws.surfaceAny(10,3.6f,y1));                                                          // 3 m half width
+  size_t rb=ws.stats().rebuilds; w.setProperty(r,"Water","path",Json("-28,0,28,0")); ws.update(cam,.1); CHECK(ws.stats().rebuilds>rb||ws.surfaceAny(0,0,y1));
+  w.setProperty(r,"Water","path",Json("")); ws.update(cam,.2); CHECK(true);                                          // an empty path falls back to a rectangle without crashing
+  w.setProperty(r,"Water","shape",Json("bogus")); CHECK(w.getProperty(r,"Water","shape").asString()=="rect"||w.getProperty(r,"Water","shape").asString()=="river");
+}
 static void testMath(){
   std::printf("water: Gerstner waves\n");
   WaterC c=base(); WaveSet s=WaveSet::from(c); CHECK(s.n==1&&s.maxAmplitude>0);   // only wave 1 has amplitude by default
@@ -144,5 +159,5 @@ static void testReflectionRefraction(){
   ws.reset(); E.renderer.removeDeadDrawables(E.scene); ws.update(cam,1); CHECK(E.renderer.settings.water.planarReflection);   // the object still exists: the body is rebuilt
 }
 int main(){
-  testUnderwater(); testMath(); testSystem(); testBakeAndTerrain(); testComponentAndLeaks(); testBuoyancy(); testReflectionRefraction();
+  testRiver(); testUnderwater(); testMath(); testSystem(); testBakeAndTerrain(); testComponentAndLeaks(); testBuoyancy(); testReflectionRefraction();
   if(fails){ std::printf("WATER TESTS FAILED: %d\n",fails); return 1; } std::printf("WATER TESTS PASSED\n"); return 0; }

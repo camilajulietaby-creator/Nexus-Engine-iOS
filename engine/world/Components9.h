@@ -44,9 +44,12 @@ struct WaterC {
   WaterC(){ waves[0]=WaveC{.15f,8.f,0.f,2.f}; waves[1]=WaveC{.08f,5.f,40.f,1.6f}; waves[2]=WaveC{.04f,3.f,-35.f,1.2f}; }
   Vec3 shallowColor{.10f,.45f,.50f}, deepColor{.02f,.12f,.25f}, foamColor{.95f,.97f,1.f}; float depthFade=6.f, shallowOpacity=.25f, deepOpacity=.9f, roughness=.06f, specular=.6f;
   float foamWidth=1.2f, foamAmount=.8f; int bakeResolution=128; bool animate=true; float animDistance=150.f; bool castShadows=false;
+  // Phase 5: shape 0 = rectangle (sizeX x sizeZ), 1 = river: a ribbon along `path` (object-local "x,z,x,z,..." centre line), riverWidth wide, flowing at flowSpeed m/s.
+  // followTerrain: the surface runs riverDepth above the ground along the path (never uphill), so the river flows down the slope; otherwise it stays at the object Y.
+  int shape=0; std::string path; float riverWidth=8.f, flowSpeed=1.5f, riverDepth=.4f; bool followTerrain=true;
   bool operator==(const WaterC& o)const{ return sizeX==o.sizeX&&sizeZ==o.sizeZ&&gridCells==o.gridCells&&waves[0]==o.waves[0]&&waves[1]==o.waves[1]&&waves[2]==o.waves[2]&&choppiness==o.choppiness&&
     shallowColor.x==o.shallowColor.x&&shallowColor.y==o.shallowColor.y&&shallowColor.z==o.shallowColor.z&&deepColor.x==o.deepColor.x&&deepColor.y==o.deepColor.y&&deepColor.z==o.deepColor.z&&foamColor.x==o.foamColor.x&&foamColor.y==o.foamColor.y&&foamColor.z==o.foamColor.z&&
-    depthFade==o.depthFade&&shallowOpacity==o.shallowOpacity&&deepOpacity==o.deepOpacity&&roughness==o.roughness&&specular==o.specular&&foamWidth==o.foamWidth&&foamAmount==o.foamAmount&&bakeResolution==o.bakeResolution&&animate==o.animate&&animDistance==o.animDistance&&castShadows==o.castShadows; } };
+    depthFade==o.depthFade&&shallowOpacity==o.shallowOpacity&&deepOpacity==o.deepOpacity&&roughness==o.roughness&&specular==o.specular&&foamWidth==o.foamWidth&&foamAmount==o.foamAmount&&bakeResolution==o.bakeResolution&&animate==o.animate&&animDistance==o.animDistance&&castShadows==o.castShadows&&shape==o.shape&&path==o.path&&riverWidth==o.riverWidth&&flowSpeed==o.flowSpeed&&riverDepth==o.riverDepth&&followTerrain==o.followTerrain; } };
 // ---- Stage 9.4 ----
 enum class WeatherKind:uint8_t { Clear, Cloudy, Overcast, Rain, Storm, Snow, Fog };
 // Scene-wide time of day + weather. The first enabled Environment component drives sun / moon / sky / clouds / fog / precipitation / wind / lightning (engine/environment).

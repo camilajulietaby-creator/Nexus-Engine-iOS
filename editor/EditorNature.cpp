@@ -48,6 +48,33 @@ ObjectId Editor::waterTarget(ObjectId id){
   float low=1e30f; for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(!q||!(q->mesh||q->model)||q->water||q->terrain||!w_.effectiveVisible(i)) continue; low=std::min(low,w_.worldBounds(i).min.y); }
   at.y=low<1e29f?low+.1f:0.f;                                                                                                       // just above the lowest object, so slabs and floors stay above the water
   ObjectId n=createEmpty("Water"); if(!n) return 0; Transform tr; tr.position=at; w_.setLocal(n,tr); select(n); return n; }
+bool Editor::addRiverPoint(std::string* err){
+  auto fail=[&](const char* m){ if(err)*err=m; return false; };
+  Vec3 at=camera.target; float gy; const bool haveG=terrainSystem().sampleAny(at.x,at.z,gy); const float y=haveG?gy+.4f:at.y;
+  ObjectId id=primary(); const Object* o=w_.find(id);
+  beginGroup("River point");
+  if(!(o&&o->water&&o->water->shape==1)){
+    ObjectId n=createEmpty("River"); if(!n){ endGroup(); return fail("could not create the river object"); } Transform tr; tr.position={at.x,y,at.z}; w_.setLocal(n,tr); select(n); id=n; std::string e;
+    bool ok=w_.hasComponent(n,"Water")||addComponent(n,"Water",&e); ok=ok&&setProperty(n,"Water","shape",Json("river"),&e)&&setProperty(n,"Water","path",Json("0,0"),&e)&&setProperty(n,"Water","wave1Amplitude",Json(.04f),&e)&&setProperty(n,"Water","wave2Amplitude",Json(.02f),&e)&&setProperty(n,"Water","wave3Amplitude",Json(0.f),&e)&&setProperty(n,"Water","depthFade",Json(1.5f),&e)&&setProperty(n,"Water","animDistance",Json(200.f),&e);
+    endGroup(); if(!ok) return fail("could not set up the river"); return true; }
+  const Vec3 base=w_.worldTransform(id).position; std::string p=o->water->path; char buf[64]; std::snprintf(buf,sizeof buf,"%.2f,%.2f",at.x-base.x,at.z-base.z); if(!p.empty()) p+=","; p+=buf;
+  std::string e; bool ok=setProperty(id,"Water","path",Json(p),&e); endGroup(); if(!ok) return fail("the river path is too long"); return true; }
+bool Editor::removeRiverPoint(std::string* err){
+  ObjectId id=primary(); const Object* o=w_.find(id); if(!(o&&o->water&&o->water->shape==1)){ if(err)*err="select a river first"; return false; }
+  std::string p=o->water->path; size_t c1=p.rfind(','); if(c1==std::string::npos){ if(err)*err="the river has no points"; return false; } size_t c0=p.rfind(',',c1>0?c1-1:0);
+  p=c0==std::string::npos||c0>=c1?std::string():p.substr(0,c0); std::string e; return setProperty(id,"Water","path",Json(p),&e)||(err&&(*err=e,false)); }
+bool Editor::fillBasin(float depth,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; }; terrain::TerrainSystem& ts=terrainSystem();
+  const float cx=camera.target.x, cz=camera.target.z; float g0; if(!ts.sampleAny(cx,cz,g0)) return fail("point the view at the terrain first (no terrain under the view centre)");
+  depth=std::max(.2f,std::min(60.f,depth)); const float L=g0+depth; const float step=2.f; const int R=200; const int W=2*R+1;    // 800 m x 800 m search window
+  std::vector<uint8_t> seen((size_t)W*W,0); std::vector<int> q; q.push_back(R*W+R); seen[(size_t)R*W+R]=1; int minI=R,maxI=R,minJ=R,maxJ=R; size_t head=0; bool open=false;
+  while(head<q.size()){ int k=q[head++]; int j=k/W,i=k%W; minI=std::min(minI,i); maxI=std::max(maxI,i); minJ=std::min(minJ,j); maxJ=std::max(maxJ,j); if(i==0||j==0||i==W-1||j==W-1){ open=true; break; }
+    static const int D[4][2]={{1,0},{-1,0},{0,1},{0,-1}}; for(auto& d:D){ int ni=i+d[0], nj=j+d[1]; size_t nk=(size_t)nj*W+ni; if(seen[nk]) continue; float gy; if(!ts.sampleAny(cx+(ni-R)*step,cz+(nj-R)*step,gy)){ open=true; break; } if(gy>=L) continue; seen[nk]=1; q.push_back((int)nk); } if(open) break; }
+  if(open) return fail("the basin overflows (it is open on a side): use a smaller depth");
+  const float x0=cx+(minI-R)*step-step*2, x1=cx+(maxI-R)*step+step*2, z0=cz+(minJ-R)*step-step*2, z1=cz+(maxJ-R)*step+step*2;
+  beginGroup("Fill basin"); ObjectId n=createEmpty("Lake"); if(!n){ endGroup(); return fail("could not create the lake object"); } Transform tr; tr.position={(x0+x1)*.5f,L,(z0+z1)*.5f}; w_.setLocal(n,tr); select(n);
+  std::string e; bool ok=waterPreset(n,"lake",&e); ok=ok&&setProperty(n,"Water","sizeX",Json(x1-x0),&e)&&setProperty(n,"Water","sizeZ",Json(z1-z0),&e)&&setProperty(n,"Water","gridCells",Json(24),&e); endGroup();
+  if(!ok) return fail(e.empty()?"could not set up the lake":e); return true; }
 bool Editor::addWater(ObjectId id,std::string* err){ if(w_.find(id)&&!w_.hasComponent(id,"Water")){ id=waterTarget(id); if(!id){ if(err)*err="could not create the water object"; return false; } } if(!w_.find(id)){ id=createEmpty("Water"); if(!id){ if(err)*err="could not create the water object"; return false; } Transform tr; tr.position={camera.target.x,0.f,camera.target.z}; w_.setLocal(id,tr); select(id); } if(w_.hasComponent(id,"Water")){ if(err)*err="the object already has a Water component"; return false; } return addComponent(id,"Water",err); }
 bool Editor::waterPreset(ObjectId id,const std::string& preset,std::string* err){
   if(w_.find(id)) id=waterTarget(id);                                  // a character / scenery selected: the water becomes its own object below everything

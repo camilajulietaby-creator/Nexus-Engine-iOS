@@ -21,3 +21,9 @@ Each phase ends with host tests + a CI-built IPA to check on the device. Metal c
 - Underwater: when the camera is below a body the fog becomes dense blue-green (colour from the body's shallow/deep colours, denser with depth); the previous fog comes back on surfacing (`WaterSystem::underwaterFx`).
 - Caustics: moving light patterns on lit surfaces below the first water level, fading with depth, only with the sun above the horizon (`WaterSystem::caustics`, Medium quality and up; uniform `waterCaustics`).
 - Bubbles: a shared `__WaterBubbles` emitter; bursts on entering and while moving more than 1.2 m under the surface.
+
+## Phase 5 status (done, Metal part unverified on device)
+- River: `Water.shape = river`, `path` (object-local "x,z,x,z,..."), `riverWidth`, `flowSpeed`, `riverDepth`, `followTerrain`. Ribbon mesh along a Catmull-Rom smoothed path; with a terrain the surface runs `riverDepth` above the ground and never uphill. Soft banks (baked alpha), flow in the vertex tangent (m/s) -> two-phase flow-map ripples in the shader.
+- No water on dry land: `surfaceHeight` returns false where the terrain is above the surface (rivers, lakes, wading ripples, buoyancy).
+- Tools: "River: add point at view centre" (starts a new river on first tap), "River: remove last point", "Fill basin as lake (2 m / 5 m)" (flood fill of the terrain basin under the view centre; refuses when the basin is open).
+- Limits: object rotation / scale are ignored for rivers (path is offset by the object position only); one level per river (no waterfalls).

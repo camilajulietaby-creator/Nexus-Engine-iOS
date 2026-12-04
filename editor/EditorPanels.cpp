@@ -279,6 +279,9 @@ void Editor::registerBuiltinActions(){
   reg("environment.preview","Toggle Environment Preview","Nature","",[this](const Json&){ setEnvironmentPreview(!envPreview_); return ok(); });
   reg("environment.lightning","Trigger Lightning","Nature","",[this](const Json& a){ environment::EnvironmentSystem& es=environmentSystem(); if(!es.findActive()) return res(false,"no enabled Environment in the scene"); es.triggerLightning(a["distance"].isNumber()&&std::isfinite(a["distance"].asNumber())?a["distance"].asFloat():-1.f); return ok(); });
   reg("water.preset","Water Preset","Nature","",[this,id](const Json& a){ std::string e; bool r=waterPreset(a["id"].isNumber()?id(a,"id"):primary(),a["preset"].asString(),&e); return res(r,e); });
+  reg("water.riverPoint","River: add point at view centre","Nature","",[this](const Json&){ std::string e; bool r=addRiverPoint(&e); return res(r,e); });
+  reg("water.riverUndo","River: remove last point","Nature","",[this](const Json&){ std::string e; bool r=removeRiverPoint(&e); return res(r,e); });
+  reg("water.fillBasin","Fill basin as lake","Nature","",[this](const Json& a){ std::string e; bool r=fillBasin(a["depth"].isNumber()?a["depth"].asFloat():2.f,&e); return res(r,e); });
   reg("water.add","Add Water Body","Nature","",[this,id](const Json& a){ std::string e; bool r=addWater(a["id"].isNumber()?id(a,"id"):primary(),&e); return res(r,e); });
   reg("particles.preset","Apply Particle Preset","Particles","",[this,id](const Json& a){ std::string e; bool r=applyParticlePreset(a["id"].isNumber()?id(a,"id"):primary(),a["preset"].asString(),&e); return res(r,e); });
   reg("particles.preview","Toggle Particle Preview","Particles","",[this](const Json&){ setParticlePreview(!particlePreview_); return ok(); });

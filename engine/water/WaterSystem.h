@@ -39,7 +39,12 @@ public:
   std::vector<std::string> issues()const{ return issues_; }
 private:
   struct Body { WaterC applied; Vec3 centre{}; bool built=false; GpuMesh mesh; uint32_t dyn=0xFFFFFFFFu; Entity ent; MaterialHandle mat; TextureId tex; std::vector<Vertex> verts; int N=0;
-    uint64_t bakeTver=0; WaterC bakeC; Vec3 bakeCentre{}; bool baked=false; double pendingSince=0; bool pendingSet=false; double simTime=0; bool haveTime=false; WaveSet waves; float level=0; bool frozen=false; AABB bounds{}; };
+    uint64_t bakeTver=0; WaterC bakeC; Vec3 bakeCentre{}; bool baked=false; double pendingSince=0; bool pendingSet=false; double simTime=0; bool haveTime=false; WaveSet waves; float level=0; bool frozen=false; AABB bounds{};
+    // Phase 5 river: centre-line samples (world), vertices as (along, across) with their rest position / level / flow
+    struct RS { float x=0,z=0,y=0,fx=0,fz=0; }; bool river=false; float hw=0; int across=0, along=0; std::vector<RS> rs; std::vector<float> rx,rz,rl,rfx,rfz; float bx0=0,bz0=0,bsx=1,bsz=1; uint64_t builtTver=0;
+    bool riverAt(float x,float z,float& y)const;                         // inside the ribbon: surface rest level there
+    bool riverNear(float x,float z,float& y,float& dist)const;           // nearest centre-line point: its level and the distance to it
+  };
   void build(ObjectId id,Body& b,const WaterC& c,Vec3 centre); void unload(Body& b); void bake(ObjectId id,Body& b,const WaterC& c,Vec3 centre); void fillVertices(Body& b,const WaterC& c,double t);
   struct Rip { float x=0,z=0,age=0,amp=0; }; struct ActorState { bool in=false; float wade=0, bub=0; };
   bool camUnder_=false, fogSaved_=false; FogSettings fogSaved_v; std::vector<Splash> bubbles_;

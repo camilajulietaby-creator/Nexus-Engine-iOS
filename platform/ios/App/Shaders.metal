@@ -111,6 +111,11 @@ static float lightShadow(constant FrameUniforms& f, LightGPU L, const device Sha
 }
 
 // ---------------------------------------------------------------- image-based ambient (reflection probes)
+inline float2 nxWaterRipple(float2 wp, float tm, float nearF) {   // three scrolling ripple layers (Water phase 2); fine layers fade with distance
+  const float2 w1 = wp * 0.9 + tm * float2(0.7, 0.4), w2 = wp * 2.1 - tm * float2(0.5, -0.8), w3 = wp * 4.7 + tm * float2(-1.1, 0.6);
+  return float2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35 + cos(w3.x + w3.y * 0.4) * 0.2 * nearF,
+                cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35 + cos(w3.y - w3.x * 0.3) * 0.2 * nearF);
+}
 static float3 boxProject(float3 P, float3 R, ProbeGPU p) {
   if (p.boxMax.w < 0.5) return R;
   float3 inv = 1.0 / R; float3 a = (p.boxMax.xyz - P) * inv, b = (p.boxMin.xyz - P) * inv;
@@ -160,13 +165,16 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
   if (flags & kWater) {   // Water phase 2 (UNVERIFIED on device): three scrolling ripple layers on top of the CPU wave normal; fine layers fade with distance (no shimmer), slightly rougher nearF the camera so the sun breaks into glints
     const float tm = f.cameraParams.y; const float2 wp = in.worldPos.xz;
     const float camDist = length(in.worldPos - f.cameraPos.xyz); const float nearF = 1.0 - saturate((camDist - 8.0) / 80.0);
-    const float2 w1 = wp * 0.9 + tm * float2(0.7, 0.4), w2 = wp * 2.1 - tm * float2(0.5, -0.8), w3 = wp * 4.7 + tm * float2(-1.1, 0.6);
-    const float2 rip = float2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35 + cos(w3.x + w3.y * 0.4) * 0.2 * nearF,
-                              cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35 + cos(w3.y - w3.x * 0.3) * 0.2 * nearF);
+    float2 rip;
+    const float2 flow = in.tangent.xz;   // Water phase 5 (UNVERIFIED): river flow in m/s encoded in the vertex tangent (zero for standing water)
+    if (dot(flow, flow) > 1e-4) {        // two-phase flow map: each phase drifts with the flow and fades out before its offset grows too large (no stretching over time)
+      const float p0 = fract(tm * 0.25), p1 = fract(tm * 0.25 + 0.5); const float k = abs(2.0 * p0 - 1.0);
+      rip = mix(nxWaterRipple(wp - flow * (p0 * 4.0), tm, nearF), nxWaterRipple(wp - flow * (p1 * 4.0), tm, nearF), k);
+    } else rip = nxWaterRipple(wp, tm, nearF);
     float2 push = float2(0.0);   // Water phase 3 (UNVERIFIED on device): expanding rings where something entered / moved in the water
     for (uint ri = 0; ri < 8; ri++) {
       const float4 rp = f.waterRipples[ri]; if (rp.w <= 0.001) continue;
-      const float2 dv = wp - rp.xy; const float r = length(dv); const float d = r - rp.z * 2.4;
+      const float2 dv = in.worldPos.xz - rp.xy; const float r = length(dv); const float d = r - rp.z * 2.4;
       if (fabs(d) > 3.0) continue;
       const float env = exp(-d * d * 1.3); const float amp = rp.w * exp(-rp.z * 0.8) / (1.0 + r * 0.5);
       push += (dv / (r + 1e-3)) * (env * (7.0 * cos(d * 7.0) - 2.6 * d * sin(d * 7.0)) * amp);

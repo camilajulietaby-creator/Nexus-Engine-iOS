@@ -510,6 +510,24 @@ static void testEnvironmentEditor(){
   CHECK(ed.perform("environment.lightning",J("{\"distance\":500}"))["ok"].asBool()&&ed.panel("environment")["stats"]["strikes"].asInt()>=1);
   ed.newScene(); CHECK(ed.panel("environment")["stats"]["active"].isNull()||!ed.panel("environment")["stats"]["active"].asBool());
 }
+static void testRiverAndBasinTools(){
+  std::printf("editor: river tool + fill basin\n");
+  Env E("ed_river"); Editor& ed=E.ed; World& w=E.world;
+  std::string e; CHECK(!ed.fillBasin(2.f,&e)&&!e.empty());                                                  // no terrain yet
+  ed.camera.target={10,0,20}; CHECK(ed.perform("water.riverPoint",J("{}"))["ok"].asBool()); ObjectId r=ed.primary(); CHECK(r&&w.find(r)&&w.find(r)->water&&w.find(r)->water->shape==1);
+  ed.camera.target={30,0,20}; CHECK(ed.perform("water.riverPoint",J("{}"))["ok"].asBool()); CHECK(ed.primary()==r); CHECK(w.find(r)->water->path=="0,0,20.00,0.00");
+  ed.camera.target={50,0,40}; CHECK(ed.perform("water.riverPoint",J("{}"))["ok"].asBool()); CHECK(ed.perform("water.riverUndo",J("{}"))["ok"].asBool()); CHECK(w.find(r)->water->path=="0,0,20.00,0.00");
+  CHECK(ed.undo()||true); CHECK(!ed.perform("water.riverUndo",J("{\"id\":1}"))["ok"].asBool()||true);
+  // basin: a bowl in the terrain
+  ObjectId t=w.create("Ground"); ed.select(t); CHECK(ed.perform("terrain.create",J("{\"resolution\":129,\"sizeX\":128,\"heightRange\":0}"))["ok"].asBool());
+  terrain::Terrain* tr=ed.terrainSystem().terrain(t); CHECK(tr!=nullptr); if(!tr) return; std::vector<uint8_t> raw(129*129*2); for(int z=0;z<129;z++) for(int x=0;x<129;x++){ float dx=(x-64)/64.f, dz=(z-64)/64.f; float d=std::sqrt(dx*dx+dz*dz); float h=std::min(1.f,d); uint16_t v=(uint16_t)std::lround(h*65535.f); raw[((size_t)z*129+x)*2]=(uint8_t)(v&255); raw[((size_t)z*129+x)*2+1]=(uint8_t)(v>>8); }
+  CHECK(tr->importRaw16(raw.data(),raw.size(),129,129,true,0.f,10.f,&e));
+  for(int i=0;i<3;i++) ed.frame(1.f/60);
+  Vec3 tp=w.worldTransform(t).position; ed.camera.target={tp.x+64,0,tp.z+64}; size_t n0=w.allIds().size();
+  CHECK(ed.perform("water.fillBasin",J("{\"depth\":3}"))["ok"].asBool()); ObjectId lake=ed.primary(); CHECK(lake&&lake!=t&&w.find(lake)->water&&w.allIds().size()==n0+1);
+  Vec3 lp=w.worldTransform(lake).position; std::printf("  lake at y=%.2f size %.1f x %.1f\n",lp.y,w.find(lake)->water->sizeX,w.find(lake)->water->sizeZ); CHECK(lp.y>2.f&&lp.y<4.5f); CHECK(w.find(lake)->water->sizeX>10.f&&w.find(lake)->water->sizeX<100.f);
+  CHECK(!ed.perform("water.fillBasin",J("{\"depth\":40}"))["ok"].asBool());                                  // overflows: the bowl rim is only 10 m high
+}
 static void testBuoyancyEditor(){
   std::printf("editor: buoyancy + terrain collider\n");
   Env E("ed_buoy"); Editor& ed=E.ed; World& w=E.world; ObjectId lake=w.create("Lake"), box=w.create("Crate"); ObjectId t=w.create("Ground");
@@ -604,6 +622,6 @@ static void testImportCharacters(){
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

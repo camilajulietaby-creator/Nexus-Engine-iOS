@@ -189,6 +189,9 @@ public:
   vegetation::VegetationSystem& vegetationSystem(); water::WaterSystem& waterSystem(); environment::EnvironmentSystem& environmentSystem(); bool addEnvironment(ObjectId id,std::string* err=nullptr); bool addBuoyancy(ObjectId id,std::string* err=nullptr); void setEnvironmentPreview(bool on){ envPreview_=on; w_.touch(); } bool environmentPreview()const{ return envPreview_; }
   PerformanceGovernor& governor(){ return gov_; } void setGovernorEnabled(bool on); void setDeviceState(ThermalState t,bool lowPower,int displayMaxFps=-1){ govIn_.thermal=t; govIn_.lowPower=lowPower; if(displayMaxFps>0){ GovernorConfig c=gov_.config(); c.maxFps=displayMaxFps; gov_.setConfig(c); } }
   bool addVegetation(ObjectId id,const std::string& kind,std::string* err=nullptr);     // adds / retargets the component with kind-appropriate defaults, ONE undo step
+  bool addRiverPoint(std::string* err=nullptr);                  // river tool: appends the view centre to the selected river (or starts a new river there); one undo step
+  bool removeRiverPoint(std::string* err=nullptr);               // drops the last point of the selected river
+  bool fillBasin(float depth,std::string* err=nullptr);          // lake tool: floods the terrain basin under the view centre up to `depth` m above its lowest point there
   bool waterPreset(ObjectId id,const std::string& preset,std::string* err=nullptr);   // lake | sea | pool | pond: adds a Water component if needed and sets size / waves / colours (one undo step)
   bool addWater(ObjectId id,std::string* err=nullptr);
   void updateNature(const Camera& cam);                                                  // terrain + vegetation + water (called by update())                                                  // streams chunks (called by update(); no-op without Terrain components)

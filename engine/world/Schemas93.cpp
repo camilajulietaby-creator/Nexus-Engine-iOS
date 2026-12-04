@@ -54,6 +54,12 @@ void appendStage93Schemas(std::vector<ComponentSchema>& v){
     b.F("roughness","Roughness",0.f,1.f,[](WaterC& x)->float&{ return x.roughness; }); b.F("specular","Specular",0.f,1.f,[](WaterC& x)->float&{ return x.specular; });
     b.F("foamWidth","Shore foam width (m of depth)",0.f,50.f,[](WaterC& x)->float&{ return x.foamWidth; }); b.F("foamAmount","Foam amount",0.f,1.f,[](WaterC& x)->float&{ return x.foamAmount; });
     b.I("bakeResolution","Colour texture (px)",16,512,[](WaterC& x)->int&{ return x.bakeResolution; }); b.Bo("animate","Animate waves",[](WaterC& x)->bool&{ return x.animate; }); b.F("animDistance","Animate within (m)",1.f,100000.f,[](WaterC& x)->float&{ return x.animDistance; }); b.Bo("castShadows","Cast shadows",[](WaterC& x)->bool&{ return x.castShadows; });
+    { PropDef p; p.key="shape"; p.label="Shape"; p.type=PropType::Enum; p.options={"rect","river"}; p.get=[](const Object& o){ return Json(o.water->shape==1?"river":"rect"); };
+      p.set=[](Object& o,const Json& j){ if(!j.isString()) return false; if(j.asString()=="rect") o.water->shape=0; else if(j.asString()=="river") o.water->shape=1; else return false; return true; }; c.props.push_back(std::move(p)); }
+    { PropDef p; p.key="path"; p.label="River path (local x,z,x,z,...)"; p.type=PropType::String; p.get=[](const Object& o){ return Json(o.water->path); };
+      p.set=[](Object& o,const Json& j){ if(!j.isString()||j.asString().size()>20000) return false; o.water->path=j.asString(); return true; }; c.props.push_back(std::move(p)); }
+    b.F("riverWidth","River width (m)",.5f,500.f,[](WaterC& x)->float&{ return x.riverWidth; }); b.F("flowSpeed","Flow speed (m/s)",0.f,30.f,[](WaterC& x)->float&{ return x.flowSpeed; });
+    b.F("riverDepth","River depth below the banks (m)",.05f,50.f,[](WaterC& x)->float&{ return x.riverDepth; }); b.Bo("followTerrain","River follows the terrain",[](WaterC& x)->bool&{ return x.followTerrain; });
     v.push_back(std::move(c)); }
   { ComponentSchema c; c.name="Environment";
     c.has=[](const Object& o){ return o.environment.has_value(); }; c.add=[](Object& o){ if(!o.environment) o.environment=EnvironmentC{}; }; c.remove=[](Object& o){ o.environment.reset(); };

@@ -719,7 +719,8 @@ static void testImportCharacters(){
   { Env L("ed_lib"); L.ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";
     std::string err; ObjectId id=L.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Ixa.glb",&err); CHECK(id!=0); L.settle();
     L.ed.animationSystem().update(0.f,nullptr); const anim::ModelRig* r=L.ed.animationSystem().rig(id); CHECK(r!=nullptr);
-    if(r){ CHECK(r->clips->find("Regular_Jump")!=nullptr&&r->clips->find("Quick_Walk")!=nullptr); CHECK(r->clips->find("Walking")!=nullptr&&r->clips->find("Idle_7")!=nullptr); } }
+    if(r){ CHECK(r->clips->find("Regular_Jump")!=nullptr&&r->clips->find("Quick_Walk")!=nullptr); CHECK(r->clips->find("Walking")!=nullptr&&r->clips->find("Idle_7")!=nullptr); }
+    if(r){ for(const char* c:{"NX_Breathing","NX_Crouch","NX_Punch","NX_Kick","NX_Hit_Reaction","NX_Death_Back","NX_Wave","NX_Look_Around"}){ auto k=r->clips->find(c); CHECK(k!=nullptr); if(k) CHECK(k->duration>.8f&&k->tracks.size()>=3); } } }
   for(const char* f:{"Ixa.glb","personaje.glb","Neon_Shadow.glb","Female_Body_Rigged.glb"}){
     std::string err; ObjectId id=ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/"+f,&err); CHECK(id!=0); if(!id){ std::printf("  %s: %s\n",f,err.c_str()); continue; }
     CHECK(w.hasComponent(id,"Model")&&w.hasComponent(id,"Animator")); E.settle();

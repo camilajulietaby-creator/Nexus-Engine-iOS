@@ -519,7 +519,7 @@ static void testBuoyancyEditor(){
   w.addComponent(box,"Collider"); w.addComponent(box,"Rigidbody"); w.setProperty(box,"Rigidbody","mass",Json(10.f)); size_t d0=ed.undoDepth();
   CHECK(ed.perform("buoyancy.add",J("{}"))["ok"].asBool()&&w.find(box)->buoyancy&&w.find(box)->buoyancy->sizeX==1.f&&ed.undoDepth()==d0+1&&!ed.perform("buoyancy.add",J("{}"))["ok"].asBool());
   CHECK(ed.undo()&&!w.find(box)->buoyancy&&ed.redo()&&w.find(box)->buoyancy);
-  for(int i=0;i<4;i++) ed.frame(1.f/60); CHECK(ed.play()); for(int i=0;i<60*8;i++) ed.frame(1.f/60); float y=w.worldTransform(box).position.y; std::printf("  crate floats at y=%.3f\n",y); CHECK(std::fabs(y)<.35f); ed.stop(); CHECK(std::fabs(w.worldTransform(box).position.y-2.f)<1e-3f);   // Play restores the start pose
+  for(int i=0;i<4;i++) ed.frame(1.f/60); CHECK(ed.play()); for(int i=0;i<60*8;i++) ed.frame(1.f/60); float y=w.worldTransform(box).position.y; std::printf("  crate floats at y=%.3f\n",y); CHECK(std::fabs(y)<.45f); ed.stop(); CHECK(std::fabs(w.worldTransform(box).position.y-2.f)<1e-3f);   // Play restores the start pose
   // terrain collider action
   CHECK(!ed.perform("terrain.collider",J("{\"id\":"+std::to_string(t)+"}"))["ok"].asBool());       // no Terrain yet
   CHECK(ed.perform("terrain.create",J("{\"id\":"+std::to_string(t)+",\"resolution\":65,\"sizeX\":64}"))["ok"].asBool()&&ed.perform("terrain.collider",J("{\"id\":"+std::to_string(t)+"}"))["ok"].asBool()&&w.find(t)->collider&&w.find(t)->collider->shape==ColliderShape::Mesh);

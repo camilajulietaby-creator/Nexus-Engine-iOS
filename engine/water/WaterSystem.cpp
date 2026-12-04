@@ -17,7 +17,7 @@ void WaterSystem::unload(Body& b){
   Renderer& R=w_.renderer(); if(b.ent.valid()&&w_.scene().alive(b.ent)){ R.removeDrawablesFor(b.ent); w_.scene().destroy(b.ent); }
   if(b.dyn!=0xFFFFFFFFu) R.destroyDynamicMesh(b.dyn); if(b.mesh.vb.valid()) R.releaseMesh(b.mesh); if(b.mat.valid()) R.materials().destroy(b.mat); if(b.tex.valid()) R.textures().release(b.tex); gc_=true;
   b.ent=Entity{}; b.mesh=GpuMesh{}; b.mat={}; b.tex={}; b.dyn=0xFFFFFFFFu; b.built=false; b.baked=false; b.verts.clear(); b.haveTime=false; }
-void WaterSystem::reset(){ for(auto& kv:bodies_) unload(kv.second); bodies_.clear(); w_.renderer().textures().collectGarbage(); stats_=WaterStats{}; }
+void WaterSystem::reset(){ for(auto& r:rip_) r=Rip{}; actors_.clear(); splashes_.clear(); lastTime_=-1; for(auto& kv:bodies_) unload(kv.second); bodies_.clear(); w_.renderer().textures().collectGarbage(); stats_=WaterStats{}; }
 void WaterSystem::build(ObjectId id,Body& b,const WaterC& c,Vec3 centre){
   Renderer& R=w_.renderer(); const int N=c.gridCells; b.N=N; b.centre=centre; b.waves=WaveSet::from(c); b.level=centre.y; MeshData m; m.vertices.resize((size_t)(N+1)*(N+1));
   const float x0=centre.x-c.sizeX*.5f, z0=centre.z-c.sizeZ*.5f;
@@ -45,7 +45,20 @@ void WaterSystem::bake(ObjectId id,Body& b,const WaterC& c,Vec3 centre){
   if(b.mat.valid()&&nt.valid()){ R.materials().setTexture(b.mat,TextureSlot::BaseColor,nt); R.materials().setColor(b.mat,"BaseColor",1.f,1.f,1.f); R.materials().setScalar(b.mat,"Opacity",1.f); R.materials().setScalar(b.mat,"Roughness",c.roughness); R.materials().setScalar(b.mat,"Specular",c.specular); }
   if(b.tex.valid()) R.textures().release(b.tex); b.tex=nt; b.baked=true; b.bakeC=c; b.bakeCentre=centre; gc_=true; stats_.bakes++; }
 
+void WaterSystem::ripple(Vec3 pos,float amp){
+  if(!std::isfinite(pos.x)||!std::isfinite(pos.z)||!(amp>.001f)) return; amp=std::min(amp,2.f); Rip* slot=&rip_[0];
+  for(Rip& r:rip_){ if(r.amp<=.001f){ slot=&r; break; } if(r.amp*std::exp(-r.age*.8f)<slot->amp*std::exp(-slot->age*.8f)) slot=&r; }
+  *slot=Rip{pos.x,pos.z,0.f,amp}; }
+void WaterSystem::actor(ObjectId id,Vec3 base,Vec3 vel,float dt){
+  if(!std::isfinite(base.x)||!std::isfinite(base.y)||!std::isfinite(base.z)||!(dt>0.f)) return;
+  ActorState& a=actors_[id]; float y; const bool over=surfaceAny(base.x,base.z,y); const bool in=over&&base.y<y; const float hs=std::sqrt(vel.x*vel.x+vel.z*vel.z);
+  const Vec3 at{base.x,over?y:base.y,base.z};
+  if(in&&!a.in){ const float s=std::max(.2f,std::min(1.5f,(std::max(0.f,-vel.y)+hs*.5f)/6.f+.2f)); ripple(at,s*1.3f); splashes_.push_back(Splash{at,s}); a.wade=0.f; }
+  else if(!in&&a.in){ ripple(at,.35f); }
+  else if(in&&hs>.4f){ a.wade-=dt; if(a.wade<=0.f){ a.wade=.2f; ripple(at,.18f+.12f*std::min(1.f,hs/4.f)); if(hs>2.5f) splashes_.push_back(Splash{at,.2f}); } }
+  a.in=in; }
 void WaterSystem::update(const Camera& cam,double time){
+  { const float dt=lastTime_<0?0.f:(float)std::max(0.0,std::min(.25,time-lastTime_)); lastTime_=time; for(Rip& r:rip_){ if(r.amp<=.001f) continue; r.age+=dt; if(r.age>6.f||r.amp*std::exp(-r.age*.8f)<.01f) r=Rip{}; } }
   auto t0=std::chrono::steady_clock::now(); stats_.bodies=stats_.animated=stats_.frozen=stats_.vertices=stats_.bakes=stats_.rebuilds=0; Renderer& R=w_.renderer();
   for(auto it=bodies_.begin();it!=bodies_.end();){ const Object* o=w_.find(it->first); if(!o||!o->water){ unload(it->second); it=bodies_.erase(it); } else ++it; }
   w_.refreshTransforms(); const uint64_t tver=terrain_?terrain_->versionSum():0;
@@ -68,7 +81,8 @@ void WaterSystem::update(const Camera& cam,double time){
     R.forEachDrawable([&](Drawable& d){ if(d.entity.index==b.ent.index&&d.entity.gen==b.ent.gen){ d.visible=vis; d.mesh.bounds=b.bounds; if(b.mat.valid()) d.material=b.mat; } }); }
   { WaterRenderSettings& W=R.settings.water; bool any=false; float lvl=0.f;
     for(auto& kv:bodies_){ const Object* o=w_.find(kv.first); if(o&&o->water&&kv.second.built&&w_.effectiveVisible(kv.first)){ any=true; lvl=kv.second.level; break; } }
-    const int q=(int)R.settings.quality; W.planarReflection=any&&reflections&&q>=(int)QualityLevel::Medium; W.refraction=any&&refraction&&q>=(int)QualityLevel::High; W.reflectionHeight=lvl; W.reflectionScale=reflectionScale; }
+    const int q=(int)R.settings.quality; W.planarReflection=any&&reflections&&q>=(int)QualityLevel::Medium; W.refraction=any&&refraction&&q>=(int)QualityLevel::High; W.reflectionHeight=lvl; W.reflectionScale=reflectionScale;
+    for(int i=0;i<8;i++){ W.ripples[i][0]=rip_[i].x; W.ripples[i][1]=rip_[i].z; W.ripples[i][2]=rip_[i].age; W.ripples[i][3]=any?rip_[i].amp:0.f; } }
   if(gc_){ R.textures().collectGarbage(); gc_=false; }
   stats_.updateMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); }
 

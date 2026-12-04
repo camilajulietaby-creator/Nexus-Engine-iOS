@@ -78,6 +78,9 @@ public:
   ObjectId createReflectionProbe(ObjectId parent=0);
   // Physics authoring (Stage 6). A physics object = primitive + Collider (+ Rigidbody when dynamic). All undoable as one step.
   ObjectId createPhysicsPrimitive(PrimitiveKind k,bool dynamic,ObjectId parent=0);   // cube / sphere with Rigidbody + fitted Collider; dynamic=false: static (floor-like)
+  ObjectId waterTarget(ObjectId selected);                        // object that receives a Water component: the selection when it is a water object / bare empty, otherwise a NEW object under everything
+  void ensureSplashEmitter(); void waterInteract(float dt);                                   // Play: ripples + splashes where the player / dynamic bodies enter or move in water (Water phase 3)
+  Vec3 prevPlayerFeet_{}; bool havePrevFeet_=false; ObjectId splashEmitter_=0;
   size_t playPending_=0; float playWait_=0;                        // scenery models still loading at Play start (colliders added when they arrive; the player is held meanwhile)
   size_t addPlayColliders();                                      // Play start: temporary static colliders (Player.autoColliders) on scenery without one; undone by Stop (scene snapshot)
   bool fitCollider(ObjectId id,std::string* err=nullptr);        // refits box / sphere / capsule to the model / mesh bounds (one undo step); mesh and plane follow the geometry on their own

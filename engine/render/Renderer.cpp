@@ -316,6 +316,7 @@ void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& 
   uint32_t ci=0; for(const ShadowView& v:fs.shadowViews) if(v.face<0&&v.splitFar>0&&ci<4) fu.cascadeSplits[ci++]=v.splitFar;
   set4(fu.shadowParams,1.f/(float)fs.atlasSize,s.shadows.filterRadiusTexels,s.shadows.cascadeBlend,s.shadows.maxDistance);
   { const WaterRenderSettings& W=s.water; set4(fu.waterParams,(fs.planarTex.valid()&&!forCapture)?1.f:0.f,(fs.refrTex.valid()&&!forCapture)?1.f:0.f,std::max(0.f,std::min(4.f,std::isfinite(W.reflectionStrength)?W.reflectionStrength:1.f)),std::max(0.f,std::min(.5f,std::isfinite(W.refractionStrength)?W.refractionStrength:.03f))); }
+  for(int i=0;i<8;i++){ const float* r=s.water.ripples[i]; const bool ok=!forCapture&&std::isfinite(r[0])&&std::isfinite(r[1])&&std::isfinite(r[2])&&std::isfinite(r[3]); set4(fu.waterRipples[i],ok?r[0]:0.f,ok?r[1]:0.f,ok?r[2]:0.f,ok?r[3]:0.f); }
   set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,1.f,s.probes.intensity,0.f);
   set4(fu.renderParams,1.f/(float)w,1.f/(float)h,1.f,0.f);
 }

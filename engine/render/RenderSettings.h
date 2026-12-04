@@ -43,7 +43,9 @@ struct VolumetricFogSettings { bool enabled=false; float density=.02f /*1/m at t
                                noise=.35f /*0..1 density breakup*/, noiseScale=.15f; Vec3 tint{1.f,1.f,1.f}; uint32_t steps=24; };
 // Stage 9.5 water rendering: planar reflection (scene re-rendered from the camera mirrored about the plane y = reflectionHeight, opaque geometry + sky, half resolution by default) and
 // refraction (opaque scene colour copied before the translucent pass and sampled with ripple distortion). Both only run when a water material is visible. Set by WaterSystem.
-struct WaterRenderSettings { bool planarReflection=false; float reflectionHeight=0.f, reflectionScale=.5f, reflectionStrength=1.f; bool refraction=false; float refractionStrength=.03f; };
+struct WaterRenderSettings { bool planarReflection=false; float reflectionHeight=0.f, reflectionScale=.5f, reflectionStrength=1.f; bool refraction=false; float refractionStrength=.03f;
+  float ripples[8][4]={};   // Water phase 3: interaction ripples (world x, world z, age s, amplitude; amplitude 0 = unused), filled by WaterSystem
+};
 struct SkySettings {
   bool dynamic=true;                // sun direction from timeOfDay (hours) and latitude
   float timeOfDay=15.5f, latitudeDeg=-32.9f, dayOfYear=172.f, northDeg=0.f;

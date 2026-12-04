@@ -163,7 +163,15 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
     const float2 w1 = wp * 0.9 + tm * float2(0.7, 0.4), w2 = wp * 2.1 - tm * float2(0.5, -0.8), w3 = wp * 4.7 + tm * float2(-1.1, 0.6);
     const float2 rip = float2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35 + cos(w3.x + w3.y * 0.4) * 0.2 * nearF,
                               cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35 + cos(w3.y - w3.x * 0.3) * 0.2 * nearF);
-    N = normalize(N + float3(rip.x, 0.0, rip.y) * (0.025 + 0.055 * nearF)); roughness = clamp(roughness, mix(0.04, 0.10, nearF), 0.5);
+    float2 push = float2(0.0);   // Water phase 3 (UNVERIFIED on device): expanding rings where something entered / moved in the water
+    for (uint ri = 0; ri < 8; ri++) {
+      const float4 rp = f.waterRipples[ri]; if (rp.w <= 0.001) continue;
+      const float2 dv = wp - rp.xy; const float r = length(dv); const float d = r - rp.z * 2.4;
+      if (fabs(d) > 3.0) continue;
+      const float env = exp(-d * d * 1.3); const float amp = rp.w * exp(-rp.z * 0.8) / (1.0 + r * 0.5);
+      push += (dv / (r + 1e-3)) * (env * (7.0 * cos(d * 7.0) - 2.6 * d * sin(d * 7.0)) * amp);
+    }
+    N = normalize(N + float3(rip.x, 0.0, rip.y) * (0.025 + 0.055 * nearF) + float3(push.x, 0.0, push.y) * 0.05); roughness = clamp(roughness, mix(0.04, 0.10, nearF), 0.5);
   }
   if (flags & kHasNormalMap) {
     float3 nt = tNormal.sample(smp, NX_UV(kSlotNormal)).xyz * 2.0 - 1.0;

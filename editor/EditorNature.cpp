@@ -14,6 +14,20 @@ void Editor::updateNature(const Camera& cam){
   if(v) vegetationSystem().update(cam,natureTime_);
   if(v&&playing_&&sim_&&sim_->running()){ if(!vegPhys_){ vegPhys_=std::make_unique<vegetation::VegetationPhysics>(vegetationSystem()); vegPhys_->attach(sim_.get()); } vegPhys_->update(cam.position); }   // Stage 9.5: solid tree trunks around the camera / player
   if(wa) waterSystem().update(cam,natureTime_); }
+void Editor::ensureSplashEmitter(){                                                    // one shared droplet emitter, created at Play start when there is water (Stop removes it: it is not in the scene snapshot)
+  bool anyWater=false; for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->water){ anyWater=true; break; } } if(!anyWater||(splashEmitter_&&w_.contains(splashEmitter_))) return;
+    { splashEmitter_=w_.create("__WaterSplash"); std::string e; w_.addComponent(splashEmitter_,"ParticleEmitter",&e);
+      if(Object* o=w_.find(splashEmitter_)){ if(o->particles){ ParticleEmitterC& c=*o->particles; c=ParticleEmitterC{}; c.playOnStart=true; c.loop=true; c.rate=0.f; c.burstCount=0; c.maxParticles=200; c.shape=EmitShape::Cone; c.coneAngle=38.f; c.shapeSize=.12f;
+        c.lifeMin=.45f; c.lifeMax=.95f; c.speedMin=1.8f; c.speedMax=4.2f; c.gravity=1.f; c.drag=.1f; c.sizeStart=.07f; c.sizeEnd=.025f; c.sizeVariance=.5f; c.colorStart={.85f,.93f,1.f}; c.colorEnd={.7f,.85f,.95f}; c.alphaStart=.85f; c.alphaEnd=0.f; c.fadeIn=0.f; c.intensity=1.f; c.autoDestroy=false; } } }
+}
+void Editor::waterInteract(float dt){
+  if(!(dt>0.f)||!sim_) return; bool anyWater=false; for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->water){ anyWater=true; break; } } if(!anyWater) return;
+  water::WaterSystem& ws=waterSystem();
+  if(rig_&&rig_->active()){ const Vec3 f=rig_->feet(); Vec3 v=havePrevFeet_?(f-prevPlayerFeet_)*(1.f/dt):Vec3{}; prevPlayerFeet_=f; havePrevFeet_=true; if(length(v)>60.f) v={}; ws.actor(rig_->object(),f,v,dt); } else havePrevFeet_=false;
+  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->rigidbody||o->rigidbody->kinematic||!o->collider||o->player||!w_.effectiveVisible(id)) continue;
+    Vec3 v; if(!sim_->linearVelocity(id,v)) continue; AABB b=w_.worldBounds(id); ws.actor(id,Vec3{(b.min.x+b.max.x)*.5f,b.min.y,(b.min.z+b.max.z)*.5f},v,dt); }
+  for(const water::WaterSystem::Splash& s:ws.takeSplashes()){                        // droplets: one shared emitter that is created on the first splash (removed again by Stop, it did not exist in the scene snapshot)
+    if(!splashEmitter_) break; Transform t; t.position=s.pos; w_.setWorldTransform(splashEmitter_,t); w_.refreshTransforms(); particleSystem().burst(splashEmitter_,(int)std::max(6.f,std::min(60.f,s.strength*40.f))); } }
 bool Editor::addVegetation(ObjectId id,const std::string& kind,std::string* err){
   static const char* K[]={"conifer","broadleaf","bush","grass","flower"}; int ki=-1; for(int i=0;i<5;i++) if(kind==K[i]) ki=i;
   if(ki<0){ if(err)*err="unknown kind '"+kind+"' (conifer, broadleaf, bush, grass, flower)"; return false; } if(!w_.find(id)){ if(err)*err="no such object"; return false; }
@@ -22,8 +36,17 @@ bool Editor::addVegetation(ObjectId id,const std::string& kind,std::string* err)
   struct D{ float density,minS,maxS,draw,lod; } d[5]={{2,.8f,1.3f,160,60},{1.5f,.8f,1.2f,160,60},{4,.7f,1.4f,100,40},{300,.7f,1.2f,45,20},{20,.8f,1.2f,50,25}};
   if(ok) ok=setProperty(id,"Vegetation","kind",Json(kind),err)&&setProperty(id,"Vegetation","density",Json(d[ki].density),err)&&setProperty(id,"Vegetation","minScale",Json(d[ki].minS),err)&&setProperty(id,"Vegetation","maxScale",Json(d[ki].maxS),err)&&setProperty(id,"Vegetation","drawDistance",Json(d[ki].draw),err)&&setProperty(id,"Vegetation","lodDistance",Json(d[ki].lod),err);
   endGroup(); return ok; }
-bool Editor::addWater(ObjectId id,std::string* err){ if(!w_.find(id)){ id=createEmpty("Water"); if(!id){ if(err)*err="could not create the water object"; return false; } Transform tr; tr.position={camera.target.x,0.f,camera.target.z}; w_.setLocal(id,tr); select(id); } if(w_.hasComponent(id,"Water")){ if(err)*err="the object already has a Water component"; return false; } return addComponent(id,"Water",err); }
+ObjectId Editor::waterTarget(ObjectId id){
+  const Object* o=w_.find(id);
+  if(o&&(o->water||!(o->mesh||o->model||o->player||o->animator||o->rigidbody||o->collider||o->camera||o->terrain))) return id;      // an existing water object or a bare empty: use it
+  Vec3 at{camera.target.x,0.f,camera.target.z};
+  if(o){ at=w_.worldTransform(id).position; }                                                                                         // the selection is scenery / a character: the water is its own object (never a component of the thing that moves)
+  float low=1e30f; for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(!q||!(q->mesh||q->model)||q->water||q->terrain||!w_.effectiveVisible(i)) continue; low=std::min(low,w_.worldBounds(i).min.y); }
+  at.y=low<1e29f?low+.1f:0.f;                                                                                                       // just above the lowest object, so slabs and floors stay above the water
+  ObjectId n=createEmpty("Water"); if(!n) return 0; Transform tr; tr.position=at; w_.setLocal(n,tr); select(n); return n; }
+bool Editor::addWater(ObjectId id,std::string* err){ if(w_.find(id)&&!w_.hasComponent(id,"Water")){ id=waterTarget(id); if(!id){ if(err)*err="could not create the water object"; return false; } } if(!w_.find(id)){ id=createEmpty("Water"); if(!id){ if(err)*err="could not create the water object"; return false; } Transform tr; tr.position={camera.target.x,0.f,camera.target.z}; w_.setLocal(id,tr); select(id); } if(w_.hasComponent(id,"Water")){ if(err)*err="the object already has a Water component"; return false; } return addComponent(id,"Water",err); }
 bool Editor::waterPreset(ObjectId id,const std::string& preset,std::string* err){
+  if(w_.find(id)) id=waterTarget(id);                                  // a character / scenery selected: the water becomes its own object below everything
   if(!w_.find(id)){                                                    // nothing selected (new project, selection lost): create the water object where the camera looks
     id=createEmpty("Water"); if(!id){ if(err)*err="could not create the water object"; return false; }
     Transform tr; tr.position={camera.target.x,0.f,camera.target.z}; w_.setLocal(id,tr); select(id); }

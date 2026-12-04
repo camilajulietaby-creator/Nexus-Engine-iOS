@@ -64,7 +64,7 @@ bool Editor::play(std::string* err){
   if(playing_) return true;
   w_.refreshTransforms(); playSnapshot_.clear(); for(ObjectId r:w_.roots()) for(auto& s:w_.captureSubtree(r)) playSnapshot_.push_back(std::move(s));
   playSettings_=w_.settings; playCamera_=w_.activeCamera; playUndo_=std::move(undo_); playRedo_=std::move(redo_); undo_.clear(); redo_.clear(); group_=Group{}; dirtyBeforePlay_=dirty_;
-  playWait_=0; playPending_=0; addPlayColliders();
+  playWait_=0; playPending_=0; splashEmitter_=0; havePrevFeet_=false; ensureSplashEmitter(); addPlayColliders();
   sim_=std::make_unique<phys::ScenePhysics>(w_,jobs_); if(terrain_) terrain_->bindPhysics(sim_.get()); std::string first; sim_->start(&first);
   { bool anyB=false; for(ObjectId id:w_.allIds()) if(const Object* o=w_.find(id)) if(o->buoyancy){ anyB=true; break; } if(anyB){ buoy_=std::make_unique<water::BuoyancySystem>(w_,&waterSystem()); buoy_->attach(*sim_); } }   // buoyancy forces run as a physics pre-step (Stage 9.4)
   { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")"); }
@@ -104,6 +104,7 @@ void Editor::runFrame(float dt){
   else if(rig_&&rig_->held()) rig_->setHold(false);
   advanceAnimation(dt); if(run) sim_->update(dt);
   if(run&&rig_) rig_->update(dt);
+  if(run) waterInteract(dt);
   if(run&&audio_) audio_->update(dt);
   if(particles_&&particles_->running()&&(run||(!playing_&&particlePreview_))){ Camera pc=viewCamera(); particles_->update(dt,&pc,(float)vw_/(float)vh_,true); }
   if(sc){ scripts_->endFrame(); input.beginFrame(); } }

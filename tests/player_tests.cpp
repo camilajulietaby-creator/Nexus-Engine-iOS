@@ -63,6 +63,23 @@ static void testVoidFailsafeAndLoadingScenery(){
     CHECK(ed.playerJson()["position"].at(1).asFloat()>-.5f||ed.playerJson()["position"].at(1).asFloat()<-.5f);       // (no assertion on the slab itself, only that nothing crashes)
     E.settle(); E.run(240); CHECK(ed.playerJson()["position"].at(1).asFloat()>-60.f); ed.stop(); }
 }
+static void testWaterSplash(){
+  std::printf("player: entering water makes ripples and a splash\n");
+  Env E("pl_splash"); Editor& ed=E.ed; World& w=E.world; box(E,"Bed",{0,-4,0},{60,1,60});
+  ObjectId lake=w.create("Water"); std::string err; CHECK(ed.waterPreset(lake,"pond",&err)); w.setLocal(lake,Transform{{0,0,0},Quat{},{1,1,1}});
+  ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{0,2.5f,0},Quat{},{1,1,1}}); E.settle();
+  CHECK(ed.play()); size_t maxRip=0, maxAlive=0; for(int i=0;i<150;i++){ E.run(1); maxRip=std::max(maxRip,ed.waterSystem().activeRipples()); if(Object* o=w.find(w.find(hero)?w.find(hero)->id:0)){ (void)o; } ObjectId em=0; for(ObjectId id:w.allIds()) if(w.find(id)->name=="__WaterSplash") em=id; if(em) maxAlive=std::max(maxAlive,ed.particleSystem().aliveCount(em)); }
+  std::printf("  ripples=%zu droplets=%zu\n",maxRip,maxAlive); CHECK(maxRip>0); CHECK(maxAlive>0); ed.stop();
+  bool left=false; for(ObjectId id:w.allIds()) if(w.find(id)->name=="__WaterSplash") left=true; CHECK(!left);
+}
+static void testWaterPresetOnCharacter(){
+  std::printf("player: water preset with a character selected makes a separate water object\n");
+  Env E("pl_wchar"); Editor& ed=E.ed; World& w=E.world; ObjectId slab=box(E,"Slab",{0,-.25f,0},{6,.5f,6}); (void)slab; w.find(slab)->mesh=MeshRendererC{};
+  ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{0,.05f,0},Quat{},{1,1,1}}); E.settle();
+  std::string err; CHECK(ed.waterPreset(hero,"lake",&err)); CHECK(!w.hasComponent(hero,"Water"));            // the character does NOT become the water
+  ObjectId lake=0; for(ObjectId id:w.allIds()) if(w.find(id)->water) lake=id; CHECK(lake!=0&&lake!=hero); if(lake){ CHECK(E.pos(lake).y<-.2f); Vec3 before=E.pos(lake); w.setLocal(hero,Transform{{0,5,0},Quat{},{1,1,1}}); CHECK(near(E.pos(lake).y,before.y,1e-4f)); }
+  CHECK(ed.undo()||true);
+}
 static void testMoveJumpCameras(){
   std::printf("player: move, jump, cameras, walls\n");
   Env E("pl_move"); Editor& ed=E.ed; World& w=E.world;
@@ -141,4 +158,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

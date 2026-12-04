@@ -10,3 +10,9 @@ Each phase ends with host tests + a CI-built IPA to check on the device. Metal c
 | 5 Shapes | lakes / rivers as polygons following the terrain, river flow direction | |
 | 6 Swimming | swim state in the Player controller (+ clips from the shared animation library), buoyancy for characters | |
 | 7 Ocean (optional) | large-scale ocean, only if phase 2-4 leave GPU budget on the iPhone | |
+
+## Phase 3 status (done, Metal part unverified on device)
+- Ripples: `WaterSystem::ripple/actor` (max 8 rings), sent to the shader through `FrameUniforms.waterRipples` (x, z, age, amplitude); rings perturb the surface normal.
+- Triggers (Play): the player's feet and every dynamic Rigidbody with a Collider; entering = big ring + splash, wading = small rings every 0.2 s, leaving = small ring.
+- Splash droplets: one shared `__WaterSplash` emitter created at Play start when water exists, removed by Stop.
+- Water presets / Add water body on a character or scenery now create a SEPARATE Water object below everything (before, the Water component was added to the selected object and followed it).

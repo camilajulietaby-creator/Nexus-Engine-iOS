@@ -25,12 +25,21 @@ public:
   float depthAt(float wx,float wy,float wz)const;                           // metres below the water surface at that point (0 when not under any water)
   bool underwater(Vec3 p)const{ return depthAt(p.x,p.y,p.z)>0.f; }
   bool terrainDepth(ObjectId id,float wx,float wz,float& d)const;           // water surface (rest level) minus ground height; false if outside the body
+  // ---- Phase 3: interaction (ripples + splash events). Call actor() once per frame for every thing that can touch the water. ----
+  struct Splash { Vec3 pos; float strength; };                                  // strength ~0.2 (a step) .. 1.5 (a big fall)
+  void ripple(Vec3 pos,float amplitude);                                         // one expanding ring on the water (max 8 at once; the weakest is replaced)
+  void actor(ObjectId id,Vec3 base,Vec3 velocity,float dt);                      // base = the lowest point of the actor; detects entering / leaving / wading
+  void forgetActor(ObjectId id){ actors_.erase(id); }
+  std::vector<Splash> takeSplashes(){ std::vector<Splash> s; s.swap(splashes_); return s; }
+  size_t activeRipples()const{ size_t n=0; for(auto& r:rip_) if(r.amp>.001f) n++; return n; }
   const WaterStats& stats()const{ return stats_; }
   std::vector<std::string> issues()const{ return issues_; }
 private:
   struct Body { WaterC applied; Vec3 centre{}; bool built=false; GpuMesh mesh; uint32_t dyn=0xFFFFFFFFu; Entity ent; MaterialHandle mat; TextureId tex; std::vector<Vertex> verts; int N=0;
     uint64_t bakeTver=0; WaterC bakeC; Vec3 bakeCentre{}; bool baked=false; double pendingSince=0; bool pendingSet=false; double simTime=0; bool haveTime=false; WaveSet waves; float level=0; bool frozen=false; AABB bounds{}; };
   void build(ObjectId id,Body& b,const WaterC& c,Vec3 centre); void unload(Body& b); void bake(ObjectId id,Body& b,const WaterC& c,Vec3 centre); void fillVertices(Body& b,const WaterC& c,double t);
+  struct Rip { float x=0,z=0,age=0,amp=0; }; struct ActorState { bool in=false; float wade=0; };
+  Rip rip_[8]; std::unordered_map<ObjectId,ActorState> actors_; std::vector<Splash> splashes_; double lastTime_=-1;
   World& w_; terrain::TerrainSystem* terrain_; std::unordered_map<ObjectId,Body> bodies_; WaterStats stats_; std::vector<std::string> issues_; bool gc_=false;
 };
 }

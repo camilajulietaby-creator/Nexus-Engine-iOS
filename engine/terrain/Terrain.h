@@ -47,6 +47,11 @@ public:
   void setSize(float sizeX,float sizeZ){ if(sizeX>0&&sizeZ>0&&sizeX<1e6f&&sizeZ<1e6f){ sx_=sizeX; sz_=sizeZ; markAll(); } }
   // ---- editing ----
   Rect applyBrush(float x,float z,const Brush& b);          // returns the modified vertex rect (empty when nothing changed)
+  // ---- tiles ----
+  // Sides: 0 = +x (east), 1 = -x (west), 2 = +z (north), 3 = -z (south). Stitches two neighbouring tiles: the shared edge gets the average height of both and the change fades
+  // out over `band` rows into each tile, so the seam is closed and the relief of both is kept. Tiles may differ in resolution.
+  static void join(Terrain& a,int sideA,Terrain& b,int sideB,int band=12,bool moveA=true);   // moveA=false: only b adapts (a, and its other seams, stay untouched)
+  float edgeHeight(int side,float t)const;                  // height along an edge, t = 0..1 along the edge
   // ---- layers / painting ----
   const std::vector<TerrainLayer>& layers()const{ return layers_; }
   bool addLayer(const TerrainLayer& l,std::string* err=nullptr); bool setLayer(int i,const TerrainLayer& l); bool removeLayer(int i,std::string* err=nullptr);
@@ -68,6 +73,7 @@ public:
   bool save(const std::string& absPath,std::string* err=nullptr)const;   // atomic (temp + rename)
   bool load(const std::string& absPath,std::string* err=nullptr);        // a failed load leaves *this unchanged
 private:
+  void addHeight(int ix,int iz,float d){ if(ix>=0&&iz>=0&&ix<res_&&iz<res_) h_[(size_t)iz*res_+ix]+=d; }
   void touch(){ version_++; boundsOk_=false; }
   void normalizeTexel(size_t t);
   int res_=0, splat_=0; float sx_=0, sz_=0; std::vector<float> h_; std::vector<TerrainLayer> layers_; std::vector<std::vector<uint8_t>> w_;

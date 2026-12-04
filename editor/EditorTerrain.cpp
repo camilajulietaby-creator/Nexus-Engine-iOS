@@ -1,3 +1,4 @@
+#include <set>
 // Stage 9.2 editor integration of the terrain: sculpt / paint / generate / import / layers with undo, panel data, navmesh ground source.
 #include "Editor.h"
 #include <filesystem>
@@ -45,17 +46,58 @@ bool landscapeParams(GenParams& g,const Json& a,std::string* err){
   if(a["erosion"].isNumber()) g.hydraulicDroplets=std::max(0,std::min(600000,a["erosion"].asInt(0))); if(a["erosionStrength"].isNumber()) g.erosionStrength=a["erosionStrength"].asFloat(1.f);
   return true; }
 }
+int Editor::nextZoneNumber()const{ std::set<int> used; for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(!q||q->name.rfind("Zona ",0)!=0) continue; int n=std::atoi(q->name.c_str()+5); if(n>0) used.insert(n); } int n=1; while(used.count(n)) n++; return n; }
+ObjectId Editor::terrainTarget(ObjectId id){
+  const Object* o=w_.find(id);
+  if(o&&(o->terrain||!(o->mesh||o->model||o->player||o->animator||o->rigidbody||o->collider||o->camera||o->water||o->light))) return id;     // an existing terrain or a bare empty
+  ObjectId n=createEmpty("Zona "+std::to_string(nextZoneNumber())); if(!n) return 0;
+  Vec3 at{camera.target.x-128.f,0.f,camera.target.z-128.f}; Transform tr; tr.position=at; w_.setLocal(n,tr); select(n); return n; }
+bool Editor::terrainNeighbor(ObjectId id,const std::string& dir,const Json& a,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
+  TerrainSystem& ts=terrainSystem(); Terrain* src=ts.terrain(id); if(!src) return fail("select a terrain first");
+  int side=dir=="east"?0:dir=="west"?1:dir=="north"?2:dir=="south"?3:-1; if(side<0) return fail("direction: east, west, north or south");
+  Transform st=w_.worldTransform(id); Vec3 pos=st.position; if(side==0) pos.x+=src->sizeX(); else if(side==1) pos.x-=src->sizeX(); else if(side==2) pos.z+=src->sizeZ(); else pos.z-=src->sizeZ();
+  for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(!q||!q->terrain||i==id) continue; Vec3 p=w_.worldTransform(i).position; if(std::fabs(p.x-pos.x)<.5f&&std::fabs(p.z-pos.z)<.5f) return fail("there is already a terrain tile on that side"); }
+  beginGroup("Add terrain zone");
+  ObjectId n=createEmpty("Zona "+std::to_string(nextZoneNumber())); bool ok=n!=0; if(!ok){ endGroup(); return fail("could not create the zone"); }
+  Transform tr; tr.position=pos; tr.rotation=st.rotation; tr.scale=st.scale; w_.setLocal(n,tr);
+  std::string e; ok=addComponent(n,"Terrain",&e);
+  Terrain* nt=nullptr;
+  if(ok){ GenParams g; Json args=a["preset"].isString()?a:Json::object(); landscapeParams(g,args,&e); g.seed=a["seed"].isNumber()?(uint32_t)a["seed"].asInt(1):(uint32_t)(1000+n*7919); if(!a["preset"].isString()) g.heightRange=std::max(10.f,src->bounds().max.y-src->bounds().min.y);
+    ok=ts.create(n,src->resolution(),src->sizeX(),src->sizeZ(),&g,&e); nt=ts.terrain(n); if(ok&&!nt) ok=false; }
+  if(ok){ std::vector<TerrainLayer> L=src->layers(); for(size_t i=0;i<L.size();i++){ if(i==0) nt->setLayer(0,L[0]); else nt->addLayer(L[i],nullptr); }
+    if(L.size()>1) { Json aa=Json::object(); aa.set("id",Json((double)n)); terrainAction("autoTexture",aa,nullptr); nt=ts.terrain(n); }   // same layers, painted by the same rules
+    Terrain::join(*src,side,*nt,side==0?1:side==1?0:side==2?3:2,12,false); nt->markAll();
+    if(w_.hasComponent(id,"Collider")){ addComponent(n,"Collider",nullptr); setProperty(n,"Collider","shape",Json("mesh"),nullptr); setProperty(n,"Collider","mesh",Json(""),nullptr); }
+    Object* no=w_.find(n); Object* so=w_.find(id); if(no&&no->terrain&&so&&so->terrain){ no->terrain->bakeResolution=so->terrain->bakeResolution; }
+    select(n); }
+  endGroup(); if(!ok) return fail(e.empty()?"could not create the neighbouring terrain":e); return true; }
+bool Editor::terrainJoin(ObjectId id,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
+  TerrainSystem& ts=terrainSystem(); Terrain* a=ts.terrain(id); if(!a) return fail("select a terrain first");
+  Vec3 pa=w_.worldTransform(id).position; int joined=0; beginGroup("Join terrain zones");
+  for(ObjectId i:w_.allIds()){ if(i==id) continue; const Object* q=w_.find(i); if(!q||!q->terrain) continue; Terrain* b=ts.terrain(i); if(!b) continue; Vec3 pb=w_.worldTransform(i).position; const float tol=.75f;
+    int sa=-1,sb=-1;
+    if(std::fabs(pb.z-pa.z)<tol&&std::fabs(pb.x-(pa.x+a->sizeX()))<tol){ sa=0; sb=1; } else if(std::fabs(pb.z-pa.z)<tol&&std::fabs(pb.x+b->sizeX()-pa.x)<tol){ sa=1; sb=0; }
+    else if(std::fabs(pb.x-pa.x)<tol&&std::fabs(pb.z-(pa.z+a->sizeZ()))<tol){ sa=2; sb=3; } else if(std::fabs(pb.x-pa.x)<tol&&std::fabs(pb.z+b->sizeZ()-pa.z)<tol){ sa=3; sb=2; }
+    if(sa<0) continue; auto ba=std::make_shared<Terrain>(*a), bb=std::make_shared<Terrain>(*b); Terrain::join(*a,sa,*b,sb,12); terrainSnapshotCmd(id,"Join terrain",ba); terrainSnapshotCmd(i,"Join terrain",bb); joined++; }
+  endGroup(); if(!joined) return fail("no terrain tile touches this one (tiles must share an edge; use Add zone to place one)"); return true; }
 bool Editor::terrainAction(const std::string& what,const Json& a,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(playing_&&what!="save") return fail("terrain editing is disabled in Play mode");
-  ObjectId id=a["id"].isNumber()?a["id"].asU64():primary(); Object* o=w_.find(id); if(!o) return fail("select an object (or pass id)");
+  ObjectId id=a["id"].isNumber()?a["id"].asU64():primary();
+  if(what=="create"&&!a["id"].isNumber()){ if(w_.find(id)||!id) id=terrainTarget(id); }                // creating: the terrain is its own object, never a component of the selected character / prop
+  Object* o=w_.find(id); if(!o) return fail("select an object (or pass id)");
   TerrainSystem& ts=terrainSystem();
+  if(what=="neighbor") return terrainNeighbor(id,a["dir"].asString("east"),a,err);
+  if(what=="join") return terrainJoin(id,err);
   if(what=="collider"){      // physics collider = triangle mesh of the heightfield (static); rebuilt by ScenePhysics when the terrain is sculpted in Play
     if(!o->terrain) return fail("the object has no Terrain component");
     if(o->rigidbody) return fail("a terrain collider must be static: remove the Rigidbody");
     beginGroup("Terrain Collider"); bool ok=true; if(!w_.hasComponent(id,"Collider")) ok=addComponent(id,"Collider",err);
     if(ok) ok=setProperty(id,"Collider","shape",Json("mesh"),err)&&setProperty(id,"Collider","mesh",Json(""),err); endGroup(); return ok; }
   if(what=="create"){
+    if(o&&o->name=="Empty"&&!o->terrain) rename(id,"Zona "+std::to_string(nextZoneNumber()));
     int res=a["resolution"].asInt(257); float sx=a["sizeX"].asFloat(256), sz=a["sizeZ"].asFloat(sx); if(!finite(sx)||!finite(sz)) return fail("invalid size");
     GenParams g; bool gen=a["generate"].asBool(true); if(!landscapeParams(g,a,err)) return false;
     beginGroup("Create terrain"); bool ok=true; if(!w_.hasComponent(id,"Terrain")) ok=addComponent(id,"Terrain",err);

@@ -42,7 +42,7 @@ enum GenericPanels {
       return ["mountains", "hills", "plains", "islands", "canyon"].map { q("Landscape: \($0) (selected terrain)", "terrain.generate", ["preset": $0]) } +
              [q("Auto texture (grass, rock, sand, snow)", "terrain.autoTexture"), q("Add rock layer (rocky_terrain_03, 2K)", "terrain.layerBundled", ["file": "rocky_terrain_03_albedo_2k.jpg", "name": "Rock", "tileSize": 8.0]), q("Add rock layer (1K, lighter)", "terrain.layerBundled", ["file": "rocky_terrain_03_albedo_1k.jpg", "name": "Rock", "tileSize": 8.0]),
               q("Erode terrain (80k droplets)", "terrain.erode", ["droplets": 80000]), q("Erode terrain more (250k)", "terrain.erode", ["droplets": 250000]),
-              q("Create terrain", "terrain.create"), q("Generate terrain", "terrain.generate"), q("Add terrain collider", "terrain.collider"),
+              q("Create terrain (Zona 1)", "terrain.create"), q("Add zone → east", "terrain.addZone", ["dir": "east"]), q("Add zone → west", "terrain.addZone", ["dir": "west"]), q("Add zone → north", "terrain.addZone", ["dir": "north"]), q("Add zone → south", "terrain.addZone", ["dir": "south"]), q("Join touching zones", "terrain.join"), q("Generate terrain", "terrain.generate"), q("Add terrain collider", "terrain.collider"),
               q("Paint by rules", "terrain.rules"), q("Save terrain", "terrain.save"), q("Reload terrain", "terrain.reload")]
     case "vegetation":
       return [q("Add vegetation layer (selection)", "vegetation.add"), q("Wind on", "vegetation.wind", ["enabled": true]), q("Wind off", "vegetation.wind", ["enabled": false]),

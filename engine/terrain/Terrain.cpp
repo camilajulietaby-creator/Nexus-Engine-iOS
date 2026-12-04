@@ -1,3 +1,4 @@
+#include <functional>
 #include "Terrain.h"
 #include "../assets/Image.h"
 #include "../core/FileIO.h"
@@ -49,6 +50,17 @@ float Terrain::slopeDeg(float x,float z)const{ Vec3 n=normal(x,z); return std::a
 AABB Terrain::bounds()const{
   if(!boundsOk_){ float lo=1e30f,hi=-1e30f; for(float v:h_){ lo=std::min(lo,v); hi=std::max(hi,v); } if(h_.empty()){ lo=hi=0; } bounds_.min={0,lo,0}; bounds_.max={sx_,hi,sz_}; boundsOk_=true; } return bounds_; }
 
+float Terrain::edgeHeight(int side,float t)const{ t=std::max(0.f,std::min(1.f,t)); const float x=side==0?sx_:side==1?0.f:t*sx_, z=side==2?sz_:side==3?0.f:t*sz_; return height(x,z); }
+void Terrain::join(Terrain& a,int sideA,Terrain& b,int sideB,int band,bool moveA){
+  if(!a.valid()||!b.valid()||sideA<0||sideA>3||sideB<0||sideB>3) return; band=std::max(1,band);
+  auto apply=[&](Terrain& T,int side,const std::function<float(float)>& target){ const int n=(side<2)?T.res_:T.res_;   // edge vertex count
+    for(int k=0;k<n;k++){ const float t=(float)k/(float)(n-1); const int ex=side==0?T.res_-1:side==1?0:k, ez=side==2?T.res_-1:side==3?0:k; const float d0=target(t)-T.vertexHeight(ex,ez);
+      for(int d=0;d<band&&d<T.res_;d++){ const float f=1.f-(float)d/(float)band, w=f*f*(3.f-2.f*f); const int ix=side==0?T.res_-1-d:side==1?d:k, iz=side==2?T.res_-1-d:side==3?d:k; T.addHeight(ix,iz,d0*w); } }
+    T.markAll(); };
+  // the edge profile of each side is read first (before either is modified), then both are moved to the mean
+  std::vector<float> pa((size_t)a.res_), pb((size_t)b.res_); for(int k=0;k<a.res_;k++) pa[(size_t)k]=a.edgeHeight(sideA,(float)k/(float)(a.res_-1)); for(int k=0;k<b.res_;k++) pb[(size_t)k]=b.edgeHeight(sideB,(float)k/(float)(b.res_-1));
+  auto mean=[&](float t){ auto at=[&](const std::vector<float>& v,float u){ float f=u*(float)(v.size()-1); size_t i=(size_t)f; size_t j=std::min(v.size()-1,i+1); float r=f-(float)i; return v[i]*(1-r)+v[j]*r; }; return .5f*(at(pa,t)+at(pb,t)); };
+  if(moveA){ apply(a,sideA,mean); apply(b,sideB,mean); } else apply(b,sideB,[&](float t){ float f=t*(float)(pa.size()-1); size_t i=(size_t)f; size_t j=std::min(pa.size()-1,i+1); float r=f-(float)i; return pa[i]*(1-r)+pa[j]*r; }); }
 void Terrain::generate(const GenParams& g){
   if(!valid()) return; Noise nz(g.seed); const int oct=std::max(1,std::min(12,g.octaves)); const float pers=std::max(.05f,std::min(.95f,g.persistence)), lac=std::max(1.1f,std::min(4.f,g.lacunarity)), freq=std::max(.05f,std::min(64.f,g.frequency));
   float lo=1e30f,hi=-1e30f; std::vector<float> t((size_t)res_*res_);

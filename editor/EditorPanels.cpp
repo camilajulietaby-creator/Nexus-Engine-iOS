@@ -253,6 +253,8 @@ void Editor::registerBuiltinActions(){
   auto animOf=[this,id](const Json& a)->anim::Animator*{ ObjectId o=a["id"].isNumber()?id(a,"id"):primary(); return animationSystem().animator(o); };
   reg("terrain.collider","Add Terrain Collider","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("collider",a,&e); return res(r,e); });
   reg("terrain.create","Create Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("create",a,&e); return res(r,e); });
+  reg("terrain.addZone","Add Terrain Zone","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("neighbor",a,&e); return res(r,e); });
+  reg("terrain.join","Join Terrain Zones","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("join",a,&e); return res(r,e); });
   reg("terrain.generate","Generate Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("generate",a,&e); return res(r,e); });
   reg("terrain.layerBundled","Add Bundled Ground Layer","Terrain","",[this](const Json& a){ std::string e; bool r=addBundledTerrainLayer(a,&e); return res(r,e); });
   reg("terrain.autoTexture","Auto Texture Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("autoTexture",a,&e); return res(r,e); });

@@ -528,6 +528,26 @@ static void testRiverAndBasinTools(){
   Vec3 lp=w.worldTransform(lake).position; std::printf("  lake at y=%.2f size %.1f x %.1f\n",lp.y,w.find(lake)->water->sizeX,w.find(lake)->water->sizeZ); CHECK(lp.y>2.f&&lp.y<4.5f); CHECK(w.find(lake)->water->sizeX>10.f&&w.find(lake)->water->sizeX<100.f);
   CHECK(!ed.perform("water.fillBasin",J("{\"depth\":40}"))["ok"].asBool());                                  // overflows: the bowl rim is only 10 m high
 }
+static void testTerrainZones(){
+  std::printf("editor: terrain on a character, zones, join\n");
+  Env E("ed_zones"); Editor& ed=E.ed; World& w=E.world; ObjectId ch=w.create("Hero"); w.addComponent(ch,"Player"); ed.select(ch);
+  CHECK(ed.perform("terrain.create",J("{\"resolution\":65,\"sizeX\":64,\"preset\":\"hills\"}"))["ok"].asBool());
+  CHECK(!w.hasComponent(ch,"Terrain"));                                                              // the character did not get the terrain
+  ObjectId z1=ed.primary(); CHECK(z1!=ch&&w.find(z1)&&w.find(z1)->terrain&&w.find(z1)->name=="Zona 1");
+  Vec3 hp=w.worldTransform(ch).position; (void)hp;
+  CHECK(ed.perform("terrain.addZone",J("{\"dir\":\"east\"}"))["ok"].asBool()); ObjectId z2=ed.primary(); CHECK(z2!=z1&&w.find(z2)->name=="Zona 2");
+  CHECK(!ed.perform("terrain.addZone",J(std::string("{\"id\":")+std::to_string(z1)+",\"dir\":\"east\"}"))["ok"].asBool());   // that side is taken
+  CHECK(ed.perform("terrain.addZone",J(std::string("{\"id\":")+std::to_string(z1)+",\"dir\":\"north\"}"))["ok"].asBool()); ObjectId z3=ed.primary(); CHECK(w.find(z3)->name=="Zona 3");
+  terrain::Terrain* a=ed.terrainSystem().terrain(z1); terrain::Terrain* b=ed.terrainSystem().terrain(z2); terrain::Terrain* c=ed.terrainSystem().terrain(z3); CHECK(a&&b&&c); if(!a||!b||!c) return;
+  float maxd=0; for(int k=0;k<a->resolution();k++) maxd=std::max(maxd,std::fabs(a->vertexHeight(a->resolution()-1,k)-b->vertexHeight(0,k))); std::printf("  east seam max gap %.4f\n",maxd); CHECK(maxd<1e-3f);
+  maxd=0; for(int k=0;k<a->resolution();k++) maxd=std::max(maxd,std::fabs(a->vertexHeight(k,a->resolution()-1)-c->vertexHeight(k,0))); CHECK(maxd<1e-3f);
+  CHECK(std::fabs(w.worldTransform(z2).position.x-(w.worldTransform(z1).position.x+64.f))<.01f);
+  // join: sculpt one edge, then stitch again
+  CHECK(ed.perform("terrain.brush",J("{\"id\":"+std::to_string(z2)+",\"x\":"+std::to_string(w.worldTransform(z2).position.x+1.f)+",\"z\":"+std::to_string(w.worldTransform(z2).position.z+30.f)+",\"radius\":6,\"strength\":8}"))["ok"].asBool());
+  CHECK(ed.perform("terrain.join",J(std::string("{\"id\":")+std::to_string(z2)+"}"))["ok"].asBool());
+  maxd=0; for(int k=0;k<a->resolution();k++) maxd=std::max(maxd,std::fabs(a->vertexHeight(a->resolution()-1,k)-b->vertexHeight(0,k))); CHECK(maxd<1e-3f);
+  size_t d0=ed.undoDepth(); CHECK(ed.undo()); (void)d0;
+}
 static void testLandscapePresets(){
   std::printf("editor: landscape presets + erode\n");
   Env E("ed_land"); Editor& ed=E.ed; World& w=E.world; ObjectId o=w.create("Ground"); ed.select(o); const std::string I=std::to_string(o);
@@ -643,6 +663,6 @@ static void testImportCharacters(){
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

@@ -37,3 +37,8 @@ What already exists (Stage 9.2): chunked heightfield with LOD, brushes, up to 8 
 
 ## Auto-build (first version of the "AI builds terrain step by step" idea)
 `terrain.autoBuild {cols, rows, size=45, interval=1.5, preset=flat}` grows a grid of square tiles outwards from the first tile (the selected terrain, or a new Zona 1), ring by ring, one tile per `interval` seconds; each tile is stitched to the ones it touches and appears as its own undo step. `terrain.autoStop` stops it at once (what exists stays). It also stops when Play starts, when a tile it grows from is deleted, or on any error. Tiles that already exist at a grid position are reused. The AI layer (later) only has to produce these parameters (grid, style, order); the builder, Stop and Undo stay the same.
+
+## City blocks (modern Tokyo, first version)
+- `tools/city/gen_city_textures.py` (night facades with lit windows, shopfronts, 12 neon signs with real Japanese text in Noto Sans CJK / SIL OFL, wet asphalt street tile with crosswalks and puddles, paving, concrete) and `tools/city/gen_city_blocks.py` (modular geometry, numpy only) write `assets/models/city/block_{a,b,c,d}.glb` (45 x 45 m = one zone: street + sidewalk + 1–4 buildings + lamps + neon signs + rooftop equipment; 200–500 triangles each, PBR textures + emissive).
+- Editor: `city.block {variant 0..3, x, z}` places one block snapped to the 45 m grid, with child point lights (4 street lamps + 3 neon glows; mobile budget). `terrain.autoBuild {kind:"city", cols, rows}` grows a city block by block (ring order) with the same Stop. Night look: Environment tab → time 22:00 + rain.
+- Not verified on device: emissive strength, light intensities and the look under the engine's lighting (only a software preview was checked).

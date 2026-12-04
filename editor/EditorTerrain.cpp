@@ -163,8 +163,14 @@ bool Editor::autoBuildStart(const Json& a,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(playing_) return fail("stop Play before building terrain");
   if(autoBuild_.active) return fail("auto-build is already running (press Stop first)");
-  AutoBuild b; b.cols=std::max(1,std::min(12,a["cols"].asInt(3))); b.rows=std::max(1,std::min(12,a["rows"].asInt(b.cols))); b.size=std::max(8.f,std::min(256.f,a["size"].asFloat(45.f)));
+  const bool city=a["kind"].asString("terrain")=="city";
+  AutoBuild b; b.city=city; b.cols=std::max(1,std::min(12,a["cols"].asInt(3))); b.rows=std::max(1,std::min(12,a["rows"].asInt(b.cols))); b.size=std::max(8.f,std::min(256.f,a["size"].asFloat(45.f)));
   b.interval=std::max(.2f,std::min(30.f,a["interval"].asFloat(1.5f))); b.preset=a["preset"].asString("flat");
+  if(city){ b.size=45.f; Vec3 o=camera.target; if(Object* so=w_.find(primary())) o=w_.worldTransform(primary()).position; o.x=std::floor(o.x/45.f+.5f)*45.f; o.y=0.f; o.z=std::floor(o.z/45.f+.5f)*45.f;
+    b.origin=o; std::string ce; ObjectId f=placeCityBlock(0,o,&ce); if(!f) return fail(ce.empty()?"could not place the first city block":ce); b.built[{0,0}]=f;
+    const int lx=-(b.cols-1)/2, lz=-(b.rows-1)/2; for(int i=lx;i<lx+b.cols;i++) for(int k=lz;k<lz+b.rows;k++) if(i||k) b.pending.push_back({i,k});
+    std::stable_sort(b.pending.begin(),b.pending.end(),[](const std::pair<int,int>& p,const std::pair<int,int>& q){ int cp=std::max(std::abs(p.first),std::abs(p.second)), cq=std::max(std::abs(q.first),std::abs(q.second)); if(cp!=cq) return cp<cq; return std::abs(p.first)+std::abs(p.second)<std::abs(q.first)+std::abs(q.second); });
+    b.total=(int)b.pending.size(); b.active=b.total>0; b.acc=b.interval; b.status=b.active?"building city":"nothing to build (grid is 1x1)"; autoBuild_=b; return true; }
   GenParams probe; Json pa=Json::object(); pa.set("preset",Json(b.preset)); std::string e; if(!landscapeParams(probe,pa,&e)) return fail(e);
   // first tile: the selected terrain, or a new "Zona N" of the chosen size
   ObjectId sel=primary(); ObjectId first=0; if(Object* o=w_.find(sel)) if(o->terrain&&terrainSystem().terrain(sel)) first=sel;
@@ -183,6 +189,12 @@ void Editor::autoBuildStop(const std::string& why){ if(!autoBuild_.active) retur
 void Editor::autoBuildTick(float dt){
   AutoBuild& b=autoBuild_; if(!b.active) return; if(playing_){ autoBuildStop("stopped: Play started"); return; }
   b.acc+=dt; if(b.acc<b.interval) return; b.acc=0.f;
+  if(b.city){                                                                                       // city blocks: next cell of the ring order, one block per tick
+    if(b.pending.empty()){ autoBuildStop("done"); return; }
+    std::pair<int,int> cell=b.pending.front(); b.pending.erase(b.pending.begin()); const Vec3 want{b.origin.x+cell.first*b.size,0.f,b.origin.z+cell.second*b.size};
+    bool taken=false; for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(!q||!q->model||q->name.rfind("City Block",0)!=0) continue; Vec3 p=w_.worldTransform(i).position; if(std::fabs(p.x-want.x)<.5f&&std::fabs(p.z-want.z)<.5f){ taken=true; b.built[cell]=i; break; } }
+    if(!taken){ std::string e; int variant=(int)(((unsigned)(cell.first*73856093)^(unsigned)(cell.second*19349663))%4u); ObjectId n=placeCityBlock(variant,want,&e); if(!n){ autoBuildStop("stopped: "+e); return; } b.built[cell]=n; }
+    b.done++; if(b.pending.empty()) autoBuildStop("done"); return; }
   TerrainSystem& ts=terrainSystem();
   for(int guard=0;guard<256&&!b.pending.empty();guard++){
     // the first pending cell that touches an already built one (so tiles always grow from the existing ground, never as islands)

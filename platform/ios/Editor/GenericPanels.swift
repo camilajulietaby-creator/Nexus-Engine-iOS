@@ -39,7 +39,8 @@ enum GenericPanels {
         + [q("Toggle particle preview", "particles.preview"), q("Burst 30 (selection)", "particles.burst", ["count": 30]),
            q("Play emitter", "particles.play"), q("Stop emitter", "particles.stop")]
     case "terrain":
-      return [q("⏹ STOP auto-build", "terrain.autoStop"), q("Auto-build 3×3 (45 m tiles, flat)", "terrain.autoBuild", ["cols": 3, "rows": 3, "size": 45]),
+      return [q("⏹ STOP auto-build", "terrain.autoStop"), q("🏙 City block (Tokyo, 45 m) at view centre", "city.block", ["variant": 0]), q("🏙 City block B", "city.block", ["variant": 1]), q("🏙 City block C", "city.block", ["variant": 2]), q("🏙 City block D", "city.block", ["variant": 3]),
+              q("🏙 Build city 3×3 (grows block by block)", "terrain.autoBuild", ["kind": "city", "cols": 3, "rows": 3]), q("🏙 Build city 4×3", "terrain.autoBuild", ["kind": "city", "cols": 4, "rows": 3]), q("Auto-build 3×3 (45 m tiles, flat)", "terrain.autoBuild", ["cols": 3, "rows": 3, "size": 45]),
               q("Auto-build 4×3 (45 m tiles, flat)", "terrain.autoBuild", ["cols": 4, "rows": 3, "size": 45]), q("Auto-build 5×5 (45 m tiles, flat)", "terrain.autoBuild", ["cols": 5, "rows": 5, "size": 45])] +
              ["mountains", "hills", "plains", "islands", "canyon"].map { q("Landscape: \($0) (selected terrain)", "terrain.generate", ["preset": $0]) } +
              [q("Auto texture (grass, rock, sand, snow)", "terrain.autoTexture"), q("Add rock layer (rocky_terrain_03, 2K)", "terrain.layerBundled", ["file": "rocky_terrain_03_albedo_2k.jpg", "name": "Rock", "tileSize": 8.0]), q("Add rock layer (1K, lighter)", "terrain.layerBundled", ["file": "rocky_terrain_03_albedo_1k.jpg", "name": "Rock", "tileSize": 8.0]),

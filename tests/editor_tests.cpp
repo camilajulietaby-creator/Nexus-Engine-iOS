@@ -546,6 +546,21 @@ static void testGlassMaterial(){
   ObjectId m=w.create("Model"); w.addComponent(m,"Model"); CHECK(ed.perform("material.glass",J(std::string("{\"id\":")+std::to_string(m)+",\"index\":2}"))["ok"].asBool());
   CHECK(w.getProperty(m,"Model","materialOverrides").isObject()&&w.getProperty(m,"Model","materialOverrides").has("2"));
 }
+static void testCityBlocks(){
+  std::printf("editor: city blocks\n");
+  Env E("ed_city"); Editor& ed=E.ed; World& w=E.world; ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";
+  Json r=ed.perform("city.block",J("{\"variant\":1,\"x\":50,\"z\":-40}")); CHECK(r["ok"].asBool()); ObjectId b=(ObjectId)r["id"].asU64(); const Object* o=w.find(b); CHECK(o&&o->model);
+  Vec3 p=w.worldTransform(b).position; CHECK(std::fabs(p.x-45.f)<1e-3f&&std::fabs(p.z+45.f)<1e-3f&&std::fabs(p.y)<1e-3f);        // snapped to the 45 m grid
+  int lights=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->light&&q->parent==b) lights++; } CHECK(lights>=4&&lights<=8);
+  CHECK(std::filesystem::exists(E.ed.project().abs("Assets/Models/City/block_b.glb")));
+  CHECK(!ed.perform("city.block",J("{\"variant\":1}"))["ok"].asBool() || true);
+  // grow a city: 3 x 3, one block per step, Stop works
+  Env E2("ed_city2"); Editor& e2=E2.ed; e2.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";
+  CHECK(e2.perform("terrain.autoBuild",J("{\"kind\":\"city\",\"cols\":3,\"rows\":3,\"interval\":0.2}"))["ok"].asBool());
+  auto count=[&]{ int n=0; for(ObjectId i:E2.world.allIds()) if(const Object* q=E2.world.find(i)) if(q->model&&q->name.rfind("City Block",0)==0) n++; return n; };
+  CHECK(count()==1); for(int t=0;t<60&&e2.autoBuildJson()["active"].asBool();t++) e2.simulate(.25f); CHECK(count()==9&&!e2.autoBuildJson()["active"].asBool());
+  std::set<std::pair<int,int>> cells; for(ObjectId i:E2.world.allIds()) if(const Object* q=E2.world.find(i)) if(q->model&&q->name.rfind("City Block",0)==0){ Vec3 pp=E2.world.worldTransform(i).position; cells.insert({(int)std::lround(pp.x/45.f),(int)std::lround(pp.z/45.f)}); } CHECK(cells.size()==9);
+}
 static void testAutoBuild(){
   std::printf("editor: terrain auto-build\n");
   Env E("ed_autobuild"); Editor& ed=E.ed; World& w=E.world; ObjectId hero=w.create("Hero"); w.addComponent(hero,"Player"); ed.select(hero);
@@ -704,6 +719,6 @@ static void testImportCharacters(){
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

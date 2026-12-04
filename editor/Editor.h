@@ -184,11 +184,12 @@ public:
   // Data lives in the .nxterrain asset (terrain.save writes it); the component only holds settings. Edits during Play are refused. Brush / paint strokes are one undo step each.
   terrain::TerrainSystem& terrainSystem();
   // Auto-build: grows a grid of terrain tiles (45 x 45 m by default) outwards from the first tile, one tile every `interval` seconds, until the grid is full or Stop is pressed.
-  struct AutoBuild { bool active=false; int cols=3,rows=3,done=0,total=0; float size=45.f,interval=1.5f,acc=0.f; std::string preset="flat",status;
+  struct AutoBuild { bool active=false,city=false; int cols=3,rows=3,done=0,total=0; float size=45.f,interval=1.5f,acc=0.f; std::string preset="flat",status;
     Vec3 origin{}; std::vector<std::pair<int,int>> pending; std::map<std::pair<int,int>,ObjectId> built; } autoBuild_;
   bool autoBuildStart(const Json& args,std::string* err); void autoBuildStop(const std::string& why); void autoBuildTick(float dt); Json autoBuildJson()const;
+  ObjectId placeCityBlock(int variant,const Vec3& corner,std::string* err);   // a 45 x 45 m modern-Tokyo city block (street, sidewalks, buildings, lamps, neon lights) with its corner at `corner`
   ObjectId terrainTarget(ObjectId selected);                      // object that receives a Terrain: a bare empty / existing terrain, otherwise a NEW "Zona N" object (never a component of a character or prop)
-  int nextZoneNumber()const;                                      // 1, 2, 3 ...: the first free "Zona N" name
+  int nextCityNumber_=1; int nextZoneNumber()const;                                      // 1, 2, 3 ...: the first free "Zona N" name
   bool terrainNeighbor(ObjectId id,const std::string& dir,const Json& args,std::string* err);   // new tile "Zona N" next to a terrain (east / west / north / south), stitched to it
   bool terrainJoin(ObjectId id,std::string* err);                 // stitches the terrain to every neighbouring terrain tile that touches it
   bool terrainAction(const std::string& what,const Json& args,std::string* err=nullptr);   // create generate import resample brush paint layerAdd layerSet layerRemove rules save reload

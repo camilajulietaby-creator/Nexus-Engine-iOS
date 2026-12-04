@@ -745,6 +745,11 @@ static void testModeler(){
     bool began=ed.onDragBegin(px,py); CHECK(began);
     if(began){ ed.onDragMove(px+40,py-40,40,-40); ed.onDragEnd(); CHECK(w.find(m2)->model->path!=before); Json st=ed.panel("modeler"); CHECK(st["active"].asBool()); }
     ed.perform("modeler.faceMode"); }
+  { r=ed.perform("modeler.new",J("{\"kind\":\"building\",\"floors\":5,\"width\":16,\"depth\":12}")); CHECK(r["ok"].asBool()); ObjectId bd=(ObjectId)r["id"].asU64(); std::string path=w.find(bd)->model->path;
+    CHECK(fs::exists(ed.project().abs(path.substr(0,path.size()-4)+".mtl"))); ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie; CHECK(nx::importModel(ed.project().abs(path),md,&ie,opt));
+    CHECK(md.materials.size()>=4); size_t prims=0; for(auto& mm:md.meshes) prims+=mm.primitives.size(); CHECK(prims>=3); Json st=ed.panel("modeler"); CHECK(st["closed"].asBool()&&st["faces"].asU64()>400);
+    ed.perform("modeler.op",J("{\"op\":\"select\",\"mode\":\"face\",\"index\":0}")); CHECK(ed.perform("modeler.op",J("{\"op\":\"material\",\"index\":6}"))["ok"].asBool());
+    r=ed.perform("modeler.new",J("{\"kind\":\"platform\",\"size\":45}")); CHECK(r["ok"].asBool()); Json sp=ed.panel("modeler"); CHECK(sp["closed"].asBool()); }
   int f=ed.modelerPickFace(400,300); (void)f;                                                                    // must not crash
   CHECK(!ed.perform("modeler.op",J("{\"op\":\"bogus\"}"))["ok"].asBool());
 }

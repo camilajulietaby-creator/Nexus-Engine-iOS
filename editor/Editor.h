@@ -191,7 +191,7 @@ public:
   bool autoBuildStart(const Json& args,std::string* err); void autoBuildStop(const std::string& why); void autoBuildTick(float dt); Json autoBuildJson()const;
   static constexpr int kCityVariants=10;                                    // block_a .. block_j
   // Nexus Modeler (beta). All edits are plain mesh operations; see docs/MODELER_PLAN.md
-  ObjectId modelerNew(const std::string& kind,std::string* err=nullptr);                  // box | plane | cylinder -> a new model object (Assets/Models/Modeler/)
+  ObjectId modelerNew(const std::string& kind,std::string* err=nullptr,const Json& args=Json());                  // box | plane | cylinder -> a new model object (Assets/Models/Modeler/)
   Json modelerOp(const std::string& op,const Json& args);                                  // select/extrude/inset/delete/move/scale/flip/mirror/merge/smooth/undo/redo (on the selected modeled object)
   bool modelerFaceMode=false;                                                              // taps select faces of the modeled object instead of objects
   Json modelerJson();

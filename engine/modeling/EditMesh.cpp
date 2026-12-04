@@ -53,6 +53,32 @@ EditMesh EditMesh::cylinder(float r,float h,int n){
   Face top,bot; for(int i=0;i<n;i++){ bot.v.push_back(i); bot.uv.push_back({r*std::cos(k*i),r*std::sin(k*i)}); top.v.push_back(n+(n-1-i)); top.uv.push_back({r*std::cos(k*(n-1-i)),r*std::sin(k*(n-1-i))}); }
   m.faces.push_back(bot); m.faces.push_back(top); return m; }
 
+void EditMesh::setMaterial(const std::set<int>& sel,int mat){ for(int f:sel) if(f>=0&&f<(int)faces.size()) faces[f].material=mat; }
+std::set<int> EditMesh::materialsUsed() const { std::set<int> s; for(const Face& F:faces) s.insert(F.material); return s; }
+EditMesh EditMesh::slab(float w,float d,float t){ EditMesh m=box(w,t,d); for(Vec3& v:m.verts) v.y-=t*.5f; return m; }
+EditMesh EditMesh::building(float w,float d,int floors,float fh,float bay){
+  EditMesh m; floors=std::max(1,floors); fh=std::max(2.2f,fh); bay=std::max(1.5f,bay); const float x0=-w*.5f,x1=w*.5f,z0=-d*.5f,z1=d*.5f,top=floors*fh;
+  struct Sd{ Vec3 o,u,n; float L; }; const Sd sides[4]={{{x0,0,z1},{1,0,0},{0,0,1},w},{{x1,0,z1},{0,0,-1},{1,0,0},d},{{x1,0,z0},{-1,0,0},{0,0,-1},w},{{x0,0,z0},{0,0,1},{-1,0,0},d}};
+  auto add=[&](const Sd& S,std::array<std::array<float,3>,4> c,int mat,bool metricUv=true){ Face f; f.material=mat; for(int i=0;i<4;i++){ f.v.push_back((int)m.verts.size()); m.verts.push_back(S.o+S.u*c[i][0]+Vec3{0,c[i][1],0}+S.n*c[i][2]); f.uv.push_back({c[i][0]*(metricUv?.25f:1.f),c[i][1]*(metricUv?.25f:1.f)}); } m.faces.push_back(f); };
+  auto Q=[&](const Sd& S,float c0,float c1,float t0,float t1,float dd,int mat){ add(S,{{{c0,t0,dd},{c1,t0,dd},{c1,t1,dd},{c0,t1,dd}}},mat); };
+  int sideNo=0;
+  for(const Sd& S:sides){ sideNo++; const int nb=std::max(1,(int)std::lround(S.L/bay)); const float bw=S.L/nb; const float ww=std::min(bw-.5f,bw*.62f), rv=.25f;
+    std::vector<float> br{0.f}; for(int i=0;i<nb;i++){ float c0=i*bw+(bw-ww)*.5f; br.push_back(c0); br.push_back(c0+ww); } br.push_back(S.L);       // column breakpoints shared by every band: no T-junctions
+    std::vector<std::pair<float,float>> rows; for(int j=0;j<floors;j++){ const bool g=j==0; const float sill=g?.35f:fh*.27f, wh=g?fh*.62f:fh*.5f; rows.push_back({j*fh+sill,j*fh+sill+wh}); }
+    std::vector<float> te{0.f}; for(auto& r:rows){ te.push_back(r.first); te.push_back(r.second); } te.push_back(top);
+    for(size_t k=0;k+1<te.size();k+=2) if(te[k+1]-te[k]>1e-4f) for(size_t i=0;i+1<br.size();i++) Q(S,br[i],br[i+1],te[k],te[k+1],0,0);          // spandrels / base / parapet
+    for(size_t r=0;r<rows.size();r++){ const float t0=rows[r].first, t1=rows[r].second;
+      for(int i=0;i<=nb;i++){ float ca=br[(size_t)i*2], cb=br[(size_t)i*2+1]; if(cb-ca>1e-4f) Q(S,ca,cb,t0,t1,0,0); }                                                   // piers
+      for(int i=0;i<nb;i++){ const float c0=br[(size_t)i*2+1], c1=br[(size_t)i*2+2]; uint32_t h=(uint32_t)(sideNo*7919+(int)r*104729+i*1299709); h^=h>>13; h*=0x5bd1e995u; h^=h>>15;
+        const int gm=(r==0||(h%100)<38)?2:1;
+        add(S,{{{c0,t0,0},{c0,t0,-rv},{c0,t1,-rv},{c0,t1,0}}},0); add(S,{{{c1,t0,-rv},{c1,t0,0},{c1,t1,0},{c1,t1,-rv}}},0);
+        add(S,{{{c0,t0,0},{c1,t0,0},{c1,t0,-rv},{c0,t0,-rv}}},0); add(S,{{{c0,t1,-rv},{c1,t1,-rv},{c1,t1,0},{c0,t1,0}}},0);
+        add(S,{{{c0,t0,-rv},{c1,t0,-rv},{c1,t1,-rv},{c0,t1,-rv}}},gm); } } }
+  { std::vector<Vec3> ring; for(const Sd& S:sides){ const int nb=std::max(1,(int)std::lround(S.L/bay)); const float bw=S.L/nb, ww=std::min(bw-.5f,bw*.62f);
+      std::vector<float> br{0.f}; for(int i=0;i<nb;i++){ float c0=i*bw+(bw-ww)*.5f; br.push_back(c0); br.push_back(c0+ww); } for(float c:br) ring.push_back(S.o+S.u*c); }         // same breakpoints as the walls: the roof / base edge matches them exactly
+    for(int pass=0;pass<2;pass++){ Face f; f.material=3; const int n=(int)ring.size(); for(int i=0;i<n;i++){ Vec3 p=ring[pass==0?i:n-1-i]; p.y=pass==0?top:0.f; f.v.push_back((int)m.verts.size()); m.verts.push_back(p); f.uv.push_back({p.x*.25f,p.z*.25f}); } m.faces.push_back(f); } }
+  m.mergeByDistance(1e-4f); return m; }
+
 // ---------------------------------------------------------------- queries
 Vec3 EditMesh::faceNormal(int f) const {                                                       // Newell: robust for n-gons
   const Face& F=faces[f]; Vec3 n{}; const int c=(int)F.v.size();
@@ -143,10 +169,10 @@ EditMesh EditMesh::fromMeshData(const MeshData& m,float weld){
   EditMesh e; for(const Vertex& v:m.vertices) e.verts.push_back({v.px,v.py,v.pz});
   for(size_t i=0;i+2<m.indices.size();i+=3){ Face f; for(int k=0;k<3;k++){ const uint32_t ix=m.indices[i+k]; f.v.push_back((int)ix); f.uv.push_back({m.vertices[ix].u,m.vertices[ix].v}); } e.faces.push_back(std::move(f)); }
   e.mergeByDistance(weld); return e; }
-MeshData EditMesh::toMeshData(bool smooth) const {
+MeshData EditMesh::toMeshData(bool smooth,int onlyMaterial) const {
   MeshData m; std::vector<Vec3> vn(verts.size());
   if(smooth) for(int f=0;f<(int)faces.size();f++){ Vec3 n=faceNormal(f)*faceArea(f); for(int v:faces[f].v) vn[v]=vn[v]+n; }
-  for(int f=0;f<(int)faces.size();f++){ const Face& F=faces[f]; const Vec3 fn=faceNormal(f); const int base=(int)m.vertices.size();
+  for(int f=0;f<(int)faces.size();f++){ const Face& F=faces[f]; if(onlyMaterial>=0&&F.material!=onlyMaterial) continue; const Vec3 fn=faceNormal(f); const int base=(int)m.vertices.size();
     for(size_t i=0;i<F.v.size();i++){ Vertex v{}; const Vec3 p=verts[F.v[i]]; const Vec3 n=smooth?normalize(vn[F.v[i]]):fn; v.px=p.x; v.py=p.y; v.pz=p.z; v.nx=n.x; v.ny=n.y; v.nz=n.z; v.u=F.uv.size()>i?F.uv[i].u:0.f; v.v=F.uv.size()>i?F.uv[i].v:0.f; m.vertices.push_back(v); }
     for(const auto& t:triangulate(verts,F.v,fn)){ m.indices.push_back(base+t[0]); m.indices.push_back(base+t[1]); m.indices.push_back(base+t[2]); } }
   m.computeBounds(); m.computeTangents(); return m; }

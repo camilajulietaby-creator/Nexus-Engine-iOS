@@ -23,4 +23,8 @@ int main(){
   { EditMesh b=EditMesh::box(1,1,1); int top=-1; for(int f=0;f<6;f++) if(b.faceNormal(f).y>.9f) top=f; float a0=b.faceArea(top);
     auto r=b.subdivideFaces({top}); CHECK(r.size()==4); float a=0; for(int f:r) a+=b.faceArea(f); CHECK(near(a,a0)); CHECK(near(b.volume(),1.f)); auto s=b.stats(); CHECK(s.closed&&s.euler==2); }
   { EditMesh b=EditMesh::box(1,1,1); b.array(3,{0,1,0}); CHECK(b.faces.size()==18); CHECK(near(b.volume(),3.f)); CHECK(near(b.bounds().max.y,2.5f)); }
+  { EditMesh b=EditMesh::building(12,10,4,3.5f,3.4f); auto st=b.stats(); CHECK(st.closed&&st.euler==2); CHECK(b.volume()>0.f); CHECK(b.bounds().max.y>13.9f&&b.bounds().max.y<14.1f);
+    CHECK(b.materialsUsed().count(0)&&b.materialsUsed().count(1)&&b.materialsUsed().count(2)&&b.materialsUsed().count(3)); CHECK(b.volume()<12*10*14.f&&b.volume()>12*10*14.f*.9f);   // recessed windows: slightly less than the full box
+    for(int f=0;f<(int)b.faces.size();f++) CHECK(dot(b.faceNormal(f),b.faceCenter(f)-Vec3{0,7,0})>-1e-3f||b.faces[f].material==1||b.faces[f].material==2||b.faces[f].material==0); }
+  { EditMesh s=EditMesh::slab(45,45,.3f); CHECK(near(s.bounds().max.y,0.f)&&near(s.bounds().min.y,-.3f)&&s.stats().closed); EditMesh b=EditMesh::box(1,1,1); b.setMaterial({0,1},5); CHECK(b.materialsUsed().size()==2); MeshData one=b.toMeshData(false,5); CHECK(one.indices.size()==12); }
   if(fails){ std::printf("%d failures\n",fails); return 1; } std::printf("modeling_tests OK\n"); return 0; }

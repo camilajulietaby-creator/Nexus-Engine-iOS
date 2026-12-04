@@ -6,3 +6,7 @@ Goal: a Blender-like modeling section inside the Nexus editor, built from scratc
 3. More tools: bevel, loop cut, knife, subdivide, boolean-lite, array/mirror modifiers (non-destructive).
 4. UV and materials: per-face material slots, box/planar unwrap, UV viewer.
 5. Import/export GLB/OBJ; **Building constructor** (floors, bays, windows, balconies from the facade rules) as the first productive tool.
+
+## Done in step 5
+- Parametric **building** (floors, bay, recessed windows, lit/dark glass, roof; closed and water-tight), **platform / street tile** (asphalt inside a raised pavement ring), per-face **materials** (wall, glass, lit glass, trim, asphalt, pavement, wood, metal) written as OBJ groups + .mtl.
+- Next: interiors (floor slabs, walls, doors, stairs), building styles (brick / curtain wall), balconies, props, trees, scene-scale generation (see docs/BRIEF_PLAN.md).

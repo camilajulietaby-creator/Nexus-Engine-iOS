@@ -18,6 +18,11 @@ public:
   static EditMesh box(float w,float h,float d);
   static EditMesh plane(float w,float d,int nx=1,int nz=1);        // facing +Y
   static EditMesh cylinder(float radius,float height,int segments);  // caps are n-gons
+  // Parametric building: `floors` floors of `floorHeight`, bays of ~`bay` metres, recessed windows (wall 0, glass 1 / lit glass 2 chosen from a hash), flat roof and base (3). Closed, water-tight.
+  static EditMesh building(float width,float depth,int floors,float floorHeight=3.5f,float bay=3.4f);
+  static EditMesh slab(float width,float depth,float thickness);                          // flat slab, top face at y = 0 (platforms, streets)
+  void setMaterial(const std::set<int>& faces,int material);
+  std::set<int> materialsUsed() const;
   // ---- queries
   Vec3 faceNormal(int f) const;  Vec3 faceCenter(int f) const;  float faceArea(int f) const;
   MeshStats stats() const;                                          // edge counts, boundary / non-manifold edges, Euler characteristic V-E+F
@@ -38,7 +43,7 @@ public:
   std::set<int> vertsOfFaces(const std::set<int>& sel) const;
   // ---- conversion
   static EditMesh fromMeshData(const MeshData& m,float weld=1e-5f);         // welds duplicated vertices, keeps one triangle per face
-  MeshData toMeshData(bool smooth=false) const;                             // fan-triangulated, flat normals (smooth = averaged per welded vertex), tangents computed
+  MeshData toMeshData(bool smooth=false,int onlyMaterial=-1) const;                             // fan-triangulated, flat normals (smooth = averaged per welded vertex), tangents computed
 private:
   void compact();
 };

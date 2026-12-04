@@ -32,7 +32,9 @@ enum GenericPanels {
       return [q("Build scripts", "script.build"), q("Build + reload scripts", "script.reload"), q("Keep runtime script values", "script.captureRuntime"),
               ask("New script…", "script.create", key: "name", placeholder: "MyScript")]
     case "modeler":
-      return [q("＋ New box", "modeler.new", ["kind": "box"]),
+      return [q("🏢 New building 6 floors (14×12 m)", "modeler.new", ["kind": "building", "floors": 6, "width": 14, "depth": 12]), q("🏢 New tower 20 floors (18×18 m)", "modeler.new", ["kind": "building", "floors": 20, "width": 18, "depth": 18]), q("🏢 New low building 3 floors (24×14 m)", "modeler.new", ["kind": "building", "floors": 3, "width": 24, "depth": 14]),
+              q("🛣 New platform / street tile 45 m", "modeler.new", ["kind": "platform", "size": 45]),
+              q("＋ New box", "modeler.new", ["kind": "box"]),
               q("＋ New plane (2×2 grid)", "modeler.new", ["kind": "plane"]),
               q("＋ New cylinder", "modeler.new", ["kind": "cylinder"]),
               q("Face select by tap: on / off", "modeler.faceMode"),
@@ -64,6 +66,14 @@ enum GenericPanels {
               q("Mirror Y", "modeler.op", ["op": "mirror", "axis": 1]),
               q("Mirror Z", "modeler.op", ["op": "mirror", "axis": 2]),
               q("Merge vertices by distance", "modeler.op", ["op": "merge", "eps": 0.001]),
+              q("Material: Wall (selected faces)", "modeler.op", ["op": "material", "index": 0]),
+              q("Material: Glass (selected faces)", "modeler.op", ["op": "material", "index": 1]),
+              q("Material: Glass (lit) (selected faces)", "modeler.op", ["op": "material", "index": 2]),
+              q("Material: Trim / roof (selected faces)", "modeler.op", ["op": "material", "index": 3]),
+              q("Material: Asphalt (selected faces)", "modeler.op", ["op": "material", "index": 4]),
+              q("Material: Pavement (selected faces)", "modeler.op", ["op": "material", "index": 5]),
+              q("Material: Wood (selected faces)", "modeler.op", ["op": "material", "index": 6]),
+              q("Material: Metal (selected faces)", "modeler.op", ["op": "material", "index": 7]),
               q("↶ Undo (modeler)", "modeler.op", ["op": "undo"]),
               q("↷ Redo (modeler)", "modeler.op", ["op": "redo"])]
     case "navigation": return [q("Bake navmesh (check)", "nav.bake")]

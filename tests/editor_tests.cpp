@@ -719,7 +719,25 @@ static void testImportCharacters(){
     CHECK(w.hasComponent(id,"Model")&&w.hasComponent(id,"Animator")); E.settle();
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
+static void testModeler(){
+  std::printf("editor: modeler\n");
+  Env E("ed_modeler"); Editor& ed=E.ed; World& w=E.world;
+  Json r=ed.perform("modeler.new",J("{\"kind\":\"box\"}")); CHECK(r["ok"].asBool()); ObjectId m=(ObjectId)r["id"].asU64(); const Object* o=w.find(m); CHECK(o&&o->model&&o->model->path.find(".obj")!=std::string::npos);
+  std::string p0=o->model->path; CHECK(std::filesystem::exists(ed.project().abs(p0)));
+  CHECK(!ed.perform("modeler.op",J("{\"op\":\"extrude\"}"))["ok"].asBool());                                  // nothing selected
+  CHECK(ed.perform("modeler.op",J("{\"op\":\"select\",\"mode\":\"face\",\"index\":4}"))["ok"].asBool());
+  r=ed.perform("modeler.op",J("{\"op\":\"extrude\",\"distance\":1}")); CHECK(r["ok"].asBool()&&r["faces"].asU64()==10);
+  CHECK(w.find(m)->model->path!=p0); CHECK(!std::filesystem::exists(ed.project().abs(p0)));                    // the previous revision is removed
+  ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie; CHECK(nx::importModel(ed.project().abs(w.find(m)->model->path),md,&ie,opt));
+  CHECK(!md.meshes.empty()&&!md.meshes[0].primitives.empty()&&md.meshes[0].primitives[0].mesh.indices.size()==60);                                              // 10 quads -> 20 triangles
+  r=ed.perform("modeler.op",J("{\"op\":\"inset\",\"amount\":0.2}")); CHECK(r["ok"].asBool()&&r["faces"].asU64()==14);
+  CHECK(ed.perform("modeler.op",J("{\"op\":\"undo\"}"))["faces"].asU64()==10);
+  CHECK(ed.perform("modeler.op",J("{\"op\":\"redo\"}"))["faces"].asU64()==14);
+  ed.perform("modeler.op",J("{\"op\":\"select\",\"mode\":\"face\",\"index\":0}")); r=ed.perform("modeler.op",J("{\"op\":\"delete\"}")); CHECK(r["ok"].asBool()&&r["faces"].asU64()==13);
+  int f=ed.modelerPickFace(400,300); (void)f;                                                                    // must not crash
+  CHECK(!ed.perform("modeler.op",J("{\"op\":\"bogus\"}"))["ok"].asBool());
+}
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

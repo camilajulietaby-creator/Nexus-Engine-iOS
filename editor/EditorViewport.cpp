@@ -31,6 +31,7 @@ ObjectId Editor::pick(float px,float py){
     if(t<bestT){ bestT=t; best=id; } }
   return best; }
 void Editor::onTap(float px,float py,bool additive){
+  if(modelerFaceMode&&!playing_&&modeler_.count(primary())){ Json a=Json::object(); a.set("op",Json("select")); a.set("mode",Json("pick")); a.set("x",Json((double)px)); a.set("y",Json((double)py)); a.set("add",Json(additive)); modelerOp("select",a); return; }
   if(tool!=Tool::Select&&primary()&&!isLocked(primary())){
     Camera c=viewCamera(); Ray r=pickRay(px,py); Transform wt=w_.worldTransform(primary());
     gizmo_.setFrame(wt.position,(space==Space::Local||tool==Tool::Scale)?wt.rotation:Quat{},tool);
@@ -106,6 +107,10 @@ void Editor::buildOverlay(){
     if(o->probe){ dd_.box({o->probe->extents*-1.f,o->probe->extents},Mat4::TRS(p,Quat{},{1,1,1}),sel?col:Vec3{.3f,.8f,.9f},sel?1.f:.45f,1.f); circle(dd,p,right,up,s*.4f,Vec3{.3f,.8f,.9f},a,1.5f); circle(dd,p,right,fwd,s*.4f,Vec3{.3f,.8f,.9f},a,1.5f); }
     if(!o->mesh&&!o->model&&!o->light&&!o->camera&&!o->probe){ dd.line(p-right*(s*.4f),p+right*(s*.4f),col,a,1.5f); dd.line(p-up*(s*.4f),p+up*(s*.4f),col,a,1.5f); dd.line(p-fwd*(s*.4f),p+fwd*(s*.4f),col,a,1.5f); }
   }
+  if(!playing_){ ObjectId mp=primary(); auto mi=modeler_.find(mp); if(mi!=modeler_.end()&&w_.contains(mp)){                  // Modeler: face wire (faint) + selected faces (orange)
+    const modeling::EditMesh& M=mi->second.mesh; Mat4 W=w_.worldMatrix(mp);
+    for(int f=0;f<(int)M.faces.size();f++){ const auto& F=M.faces[f].v; const bool sf=mi->second.faces.count(f)>0; Vec3 nrm=M.faceNormal(f)*(sf?.004f:.0015f);
+      for(size_t i=0;i<F.size();i++){ Vec3 a=W.transformPoint(M.verts[F[i]]+nrm), b=W.transformPoint(M.verts[F[(i+1)%F.size()]]+nrm); dd.line(a,b,sf?Vec3{1,.6f,.1f}:Vec3{.35f,.8f,1.f},sf?1.f:.35f,sf?2.5f:1.f); } } } }
   drawAnimationGizmos();
   if(showColliders){
     if(playing_&&sim_) sim_->debugDraw(dd_);                                                      // the real bodies (sleeping bodies dimmed) + contact points / normals

@@ -10,6 +10,7 @@
 #include "EditorCamera.h"
 #include "core/Profiler.h"
 #include "Gizmo.h"
+#include "modeling/EditMesh.h"
 #include "PlayerRig.h"
 #include "Project.h"
 #include "../engine/core/Log.h"
@@ -188,8 +189,19 @@ public:
     Vec3 origin{}; std::vector<std::pair<int,int>> pending; std::map<std::pair<int,int>,ObjectId> built; } autoBuild_;
   bool autoBuildStart(const Json& args,std::string* err); void autoBuildStop(const std::string& why); void autoBuildTick(float dt); Json autoBuildJson()const;
   static constexpr int kCityVariants=10;                                    // block_a .. block_j
+  // Nexus Modeler (beta). All edits are plain mesh operations; see docs/MODELER_PLAN.md
+  ObjectId modelerNew(const std::string& kind,std::string* err=nullptr);                  // box | plane | cylinder -> a new model object (Assets/Models/Modeler/)
+  Json modelerOp(const std::string& op,const Json& args);                                  // select/extrude/inset/delete/move/scale/flip/mirror/merge/smooth/undo/redo (on the selected modeled object)
+  bool modelerFaceMode=false;                                                              // taps select faces of the modeled object instead of objects
+  Json modelerJson();
+  int modelerPickFace(float px,float py);                                                  // screen pixel -> face index of the modeled object (-1 = none)
   ObjectId placeCityBlock(int variant,const Vec3& corner,std::string* err);   // a 45 x 45 m modern-Tokyo city block (street, sidewalks, buildings, lamps, neon lights) with its corner at `corner`
   ObjectId terrainTarget(ObjectId selected);                      // object that receives a Terrain: a bare empty / existing terrain, otherwise a NEW "Zona N" object (never a component of a character or prop)
+  // ---- Nexus Modeler (beta): one EditMesh per modeled object, written to Assets/Models/Modeler/*.obj after every operation
+  struct ModelerState{ modeling::EditMesh mesh; std::set<int> faces; std::vector<modeling::EditMesh> undo,redo; std::string name; int rev=0; };
+  std::map<ObjectId,ModelerState> modeler_; int nextModelNumber_=1;
+  ModelerState* modelerFor(ObjectId id,std::string* err);
+  bool modelerCommit(ObjectId id,ModelerState& st,std::string* err);
   int nextCityNumber_=1; int nextZoneNumber()const;                                      // 1, 2, 3 ...: the first free "Zona N" name
   bool terrainNeighbor(ObjectId id,const std::string& dir,const Json& args,std::string* err);   // new tile "Zona N" next to a terrain (east / west / north / south), stitched to it
   bool terrainJoin(ObjectId id,std::string* err);                 // stitches the terrain to every neighbouring terrain tile that touches it

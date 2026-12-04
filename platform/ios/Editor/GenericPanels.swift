@@ -13,6 +13,7 @@ enum GenericPanels {
   static func note(_ id: String) -> String? {
     switch id {
     case "scripting": return "C# scripts build in the editor core, but there is no .NET runtime on iOS: scripts do not execute on the device."
+    case "modeler": return "Nexus Modeler (beta): create a primitive, turn on face select and tap a face, then extrude / inset / move. Edits are rewritten to Assets/Models/Modeler and have their own undo here."
     case "navigation", "audio", "particles": return "Play (Physics tab) is required for runtime-only actions; selection-based actions use the selected object."
     case "optimization": return "Antialiasing: FXAA only (MSAA/TAA are not implemented)."
     default: return nil
@@ -30,6 +31,38 @@ enum GenericPanels {
     case "scripting":
       return [q("Build scripts", "script.build"), q("Build + reload scripts", "script.reload"), q("Keep runtime script values", "script.captureRuntime"),
               ask("New script…", "script.create", key: "name", placeholder: "MyScript")]
+    case "modeler":
+      return [q("＋ New box", "modeler.new", ["kind": "box"]),
+              q("＋ New plane (2×2 grid)", "modeler.new", ["kind": "plane"]),
+              q("＋ New cylinder", "modeler.new", ["kind": "cylinder"]),
+              q("Face select by tap: on / off", "modeler.faceMode"),
+              q("Select next face", "modeler.op", ["op": "select", "mode": "next"]),
+              q("Select previous face", "modeler.op", ["op": "select", "mode": "prev"]),
+              q("Select all", "modeler.op", ["op": "select", "mode": "all"]),
+              q("Select none", "modeler.op", ["op": "select", "mode": "none"]),
+              q("Invert selection", "modeler.op", ["op": "select", "mode": "invert"]),
+              q("Extrude +1 m", "modeler.op", ["op": "extrude", "distance": 1.0]),
+              q("Extrude +0.5 m", "modeler.op", ["op": "extrude", "distance": 0.5]),
+              q("Extrude +0.2 m", "modeler.op", ["op": "extrude", "distance": 0.2]),
+              q("Extrude −0.2 m (cut in)", "modeler.op", ["op": "extrude", "distance": -0.2]),
+              q("Inset 0.1", "modeler.op", ["op": "inset", "amount": 0.1]),
+              q("Inset 0.25", "modeler.op", ["op": "inset", "amount": 0.25]),
+              q("Delete faces", "modeler.op", ["op": "delete"]),
+              q("Move up 0.25", "modeler.op", ["op": "move", "y": 0.25]),
+              q("Move down 0.25", "modeler.op", ["op": "move", "y": -0.25]),
+              q("Move +X 0.25", "modeler.op", ["op": "move", "x": 0.25]),
+              q("Move −X 0.25", "modeler.op", ["op": "move", "x": -0.25]),
+              q("Move +Z 0.25", "modeler.op", ["op": "move", "z": 0.25]),
+              q("Move −Z 0.25", "modeler.op", ["op": "move", "z": -0.25]),
+              q("Scale ×1.25", "modeler.op", ["op": "scale", "factor": 1.25]),
+              q("Scale ×0.8", "modeler.op", ["op": "scale", "factor": 0.8]),
+              q("Flip normals", "modeler.op", ["op": "flip"]),
+              q("Mirror X (weld seam)", "modeler.op", ["op": "mirror", "axis": 0]),
+              q("Mirror Y", "modeler.op", ["op": "mirror", "axis": 1]),
+              q("Mirror Z", "modeler.op", ["op": "mirror", "axis": 2]),
+              q("Merge vertices by distance", "modeler.op", ["op": "merge", "eps": 0.001]),
+              q("↶ Undo (modeler)", "modeler.op", ["op": "undo"]),
+              q("↷ Redo (modeler)", "modeler.op", ["op": "redo"])]
     case "navigation": return [q("Bake navmesh (check)", "nav.bake")]
     case "audio":
       return [q("Master volume 0", "audio.master", ["value": 0.0]), q("Master volume 0.5", "audio.master", ["value": 0.5]), q("Master volume 1", "audio.master", ["value": 1.0]),

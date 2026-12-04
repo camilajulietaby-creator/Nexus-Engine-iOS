@@ -51,6 +51,13 @@ ObjectId Editor::createTestCharacter(std::string* err){
   const std::string dir="Assets/TestCharacter", gltf=dir+"/TestCharacter.gltf", ctl=dir+"/TestCharacter.nxcontroller"; std::error_code ec; fs::create_directories(project_.abs(dir),ec);
   std::string e; if(!writeTestCharacterFiles(project_.abs(dir),&e)) return fail("cannot write the test character: "+e);
   ObjectId id=addModel(gltf); if(!id) return 0; beginGroup("Test character"); touch(id); w_.addComponent(id,"Animator"); w_.setProperty(id,"Animator","controller",Json(ctl)); endGroup(); w_.touch(); return id; }
+bool Editor::setPlayer(ObjectId id,std::string* err){
+  const Object* ob=id?w_.find(id):nullptr; if(!ob){ if(err)*err="select the character first"; return false; }
+  if(!ob->model.has_value()){ if(err)*err="the object has no Model (a player needs a model to stand on its feet)"; return false; }
+  beginGroup("Set as player"); bool ok=true;
+  for(ObjectId o:w_.allIds()){ if(o==id) continue; const Object* x=w_.find(o); if(x&&x->player.has_value()) removeComponent(o,"Player"); }
+  if(!w_.hasComponent(id,"Player")) ok=addComponent(id,"Player",err);
+  endGroup(); if(ok) logInfo("editor","player: "+ob->name); return ok; }
 ObjectId Editor::importCharacter(const std::string& glb,std::string* err){
   std::string e; std::string rel=project_.importModelFiles(glb,&e);
   if(rel.empty()){ if(err)*err=e; logError("editor","import failed: "+e); return 0; }
@@ -64,6 +71,7 @@ ObjectId Editor::importCharacter(const std::string& glb,std::string* err){
   std::string se; if(!c.save(project_.abs(ctl),&se)){ if(err)*err=se; return 0; }
   ObjectId id=addModel(rel); if(!id) return 0;
   beginGroup("Import character"); touch(id); w_.addComponent(id,"Animator"); w_.setProperty(id,"Animator","controller",Json(ctl)); endGroup(); w_.touch();
+  setPlayer(id);   // the imported character is the one Play drives (the capsule stands on its feet); any previous player object loses its Player component
   logInfo("editor","character "+stem+": idle="+hn.idle+" walk="+hn.walk+" run="+hn.run+" jump="+hn.jump); return id; }
 bool Editor::addAnimator(ObjectId id,std::string* err){
   if(!w_.hasComponent(id,"Model")){ if(err)*err="the object has no Model component"; return false; } return addComponent(id,"Animator",err); }

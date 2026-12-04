@@ -27,6 +27,20 @@ static ObjectId makeHero(Env& E){
   E.settle(); E.world.setLocal(hero,Transform{{0,.05f,0},Quat{},{1,1,1}});
   CHECK(E.world.addComponent(hero,"Player")); E.settle(); return hero; }
 
+static void testImportedCharacterIsPlayer(){
+  std::printf("player: imported characters are the player and stand on the floor\n");
+  for(const char* f:{"Neon_Shadow.glb","Ixa.glb","personaje.glb","Female_Body_Rigged.glb"}){
+    Env E("pl_import"); Editor& ed=E.ed; World& w=E.world; box(E,"Floor",{0,-.5f,0},{60,1,60});
+    std::string err; ObjectId old=ed.createTestCharacter(&err); CHECK(old!=0); E.settle(); CHECK(w.addComponent(old,"Player"));          // an older player object already exists
+    ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";
+    ObjectId hero=ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/"+f,&err); CHECK(hero!=0); if(!hero) continue; E.settle();
+    CHECK(w.hasComponent(hero,"Player")&&!w.hasComponent(old,"Player"));
+    w.setLocal(hero,Transform{{0,.05f,0},Quat{},{1,1,1}}); E.settle();
+    CHECK(ed.play()&&ed.playerActive()); E.run(60); CHECK(ed.playerJson()["grounded"].asBool());
+    Vec3 p=ed.playerJson()["position"].size()==3?Vec3{(float)ed.playerJson()["position"].at(0).asNumber(),(float)ed.playerJson()["position"].at(1).asNumber(),(float)ed.playerJson()["position"].at(2).asNumber()}:Vec3{};
+    CHECK(p.y>-.1f&&p.y<.2f);                                                                                                           // the capsule stands on the floor (feet at y=0), not sunk or floating
+    ed.stop(); }
+}
 static void testMoveJumpCameras(){
   std::printf("player: move, jump, cameras, walls\n");
   Env E("pl_move"); Editor& ed=E.ed; World& w=E.world;
@@ -105,4 +119,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

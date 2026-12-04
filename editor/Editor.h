@@ -196,6 +196,7 @@ public:
   ObjectId importBundledCharacter(const std::string& name,std::string* err=nullptr);   // import assets/models/<name> from the bundle
   std::string bundledAnimationLibrary;                           // extra read-only library folder (the app bundle's assets/animations); the project's Assets/Animations is always used
   bool addToAnimationLibrary(const std::string& glb,std::string* err=nullptr);   // copies a rigged GLB into Assets/Animations: its clips become available to every Mixamo-skeleton character
+  bool setPlayer(ObjectId id,std::string* err=nullptr);   // makes `id` THE play-mode player: gets the Player component, every other object loses it (PlayerRig drives the first one it finds), one undo step
   ObjectId importCharacter(const std::string& glb,std::string* err=nullptr);  // import a skinned GLB, map its clips onto the humanoid controller (Idle/Walk/Run/Jump), add Model + Animator
   ObjectId createTestCharacter(std::string* err=nullptr);        // procedural skinned humanoid (glTF + humanoid controller) written to Assets/TestCharacter and added to the scene
   bool addAnimator(ObjectId id,std::string* err=nullptr);        // Animator component on an object with a Model (undoable)

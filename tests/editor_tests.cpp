@@ -585,6 +585,10 @@ static void testImportCharacters(){
     CHECK(Wt.world.getProperty(o,"Water","sizeX").asNumber()==30.0);                                  // the last preset applied (pond) wins
     CHECK(!Wt.ed.perform("water.preset",J("{\"preset\":\"ocean\"}"))["ok"].asBool());
     CHECK(Wt.ed.undo()&&Wt.world.getProperty(o,"Water","sizeX").asNumber()==12.0); }                  // one undo step per preset (back to pool)
+  { Env Pl("ed_player_set"); std::string e; ObjectId a=Pl.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Neon_Shadow.glb",&e); CHECK(a!=0&&Pl.world.hasComponent(a,"Player"));
+    ObjectId b=Pl.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Ixa.glb",&e); CHECK(b!=0&&Pl.world.hasComponent(b,"Player")&&!Pl.world.hasComponent(a,"Player"));   // only the last imported character is the player
+    Pl.ed.select(a); CHECK(Pl.ed.perform("player.set",J("{}"))["ok"].asBool()&&Pl.world.hasComponent(a,"Player")&&!Pl.world.hasComponent(b,"Player"));
+    CHECK(Pl.ed.undo()&&Pl.world.hasComponent(b,"Player")); }
   Env E("ed_chars"); Editor& ed=E.ed; ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations"; World& w=E.world;
   // shared animation library: a character without animations (stripped copy of Ixa's rig is not available, so use a library GLB with another character's clips)
   { Env L("ed_lib"); L.ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";

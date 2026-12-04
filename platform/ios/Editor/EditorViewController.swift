@@ -286,7 +286,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   /// FBX export of the selected model (mesh + skeleton + skin + every clip incl. the shared library) -> share sheet (Files / AirDrop / other apps).
   private func exportFBX() {
-    let r = bridge.perform("model.exportFBX", args: "{}"); report(r)
+    let r = bridge.perform("model.exportFBX", args: "{}") ?? ""; report(r)
     guard let path = parseJSON(r)["path"] as? String else { return }
     let vc = UIActivityViewController(activityItems: [URL(fileURLWithPath: path)], applicationActivities: nil)
     vc.popoverPresentationController?.sourceView = view; vc.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)

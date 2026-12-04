@@ -40,7 +40,8 @@ enum GenericPanels {
            q("Play emitter", "particles.play"), q("Stop emitter", "particles.stop")]
     case "terrain":
       return ["mountains", "hills", "plains", "islands", "canyon"].map { q("Landscape: \($0) (selected terrain)", "terrain.generate", ["preset": $0]) } +
-             [q("Erode terrain (80k droplets)", "terrain.erode", ["droplets": 80000]), q("Erode terrain more (250k)", "terrain.erode", ["droplets": 250000]),
+             [q("Add rock layer (rocky_terrain_03, 2K)", "terrain.layerBundled", ["file": "rocky_terrain_03_albedo_2k.jpg", "name": "Rock", "tileSize": 8.0]), q("Add rock layer (1K, lighter)", "terrain.layerBundled", ["file": "rocky_terrain_03_albedo_1k.jpg", "name": "Rock", "tileSize": 8.0]),
+              q("Erode terrain (80k droplets)", "terrain.erode", ["droplets": 80000]), q("Erode terrain more (250k)", "terrain.erode", ["droplets": 250000]),
               q("Create terrain", "terrain.create"), q("Generate terrain", "terrain.generate"), q("Add terrain collider", "terrain.collider"),
               q("Paint by rules", "terrain.rules"), q("Save terrain", "terrain.save"), q("Reload terrain", "terrain.reload")]
     case "vegetation":

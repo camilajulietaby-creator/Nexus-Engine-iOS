@@ -1,5 +1,6 @@
 // Stage 9.2 editor integration of the terrain: sculpt / paint / generate / import / layers with undo, panel data, navmesh ground source.
 #include "Editor.h"
+#include <filesystem>
 #include "../engine/core/Log.h"
 #include <algorithm>
 #include <cmath>
@@ -92,6 +93,16 @@ bool Editor::terrainAction(const std::string& what,const Json& a,std::string* er
   if(!ok){ *t=*before; t->markAll(); return false; }
   t->markAll(); terrainSnapshotCmd(id,label,before); return true; }
 
+bool Editor::addBundledTerrainLayer(const Json& a,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
+  if(project_.root().empty()) return fail("open a project first");
+  const std::string file=std::filesystem::path(a["file"].asString("rocky_terrain_03_albedo_2k.jpg")).filename().string();
+  if(bundledAssetsRoot.empty()||file.empty()) return fail("no bundled ground textures on this device");
+  const std::string src=bundledAssetsRoot+"/textures/terrain/"+file; std::error_code ec; if(!std::filesystem::is_regular_file(src,ec)) return fail("bundled ground texture not found: "+file);
+  std::filesystem::create_directories(project_.abs("Assets/Textures/Terrain"),ec); std::filesystem::copy_file(src,project_.abs("Assets/Textures/Terrain/"+file),std::filesystem::copy_options::overwrite_existing,ec); if(ec) return fail("cannot copy the texture into the project: "+ec.message());
+  Json args=Json::object(); args.set("texture",std::string("Assets/Textures/Terrain/")+file); args.set("name",a["name"].asString("Rock")); args.set("tileSize",a["tileSize"].asFloat(8.f)); args.set("roughness",a["roughness"].asFloat(.88f));
+  if(a["id"].isNumber()) args.set("id",a["id"]);
+  return terrainAction("layerAdd",args,err); }
 Json Editor::terrainJson(){
   Json j=Json::object(); j.set("playing",playing_); Json arr=Json::array();
   if(terrain_){ const TerrainStats& s=terrain_->stats(); Json st=Json::object(); st.set("terrains",(uint64_t)s.terrains); st.set("chunks",(uint64_t)s.chunksTotal); st.set("resident",(uint64_t)s.chunksResident); st.set("builds",(uint64_t)s.builds); st.set("bakes",(uint64_t)s.bakes); st.set("triangles",(uint64_t)s.triangles); st.set("textureBytes",(uint64_t)s.textureBytes); st.set("dataBytes",(uint64_t)s.dataBytes); st.set("updateMs",s.updateMs);

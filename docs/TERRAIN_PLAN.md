@@ -6,7 +6,7 @@ What already exists (Stage 9.2): chunked heightfield with LOD, brushes, up to 8 
 | # | Phase | What it adds | State |
 |---|---|---|---|
 | 1 | Relief | domain warp, height curve, terraces, hydraulic (droplet) erosion, landscape presets (mountains, hills, plains, islands, canyon), "Erode" tool | done |
-| 2 | Ground look | built-in procedural ground materials (grass, dirt, rock, sand, snow) so no download is needed, auto paint by slope / height / noise, per-pixel splat by default, detail normal | |
+| 2 | Ground look (starts with the supplied rocky_terrain_03) | built-in procedural ground materials (grass, dirt, rock, sand, snow) so no download is needed, auto paint by slope / height / noise, per-pixel splat by default, detail normal | |
 | 3 | Scatter | biomes: trees, bushes, grass, rocks placed by the same rules (slope, height, near water, density maps), procedural rocks | |
 | 4 | Zones | world divided into cells saved separately, load / unload around the player in the background (no hitches), objects and water belong to a zone | |
 | 5 | Paths and building | roads / trails that flatten and paint the terrain, snap objects to the ground, flatten pads for buildings | |
@@ -18,3 +18,8 @@ What already exists (Stage 9.2): chunked heightfield with LOD, brushes, up to 8 
 - `Terrain::erodeHydraulic(droplets, seed, strength)`: droplet erosion (inertia, capacity, deposit), deterministic, up to 600k droplets. Host timing: 513x513, 150k droplets = ~0.35 s.
 - Actions: `terrain.create` / `terrain.generate` accept `preset` (mountains, hills, plains, islands, canyon); every other argument overrides the preset. `terrain.erode` (droplets, strength) works on the current heights; both are one undo step.
 - iPhone buttons in the Terrain tab: five landscape presets, "Erode terrain".
+
+## Phase 2 first piece (done): supplied ground texture
+- `assets/textures/terrain/`: rocky_terrain_03 from Poly Haven (CC0): albedo 2K / 1K (resized from the 4K diffuse), normal (OpenGL, computed from the displacement map because the EXR normal uses DWA compression that cannot be read here), roughness 1K (approximated from the specular map). README.txt in the folder.
+- Action `terrain.layerBundled` ({file, name, tileSize, roughness}) copies the bundled file into the project (`Assets/Textures/Terrain/`) and adds it as a terrain layer; button "Add rock layer" in the Terrain tab (2K and 1K). Undo removes the layer.
+- Still to do in phase 2: use the normal / roughness maps (the baked-albedo path only uses the albedo; the per-pixel splat shader can take more), procedural grass / dirt / sand / snow, auto paint by slope + height + noise.

@@ -536,6 +536,11 @@ static void testLandscapePresets(){
   for(const char* p:{"mountains","plains","islands","canyon"}){ size_t d0=ed.undoDepth(); CHECK(ed.perform("terrain.generate",J(std::string("{\"preset\":\"")+p+"\"}"))["ok"].asBool()&&ed.undoDepth()==d0+1); }
   CHECK(!ed.perform("terrain.generate",J("{\"preset\":\"bogus\"}"))["ok"].asBool());
   std::vector<float> before=t->heights(); size_t d0=ed.undoDepth(); CHECK(ed.perform("terrain.erode",J("{\"droplets\":20000}"))["ok"].asBool()&&ed.undoDepth()==d0+1&&t->heights()!=before); CHECK(ed.undo()&&t->heights()==before);
+  size_t nl=t->layers().size(); CHECK(!ed.perform("terrain.layerBundled",J("{}"))["ok"].asBool());                                          // no bundled assets configured yet
+  ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; CHECK(ed.perform("terrain.layerBundled",J("{\"name\":\"Rock\",\"tileSize\":6}"))["ok"].asBool()); CHECK(t->layers().size()==nl+1&&t->layers().back().name=="Rock"&&t->layers().back().texture=="Assets/Textures/Terrain/rocky_terrain_03_albedo_2k.jpg");
+  CHECK(std::filesystem::is_regular_file(ed.project().abs("Assets/Textures/Terrain/rocky_terrain_03_albedo_2k.jpg")));
+  CHECK(!ed.perform("terrain.layerBundled",J("{\"file\":\"../../etc/passwd\"}"))["ok"].asBool());                                       // path traversal is flattened to a file name that does not exist
+  CHECK(ed.perform("terrain.layerBundled",J("{\"file\":\"rocky_terrain_03_albedo_1k.jpg\"}"))["ok"].asBool()); CHECK(ed.undo()); CHECK(t->layers().size()==nl+1);
 }
 static void testBuoyancyEditor(){
   std::printf("editor: buoyancy + terrain collider\n");

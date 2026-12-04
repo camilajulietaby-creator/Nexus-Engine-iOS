@@ -22,9 +22,11 @@ bool Editor::addVegetation(ObjectId id,const std::string& kind,std::string* err)
   struct D{ float density,minS,maxS,draw,lod; } d[5]={{2,.8f,1.3f,160,60},{1.5f,.8f,1.2f,160,60},{4,.7f,1.4f,100,40},{300,.7f,1.2f,45,20},{20,.8f,1.2f,50,25}};
   if(ok) ok=setProperty(id,"Vegetation","kind",Json(kind),err)&&setProperty(id,"Vegetation","density",Json(d[ki].density),err)&&setProperty(id,"Vegetation","minScale",Json(d[ki].minS),err)&&setProperty(id,"Vegetation","maxScale",Json(d[ki].maxS),err)&&setProperty(id,"Vegetation","drawDistance",Json(d[ki].draw),err)&&setProperty(id,"Vegetation","lodDistance",Json(d[ki].lod),err);
   endGroup(); return ok; }
-bool Editor::addWater(ObjectId id,std::string* err){ if(!w_.find(id)){ if(err)*err="no such object"; return false; } if(w_.hasComponent(id,"Water")){ if(err)*err="the object already has a Water component"; return false; } return addComponent(id,"Water",err); }
+bool Editor::addWater(ObjectId id,std::string* err){ if(!w_.find(id)){ id=createEmpty("Water"); if(!id){ if(err)*err="could not create the water object"; return false; } Transform tr; tr.position={camera.target.x,0.f,camera.target.z}; w_.setLocal(id,tr); select(id); } if(w_.hasComponent(id,"Water")){ if(err)*err="the object already has a Water component"; return false; } return addComponent(id,"Water",err); }
 bool Editor::waterPreset(ObjectId id,const std::string& preset,std::string* err){
-  if(!w_.find(id)){ if(err)*err="no such object"; return false; }
+  if(!w_.find(id)){                                                    // nothing selected (new project, selection lost): create the water object where the camera looks
+    id=createEmpty("Water"); if(!id){ if(err)*err="could not create the water object"; return false; }
+    Transform tr; tr.position={camera.target.x,0.f,camera.target.z}; w_.setLocal(id,tr); select(id); }
   struct P{ const char* n; float sx,sz; int grid; float chop; float w[3][4]; float sh[3],dp[3]; float depth,shOp,dpOp,rough,foamW,foamA; float anim; } presets[4]={
     {"lake",120,120,48,.3f,{{.06f,10,0,1.2f},{.03f,6,50,1.f},{.015f,3.5f,-40,.8f}},{.10f,.48f,.50f},{.02f,.15f,.25f},5,.25f,.9f,.05f,1.2f,.8f,150},
     {"sea",400,400,96,.8f,{{.6f,40,0,3.5f},{.3f,22,35,2.8f},{.12f,9,-30,2.f}},{.08f,.42f,.55f},{.01f,.08f,.2f},20,.35f,.97f,.04f,2.f,.9f,300},

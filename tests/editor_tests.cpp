@@ -583,8 +583,11 @@ static void testImportCharacters(){
   { Env Wt("ed_water_preset"); ObjectId o=Wt.ed.createEmpty("Water"); CHECK(o!=0); Wt.ed.select(o);
     for(const char* pr:{"lake","sea","pool","pond"}){ Json r=Wt.ed.perform("water.preset",J(std::string("{\"preset\":\"")+pr+"\"}")); CHECK(r["ok"].asBool()); }
     CHECK(Wt.world.getProperty(o,"Water","sizeX").asNumber()==30.0);                                  // the last preset applied (pond) wins
+    CHECK(Wt.ed.undo()&&Wt.world.getProperty(o,"Water","sizeX").asNumber()==12.0); Wt.ed.redo();      // one undo step per preset (back to pool)
     CHECK(!Wt.ed.perform("water.preset",J("{\"preset\":\"ocean\"}"))["ok"].asBool());
-    CHECK(Wt.ed.undo()&&Wt.world.getProperty(o,"Water","sizeX").asNumber()==12.0); }                  // one undo step per preset (back to pool)
+    Wt.ed.clearSelection(); size_t before=Wt.world.allIds().size(); CHECK(Wt.ed.perform("water.preset",J("{\"preset\":\"lake\"}"))["ok"].asBool()&&Wt.world.allIds().size()==before+1);   // no selection: the object is created
+    Wt.ed.select(o);
+    }
   { Env Pl("ed_player_set"); std::string e; ObjectId a=Pl.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Neon_Shadow.glb",&e); CHECK(a!=0&&Pl.world.hasComponent(a,"Player"));
     ObjectId b=Pl.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Ixa.glb",&e); CHECK(b!=0&&Pl.world.hasComponent(b,"Player")&&!Pl.world.hasComponent(a,"Player"));   // only the last imported character is the player
     Pl.ed.select(a); CHECK(Pl.ed.perform("player.set",J("{}"))["ok"].asBool()&&Pl.world.hasComponent(a,"Player")&&!Pl.world.hasComponent(b,"Player"));

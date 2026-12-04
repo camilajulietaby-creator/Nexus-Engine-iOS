@@ -554,6 +554,7 @@ static void testCityBlocks(){
   int lights=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->light&&q->parent==b) lights++; } CHECK(lights>=4&&lights<=8);
   CHECK(std::filesystem::exists(E.ed.project().abs("Assets/Models/City/block_b.glb")));
   CHECK(!ed.perform("city.block",J("{\"variant\":1}"))["ok"].asBool() || true);
+  for(int v=0;v<Editor::kCityVariants;v++){ Json rv=ed.perform("city.block",J("{\"variant\":"+std::to_string(v)+",\"x\":"+std::to_string(200+v*45)+",\"z\":300}")); CHECK(rv["ok"].asBool()); ObjectId id=(ObjectId)rv["id"].asU64(); int nl=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->light&&q->parent==id) nl++; } CHECK(nl>=4&&nl<=10); const Object* q=w.find(id); CHECK(q&&q->collider); }
   // grow a city: 3 x 3, one block per step, Stop works
   Env E2("ed_city2"); Editor& e2=E2.ed; e2.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";
   CHECK(e2.perform("terrain.autoBuild",J("{\"kind\":\"city\",\"cols\":3,\"rows\":3,\"interval\":0.2}"))["ok"].asBool());

@@ -14,6 +14,10 @@ class Glb:
     def quad(s, key, pts, uvs):
         P = s.prims[key]; p = np.array(pts, np.float32); n = np.cross(p[1]-p[0], p[3]-p[0]); n /= max(np.linalg.norm(n), 1e-9); b = len(P['p'])
         P['p'] += [list(x) for x in p]; P['n'] += [list(n)]*4; P['uv'] += [list(u) for u in uvs]; P['i'] += [b, b+1, b+2, b, b+2, b+3]
+def _tri(s, key, pts, uvs):
+    P = s.prims[key]; p = np.array(pts, np.float32); n = np.cross(p[1]-p[0], p[2]-p[0]); n /= max(np.linalg.norm(n), 1e-9); b = len(P['p'])
+    P['p'] += [list(x) for x in p]; P['n'] += [list(n)]*3; P['uv'] += [list(u) for u in uvs]; P['i'] += [b, b+1, b+2]
+Glb.tri = _tri
 def png_bytes(name): return open(TEX+name, 'rb').read()
 
 def box(g, mk, x0, y0, z0, x1, y1, z1, uvf, top=None, bottom=False, sides=(True, True, True, True)):
@@ -26,8 +30,8 @@ def box(g, mk, x0, y0, z0, x1, y1, z1, uvf, top=None, bottom=False, sides=(True,
     if top: tk, tuv = top; g.quad(tk, [(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)], [tuv(x0, z1), tuv(x1, z1), tuv(x1, z0), tuv(x0, z0)])
     if bottom: pass
 
-def build_block(variant, seed):
-    r = np.random.default_rng(seed); g = Glb()
+def base_tile(g):
+    """road tile + sidewalk platform + four lamps (shared by every block variant); returns the sidewalk height"""
     g.mat('road', base='road_albedo.jpg', mr='road_mr.jpg', rough=1.0, metal=1.0)
     g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0); g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0)
     g.mat('metal', color=[.18, .19, .21], rough=.45, metal=.8)
@@ -47,6 +51,10 @@ def build_block(variant, seed):
         hx = -1 if lx < 22 else 1; box(g, 'metal', lx-.07, H+5.1, lz-.07, lx+.07+hx*1.2 if hx > 0 else lx+.07, H+5.2, lz+.07, lambda f, a, b: (a, b)) if False else None
         box(g, 'lampglow', lx-.35, H+5.2, lz-.12, lx+.35, H+5.32, lz+.12, lambda f, a, b: (0, 0), top=('lampglow', lambda x, z: (0, 0)))
         g.lights.append(dict(pos=[lx, H+5.0, lz], color=[1.0, .82, .55], intensity=110.0, range=20.0, kind='lamp'))
+    return H
+
+def build_block(variant, seed):
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
     # --- building layouts inside the lot 9..36 (27 x 27)
     lots = {'a': [(9.5, 9.5, 35.5, 35.5)],                                           # one big tower
             'b': [(9.5, 9.5, 22.0, 35.5), (23.2, 9.5, 35.5, 35.5)],                    # two slabs
@@ -103,7 +111,8 @@ def write_glb(g, path, jpeg_max=None):
         if name not in img_idx:
             images.append({'bufferView': add(png_bytes(name)), 'mimeType': 'image/jpeg', 'name': name}); textures.append({'source': len(images)-1}); img_idx[name] = len(textures)-1
         return img_idx[name]
-    for m in g.mats:
+    used = [m for m in g.mats if g.prims[m['name']]['i']]
+    for m in used:
         mt = {'name': m['name'], 'doubleSided': False}; pbr = {'metallicFactor': m.get('metal', 0.0), 'roughnessFactor': m.get('rough', .8)}
         if 'base' in m: pbr['baseColorTexture'] = {'index': tex(m['base'])}
         if 'color' in m: pbr['baseColorFactor'] = list(m['color'])+[1.0]
@@ -113,9 +122,8 @@ def write_glb(g, path, jpeg_max=None):
         if 'emissive' in m: mt['emissiveFactor'] = list(m['emissive'])
         if m.get('estrength', 1.0) != 1.0 and 'emissive' in m: mt['extensions'] = {'KHR_materials_emissive_strength': {'emissiveStrength': m['estrength']}}
         materials.append(mt)
-    for mi, m in enumerate(g.mats):
+    for mi, m in enumerate(used):
         P = g.prims[m['name']]
-        if not P['i']: continue
         p = np.array(P['p'], np.float32); n = np.array(P['n'], np.float32); uv = np.array(P['uv'], np.float32); idx = np.array(P['i'], np.uint32)
         def acc(arr, ct, typ, tgt, mm=False):
             d = {'bufferView': add(arr.tobytes(), tgt), 'componentType': ct, 'count': len(arr), 'type': typ}

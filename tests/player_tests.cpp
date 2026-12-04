@@ -66,7 +66,7 @@ static void testVoidFailsafeAndLoadingScenery(){
 }
 static void testCityBlockWalk(){
   std::printf("player: walking on a city block street\n");
-  for(int variant=0;variant<4;variant++){
+  for(int variant=0;variant<Editor::kCityVariants;variant++){
     Env E("pl_city"); Editor& ed=E.ed; World& w=E.world; ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";
     std::string err; ObjectId blk=ed.placeCityBlock(variant,Vec3{0,0,0},&err); CHECK(blk!=0); if(!blk) return;
     ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{22.5f,.3f,3.f},Quat{},{1,1,1}});          // on the street, 3 m inside the tile edge (street half-width is 6 m)
@@ -78,6 +78,15 @@ static void testCityBlockWalk(){
     Json p1=ed.playerJson()["position"]; float dist=std::hypot(p1.at(0).asFloat()-p0.at(0).asFloat(),p1.at(2).asFloat()-p0.at(2).asFloat()), y1=p1.at(1).asFloat(); std::printf("  walked %.1f m sideways, y=%.2f\n",dist,y1); CHECK(dist>3.f&&y1>-.2f&&y1<1.f);
     // and the buildings are solid: walking into the lot from the street must stop at the wall (not pass through, not climb)
     ed.stop(); }
+}
+static void testCarParkRamp(){
+  std::printf("player: the car park ramp leads up to the deck\n");
+  for(float dir:{-1.f,1.f}){
+    Env E("pl_ramp"); Editor& ed=E.ed; World& w=E.world; ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";
+    std::string err; ObjectId blk=ed.placeCityBlock(9,Vec3{0,0,0},&err); CHECK(blk!=0); if(!blk) return;
+    ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{33.f,.4f,32.f},Quat{},{1,1,1}}); E.settle(); CHECK(ed.play()&&ed.playerActive()); E.run(60);
+    float best=0; for(int i=0;i<400;i++){ ed.playerMove(dir,0.f); E.run(1); best=std::max(best,ed.playerJson()["position"].at(1).asFloat()); }
+    Json p=ed.playerJson()["position"]; std::printf("  dir %+.0f: highest y=%.2f end=(%.1f, %.1f, %.1f)\n",dir,best,p.at(0).asFloat(),p.at(1).asFloat(),p.at(2).asFloat()); if(dir>0) CHECK(best>3.f); ed.stop(); }          // walking up the ramp reaches the deck (3.75 m)
 }
 static void testWaterSplash(){
   std::printf("player: entering water makes ripples and a splash\n");
@@ -200,4 +209,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testCityBlockWalk(); testModelSlabAndTerrain(); testSwim(); testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testCityBlockWalk(); testCarParkRamp(); testModelSlabAndTerrain(); testSwim(); testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

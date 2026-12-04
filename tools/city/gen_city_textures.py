@@ -19,7 +19,7 @@ def hexc(h): return np.array([int(h[i:i+2], 16) for i in (1, 3, 5)], np.float32)
 def facade(name, style, seed):
     W = H = 1024; r = rng(seed); nx, ny = 6, 8                                   # 6 windows x 8 floors per tile (3 m x 3.5 m each)
     cw, ch = W//nx, H//ny
-    wall = {'office': hexc('#8d949c'), 'apartment': hexc('#c9c2b4'), 'tile': hexc('#b0a392'), 'dark': hexc('#4d5259')}[style]
+    wall = {'office': hexc('#8d949c'), 'apartment': hexc('#c9c2b4'), 'tile': hexc('#b0a392'), 'dark': hexc('#4d5259'), 'glass': hexc('#4f6a80'), 'house': hexc('#d9cdb6'), 'industrial': hexc('#7f8b86')}[style]
     alb = np.ones((H, W, 3), np.float32)*wall; n1 = noise(W, 2.4, seed+1); n2 = noise(W, .6, seed+2)
     alb *= (.82+.3*n1[..., None])*(.94+.12*n2[..., None])
     em = np.zeros((H, W, 3), np.float32); mr = np.zeros((H, W, 3), np.float32); mr[..., 1] = .72; mr[..., 2] = 0.0
@@ -31,13 +31,21 @@ def facade(name, style, seed):
     for j in range(ny):
         for i in range(nx):
             x0, y0 = i*cw, j*ch
-            if style == 'office':
+            if style == 'industrial' and j not in (1, 2): continue                                          # corrugated wall, only a high strip of windows
+            if style == 'glass':
+                wx0, wy0, wx1, wy1 = x0+2, y0+int(ch*.05), x0+cw-2, y0+int(ch*.95)                        # curtain wall: nearly full-height glass
+            elif style == 'house':
+                wx0, wy0, wx1, wy1 = x0+int(cw*.3), y0+int(ch*.22), x0+int(cw*.7), y0+int(ch*.72)
+            elif style == 'industrial':
+                wx0, wy0, wx1, wy1 = x0+8, y0+int(ch*.3), x0+cw-8, y0+int(ch*.62)
+            elif style == 'office':
                 wx0, wy0, wx1, wy1 = x0+4, y0+int(ch*.12), x0+cw-4, y0+int(ch*.88)                  # wide glass band per floor
             elif style == 'apartment':
                 wx0, wy0, wx1, wy1 = x0+int(cw*.18), y0+int(ch*.16), x0+int(cw*.82), y0+int(ch*.6)      # window + balcony below
             else:
                 wx0, wy0, wx1, wy1 = x0+int(cw*.2), y0+int(ch*.2), x0+int(cw*.8), y0+int(ch*.78)
             glass = (22, 30, 40) if style != 'dark' else (14, 18, 24)
+            if style == 'glass': glass = (46, 78, 104)
             d.rectangle([wx0-3, wy0-3, wx1+3, wy1+3], fill=(60, 64, 70))                              # frame
             d.rectangle([wx0, wy0, wx1, wy1], fill=glass)
             dmr.rectangle([wx0, wy0, wx1, wy1], fill=(0, 12, 0))                                       # glass: smooth
@@ -48,6 +56,10 @@ def facade(name, style, seed):
                 if style == 'apartment' and r.random() < .5: de.rectangle([wx0, wy0, wx0+(wx1-wx0)//3, wy1], fill=tuple(int(v*k*.45) for v in c))   # curtain
                 if r.random() < .3: de.rectangle([wx0+(wx1-wx0)//2-2, wy0, wx0+(wx1-wx0)//2+2, wy1], fill=(0, 0, 0))                                   # mullion in front of the light
                 d.rectangle([wx0, wy0, wx1, wy1], fill=tuple(int(v*.25*k) for v in c))                 # lit glass is brighter in the albedo too
+            if style == 'house':
+                for sx_ in (wx0-int(cw*.12), wx1+3): d.rectangle([sx_, wy0, sx_+int(cw*.09), wy1], fill=(70, 98, 82))          # green shutters
+                d.rectangle([wx0-6, wy1+3, wx1+6, wy1+9], fill=(150, 140, 126))                                               # sill
+            if style == 'glass': d.line([(wx0+(wx1-wx0)//2, wy0), (wx0+(wx1-wx0)//2, wy1)], fill=(60, 66, 74), width=3)
             if style == 'office': d.line([(wx0+(wx1-wx0)//2, wy0), (wx0+(wx1-wx0)//2, wy1)], fill=(70, 74, 80), width=3)
             if style == 'apartment':
                 d.rectangle([x0+int(cw*.1), y0+int(ch*.62), x0+int(cw*.9), y0+int(ch*.64)], fill=(84, 88, 92))   # balcony rail
@@ -55,9 +67,10 @@ def facade(name, style, seed):
                 dmr.rectangle([x0+int(cw*.1), y0+int(ch*.62), x0+int(cw*.9), y0+int(ch*.9)], fill=(0, 120, 255)) if False else None
             if style in ('tile', 'dark') and r.random() < .15: d.rectangle([wx0, wy1+4, wx1, wy1+14], fill=(120, 122, 124))               # AC unit / ledge
     alb = np.asarray(im, np.float32)/255*(.9+.2*noise(W, 1.8, seed+5)[..., None])
+    if style == 'industrial': alb *= (.8+.2*np.sin(np.arange(W)*2*np.pi/10)[None, :, None])               # corrugated sheets
     # streaks of dirt under ledges
     st = noise(W, .3, seed+6); st = np.roll(np.clip((st-.5)*2, 0, 1), 0, 0); alb *= (1-.18*(np.asarray(Image.fromarray((st*255).astype(np.uint8)).resize((W, H)).filter(ImageFilter.GaussianBlur(1)), np.float32)/255*.8)[..., None])
-    mr_a = np.asarray(mri, np.float32)/255; mr_a[..., 1] = np.where(mr_a[..., 1] < .1, mr_a[..., 1], .55+.4*n1); mr_a[..., 2] = np.where(mr_a[..., 1] < .1, 0.0, 0.0)
+    mr_a = np.asarray(mri, np.float32)/255; mr_a[..., 1] = np.where(mr_a[..., 1] < .1, mr_a[..., 1], .55+.4*n1); mr_a[..., 2] = np.where(mr_a[..., 1] < .1, .85 if style == 'glass' else 0.0, 0.35 if style == 'industrial' else 0.0)
     save(alb, f'{name}_albedo.jpg'); save(np.asarray(emi, np.float32)/255, f'{name}_emissive.jpg'); save(mr_a, f'{name}_mr.jpg')
 
 # ---------- shop front (18 m x 4.5 m) + signs atlas ----------
@@ -120,11 +133,14 @@ def road():
         pass
     a = np.asarray(im, np.float32)/255; a *= (1-.12*noise(N, .5, 35)[..., None]); rr = np.where(np.asarray(im, np.float32).sum(2) > 300, np.minimum(rough, .35), rough)
     save(a, 'road_albedo.jpg'); mr = np.zeros((N, N, 3), np.float32); mr[..., 1] = np.clip(rr, 0.02, 1); save(mr, 'road_mr.jpg')
+def roof(seed=51):
+    N = 512; yy, xx = np.mgrid[0:N, 0:N]; n = noise(N, 1.8, seed); a = np.ones((N, N, 3), np.float32)*hexc('#4a4f58')*(.8+.4*n[..., None])
+    row = (yy % 32); a *= (.82+.18*np.sin(row/32*np.pi))[..., None]; a[(row < 2)] *= .55; stag = ((yy//32) % 2)*16; a[(((xx+stag) % 32) < 2)] *= .7; save(a, 'roof_albedo.jpg')
 def paving():
     N = 1024; a = np.ones((N, N, 3), np.float32)*hexc('#8a8780'); t = 64; yy, xx = np.mgrid[0:N, 0:N]
     g = ((xx % t) < 3) | ((yy % t) < 3); n = noise(N, 1.5, 41); a *= (.8+.4*n[..., None])*(.92+.16*noise(N, .3, 42)[..., None]); a[g] *= .55; save(a, 'paving_albedo.jpg')
     c = np.ones((N, N, 3), np.float32)*hexc('#9a9a96')*(.78+.4*noise(N, 1.6, 43)[..., None])*(.9+.2*noise(N, .3, 44)[..., None]); save(c, 'concrete_albedo.jpg')
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for nm, st, sd in (('facade_office', 'office', 11), ('facade_apartment', 'apartment', 12), ('facade_tile', 'tile', 13), ('facade_dark', 'dark', 14)): facade(nm, st, sd)
-    shop(); signs(); road(); paving(); print('ok', sorted(os.listdir(OUT)))
+    for nm, st, sd in (('facade_office', 'office', 11), ('facade_apartment', 'apartment', 12), ('facade_tile', 'tile', 13), ('facade_dark', 'dark', 14), ('facade_glass', 'glass', 15), ('facade_house', 'house', 16), ('facade_industrial', 'industrial', 17)): facade(nm, st, sd)
+    shop(); signs(); road(); paving(); roof(); print('ok', sorted(os.listdir(OUT)))

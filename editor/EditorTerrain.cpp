@@ -193,7 +193,10 @@ void Editor::autoBuildTick(float dt){
     if(b.pending.empty()){ autoBuildStop("done"); return; }
     std::pair<int,int> cell=b.pending.front(); b.pending.erase(b.pending.begin()); const Vec3 want{b.origin.x+cell.first*b.size,0.f,b.origin.z+cell.second*b.size};
     bool taken=false; for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(!q||!q->model||q->name.rfind("City Block",0)!=0) continue; Vec3 p=w_.worldTransform(i).position; if(std::fabs(p.x-want.x)<.5f&&std::fabs(p.z-want.z)<.5f){ taken=true; b.built[cell]=i; break; } }
-    if(!taken){ std::string e; int variant=(int)(((unsigned)(cell.first*73856093)^(unsigned)(cell.second*19349663))%4u); ObjectId n=placeCityBlock(variant,want,&e); if(!n){ autoBuildStop("stopped: "+e); return; } b.built[cell]=n; }
+    if(!taken){ std::string e; auto variantAt=[&](std::pair<int,int> c)->int{ auto it=b.built.find(c); if(it==b.built.end()) return -1; const Object* q=w_.find(it->second); if(!q||q->name.size()<12) return -1; const char ch=q->name[11]; return ch>='a'&&ch<='j'?ch-'a':-1; };   // "City Block <v> <n>"
+      int variant=(int)(((unsigned)(cell.first*73856093)^(unsigned)(cell.second*19349663))%(unsigned)kCityVariants); const int west=variantAt({cell.first-1,cell.second}), north=variantAt({cell.first,cell.second-1});
+      for(int tries=0;tries<kCityVariants&&(variant==west||variant==north);tries++) variant=(variant+1)%kCityVariants;                  // never the same type next to each other
+      ObjectId n=placeCityBlock(variant,want,&e); if(!n){ autoBuildStop("stopped: "+e); return; } b.built[cell]=n; }
     b.done++; if(b.pending.empty()) autoBuildStop("done"); return; }
   TerrainSystem& ts=terrainSystem();
   for(int guard=0;guard<256&&!b.pending.empty();guard++){

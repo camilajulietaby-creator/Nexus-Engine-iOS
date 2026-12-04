@@ -125,6 +125,7 @@ public:
   bool showColliders=true, logPhysicsEvents=false;              // collider gizmos (View menu), print physics events to the console
   bool showGrid=true, showAxes=true, showIcons=true, showSelectionBounds=true, viewThroughActiveCamera=false;
   EditorCamera camera;
+  void setGpuMs(float ms){ gpuMs_=ms; }   // GPU time of the last completed frame (from the render device); feeds the governor, the HUD and the Performance graph
   void resizeViewport(uint32_t w,uint32_t h);
   // ---- Stage 11: play-mode player (joystick, jump, look, camera modes). All no-ops unless playerActive(). ----
   bool playerActive()const{ return rig_&&rig_->active(); }
@@ -239,7 +240,7 @@ private:
   Json animationJson(); void advanceAnimation(float dt); void runFrame(float dt); void applyCapturedScripts(); ScriptSystem& scriptsRef(); Json scriptFieldsJson(const Object& o,int slot);
   std::unique_ptr<ScriptSystem> scripts_; script::ScriptProject scriptProject_; script::BuildResult lastBuild_; script::ScanResult lastScan_; std::string scriptStartIssue_; std::map<ObjectId,Json> capturedScripts_;
  void drawAnimationGizmos();
-  Json profilerJson(); Json historyJson()const; std::vector<float> frameHist_;   // last 120 frame times in ms (ring-ordered on output) for the Performance / Profiler graph
+  Json profilerJson(); Json historyJson()const; std::vector<float> frameHist_, gpuHist_; float gpuMs_=0.f;   // last 120 frame times in ms (ring-ordered on output) for the Performance / Profiler graph
    void setProfiling(bool on); Json optimizationJson(); bool configureOptimization(const Json& a,std::string* err); Json renderFeaturesJson(); bool configureRenderFeatures(const Json& a,std::string* err); Json navigationJson(); Json audioJson(); Json particlesJson(); Json terrainJson(); Json vegetationJson(); Json waterJson(); Json environmentJson(); std::unique_ptr<environment::EnvironmentSystem> env_; bool envPreview_=false; double envLastT_=0; std::unique_ptr<water::BuoyancySystem> buoy_; std::unique_ptr<vegetation::VegetationPhysics> vegPhys_; PerformanceGovernor gov_; FrameStats frameStats_{600}; bool profiling_=false; RenderSettings govBase_; bool govOn_=false; GovernorInput govIn_; Json performanceJson(); void updateGovernor(float dt); std::unique_ptr<vegetation::VegetationSystem> veg_; std::unique_ptr<water::WaterSystem> water_; double natureTime_=0; std::unique_ptr<terrain::TerrainSystem> terrain_; nav::CompositeGeometry navGeo_; void bindTerrainNav(nav::NavSystem& n); void terrainSnapshotCmd(ObjectId id,const std::string& label,std::shared_ptr<terrain::Terrain> before); std::unique_ptr<particles::ParticleSystem> particles_; bool particlePreview_=false; void startNavAudio(); void stopNavAudio();
   std::unique_ptr<nav::NavSystem> nav_; std::unique_ptr<audio::AudioSystem> audio_;
   std::unique_ptr<anim::AnimationSystem> anim_;

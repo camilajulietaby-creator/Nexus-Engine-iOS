@@ -64,7 +64,7 @@ public:
   bool ok()const{ return dev_&&queue_&&lib_; }
   const char* backendName()const override{ return "Metal"; }
   DeviceCaps caps()const override{
-    DeviceCaps c; c.maxAnisotropy=16; c.framesInFlight=kFramesInFlight; c.sRGBTextures=true; c.maxColorAttachments=4; c.baseInstance=true;
+    DeviceCaps c; c.maxAnisotropy=4;   /* 4x is plenty on a phone screen and 16x costs bandwidth */ c.framesInFlight=kFramesInFlight; c.sRGBTextures=true; c.maxColorAttachments=4; c.baseInstance=true;
     c.maxTextureSize=[dev_ supportsFamily:MTLGPUFamilyApple3]?16384:8192; c.compute=[dev_ supportsFamily:MTLGPUFamilyApple4]; c.etc2=c.astc=[dev_ supportsFamily:MTLGPUFamilyApple2];   // dispatchThreads (non-uniform groups) needs A11+
     return c;
   }

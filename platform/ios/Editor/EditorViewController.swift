@@ -162,9 +162,13 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   private func setPlayMode(_ on: Bool) {
     if playMode == on { return }
-    playMode = on; dock.isHidden = on; toolsPill.isHidden = on; actionsPill.isHidden = on; status.isHidden = on; overlay.isHidden = !on
+    playMode = on; mtk.preferredFramesPerSecond = on ? 60 : 30   // editing at 30 fps halves GPU load / heat; Play runs at 60
+    dock.isHidden = on; toolsPill.isHidden = on; actionsPill.isHidden = on; status.isHidden = on; overlay.isHidden = !on
     if on { view.endEditing(true) } else { bridge.playerMoveX(0, y: 0); if hudOn { hudOn = false; _ = bridge.perform("profiler.configure", args: toJSON(["enabled": false])); overlay.setHUD(nil) } }
     applyPlayLayout(); view.layoutIfNeeded(); lastPanel = ""
+  }
+  private func thermalText() -> String {
+    switch ProcessInfo.processInfo.thermalState { case .nominal: return "temp ok"; case .fair: return "temp warm"; case .serious: return "temp HIGH (throttling)"; case .critical: return "temp CRITICAL"; @unknown default: return "temp ?" }
   }
   private func hudText(_ st: JSONObject) -> String {
     let fr = parseJSON(bridge.panelJSON("profiler")).obj("frames"), ph = parseJSON(bridge.panelJSON("physics")).obj("stats"), pl = parseJSON(bridge.panelJSON("player"))
@@ -173,7 +177,8 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     let l2 = "draws \(Int(st.num("drawCalls"))) · drawn \(Int(st.num("drawn"))) · culled \(Int(st.num("culled"))) · lights \(Int(st.num("lights")))"
     var l3 = String(format: "physics %.2f ms · bodies %ld · awake %ld", ph.num("stepMs"), Int(ph.num("bodies")), Int(ph.num("awake")))
     if pl.bool("active") { l3 += String(format: " · %@ · %.1f m/s · cam %@", pl.bool("grounded") ? "grounded" : "air", pl.num("speed"), pl.str("camera")) }
-    return [l1, l2, l3].joined(separator: "\n")
+    let l4 = String(format: "GPU %.1f ms · %.0f%% scale (%dx%d) · passes %d · shadow draws %d · tex %.0f MB · %@", st.num("gpuMs"), st.num("renderScale") * 100, Int(st.num("renderWidth")), Int(st.num("renderHeight")), Int(st.num("passes")), Int(st.num("shadowDrawCalls")), st.num("textureMB"), thermalText())
+    return [l1, l2, l3, l4].joined(separator: "\n")
   }
   private func togglePlay() { act(parseJSON(bridge.panelJSON("status")).bool("playing") ? "play.stop" : "play.start"); refreshPanel(force: true) }
   private func detentHeight(_ d: Int) -> CGFloat {
@@ -396,10 +401,11 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       form.addArrangedSubview(liveRows)
     }
     if let h = p["history"] as? [Any] {
-      let s = h.compactMap { ($0 as? NSNumber)?.doubleValue }; liveGraph.set(s)
+      let s = h.compactMap { ($0 as? NSNumber)?.doubleValue }; let g = (p["gpuHistory"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.doubleValue }; liveGraph.set(s, gpu: g)
       let recent = s.suffix(30); let avg = recent.isEmpty ? 0 : recent.reduce(0, +) / Double(recent.count)
       let worst = recent.max() ?? 0
-      liveSummary.text = String(format: "avg %.1f ms (%.0f fps) · worst %.1f ms · last 30 frames", avg, avg > 0 ? 1000 / avg : 0, worst)
+      let gr = g.suffix(30).filter { $0 > 0 }; let gavg = gr.isEmpty ? 0 : gr.reduce(0, +) / Double(gr.count)
+      liveSummary.text = String(format: "avg %.1f ms (%.0f fps) · worst %.1f ms · GPU %.1f ms · %@\nlast 30 frames · blue line = GPU time", avg, avg > 0 ? 1000 / avg : 0, worst, gavg, thermalText())
       liveSummary.textColor = avg <= 17.5 ? .systemGreen : (avg <= 34 ? .systemOrange : .systemRed)
     }
     for (q, b) in liveButtons { b.isOn = GenericPanels.isActive(q, p) }

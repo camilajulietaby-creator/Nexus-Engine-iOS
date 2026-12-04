@@ -3,9 +3,9 @@ import UIKit
 /// Live frame-time graph for the Performance / Profiler tabs: last ~120 frames in ms, with 60 fps / 30 fps reference lines.
 /// The line is green under the 60 fps budget, orange under 30 fps and red above it.
 final class PerfGraph: UIView {
-  private let line = CAShapeLayer(), fill = CAShapeLayer(), grid = CAShapeLayer()
+  private let line = CAShapeLayer(), fill = CAShapeLayer(), grid = CAShapeLayer(), gpuLine = CAShapeLayer()
   private let l60 = UILabel(), l30 = UILabel(), lMax = UILabel()
-  private var samples: [Double] = []
+  private var samples: [Double] = [], gpuSamples: [Double] = []
   private let maxY: Double = 50
 
   override init(frame: CGRect) {
@@ -13,7 +13,8 @@ final class PerfGraph: UIView {
     backgroundColor = UIColor.label.withAlphaComponent(0.05); layer.cornerRadius = 10; clipsToBounds = true
     grid.strokeColor = UIColor.secondaryLabel.withAlphaComponent(0.45).cgColor; grid.lineDashPattern = [4, 3]; grid.fillColor = nil; grid.lineWidth = 1
     fill.strokeColor = nil; line.fillColor = nil; line.lineWidth = 1.6; line.lineJoin = .round
-    [fill, line, grid].forEach { layer.addSublayer($0) }
+    gpuLine.fillColor = nil; gpuLine.lineWidth = 1.4; gpuLine.strokeColor = UIColor.systemBlue.cgColor; gpuLine.lineJoin = .round
+    [fill, line, gpuLine, grid].forEach { layer.addSublayer($0) }
     for (l, t) in [(l60, "16.7 ms · 60 fps"), (l30, "33.3 ms · 30 fps"), (lMax, "")] {
       l.text = t; l.font = .monospacedDigitSystemFont(ofSize: 9, weight: .regular); l.textColor = .secondaryLabel; addSubview(l)
     }
@@ -21,7 +22,8 @@ final class PerfGraph: UIView {
   }
   required init?(coder: NSCoder) { fatalError() }
 
-  func set(_ s: [Double]) { samples = s; setNeedsLayout(); layoutIfNeeded() }
+  /// `s`: frame time per frame (coloured line); `gpu`: GPU time of the same frames (blue line, 0 = unknown).
+  func set(_ s: [Double], gpu: [Double] = []) { samples = s; gpuSamples = gpu; setNeedsLayout(); layoutIfNeeded() }
   private func y(_ ms: Double) -> CGFloat { bounds.height - 4 - CGFloat(min(ms, maxY) / maxY) * (bounds.height - 8) }
 
   override func layoutSubviews() {
@@ -37,6 +39,11 @@ final class PerfGraph: UIView {
     let recent = samples.suffix(30); let avg = recent.reduce(0, +) / Double(recent.count)
     let c: UIColor = avg <= 17.5 ? .systemGreen : (avg <= 34 ? .systemOrange : .systemRed)
     line.strokeColor = c.cgColor; fill.fillColor = c.withAlphaComponent(0.18).cgColor; line.path = p.cgPath; fill.path = area.cgPath
-    lMax.text = String(format: "now %.1f ms · %.0f fps", samples.last ?? 0, 1000 / max(0.1, samples.last ?? 1))
+    if gpuSamples.contains(where: { $0 > 0 }) {
+      let gp = UIBezierPath(); let off = samples.count - gpuSamples.count
+      for (i, v) in gpuSamples.enumerated() { let pt = CGPoint(x: x0 + step * CGFloat(i + max(0, off)), y: y(v)); i == 0 ? gp.move(to: pt) : gp.addLine(to: pt) }
+      gpuLine.path = gp.cgPath
+    } else { gpuLine.path = nil }
+    lMax.text = String(format: "now %.1f ms · %.0f fps · blue = GPU", samples.last ?? 0, 1000 / max(0.1, samples.last ?? 1))
   }
 }

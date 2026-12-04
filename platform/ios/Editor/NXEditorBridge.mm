@@ -1,5 +1,6 @@
 #import "NXEditorBridge.h"
 #import "MetalDevice.h"
+#include <os/proc.h>
 #include "ImageIODecoder.h"
 #include "AppleAudioBackend.h"
 #include "core/JobSystem.h"
@@ -22,6 +23,14 @@ static NSString* NS(const std::string& s) { return [NSString stringWithUTF8Strin
     _renderer = std::make_unique<nx::Renderer>(*_device);
     _jobs = std::make_unique<nx::JobSystem>(); _renderer->setJobSystem(_jobs.get());
     nx::AssetManagerDesc d; d.backgroundThread = true; d.autoLod.enabled = true; /* Stage 10.2: LOD levels for imported static models */ _assets = std::make_unique<nx::AssetManager>(*_renderer, d);
+    {   // Mobile defaults (the engine default is High at full resolution, which saturates an A14): Medium preset, textures capped at 2048, dynamic resolution driven by the real GPU time.
+      nx::RenderSettings rs = nx::RenderSettings::preset(nx::QualityLevel::Medium);
+      rs.renderScale = 0.85f; rs.shadows.maxDistance = 40.f;
+      rs.dynamicResolution.enabled = true; rs.dynamicResolution.targetFrameMs = 16.0f; rs.dynamicResolution.minScale = 0.55f; rs.dynamicResolution.maxScale = 1.0f; rs.dynamicResolution.step = 0.1f; rs.dynamicResolution.settleFrames = 12;
+      _renderer->settings = rs;
+      _renderer->configureMemory((uint64_t)[NSProcessInfo processInfo].physicalMemory, (uint64_t)os_proc_available_memory());   // same per-device texture/mesh budgets as the game app (the editor never set them)
+      _renderer->textures().setMaxDimension(2048);
+    }
     _scene = std::make_unique<nx::Scene>();
     _world = std::make_unique<nx::World>(*_scene, *_renderer, *_assets);
     _editor = std::make_unique<nx::editor::Editor>(*_world);
@@ -31,7 +40,7 @@ static NSString* NS(const std::string& s) { return [NSString stringWithUTF8Strin
   } return self;
 }
 - (void)drawableSizeWillChange:(CGSize)size { if (_editor && size.width > 0 && size.height > 0) _editor->resizeViewport((uint32_t)size.width, (uint32_t)size.height); }
-- (void)frameWithDeltaTime:(float)dt { if (dt > 0.1f) dt = 0.1f; _editor->frame(dt); }
+- (void)frameWithDeltaTime:(float)dt { if (dt > 0.1f) dt = 0.1f; _editor->setGpuMs(_device->lastGpuFrameMs()); _editor->frame(dt); }
 - (NSString *)panelJSON:(NSString *)panelId { return NS(_editor->panel(panelId.UTF8String).dump()); }
 - (NSArray<NSString *> *)panelIds { NSMutableArray *a = [NSMutableArray new]; for (auto& id : _editor->panelIds()) [a addObject:NS(id)]; return a; }
 - (NSString *)menusJSON { return NS(_editor->menus().dump()); }

@@ -139,6 +139,7 @@ Json Editor::toolbarJson(){
   j.set("playing",playing_); j.set("paused",isPaused()); j.set("showColliders",showColliders); j.set("canUndo",canUndo()); j.set("canRedo",canRedo()); j.set("undoLabel",undoLabel()); j.set("redoLabel",redoLabel()); return j; }
 Json Editor::statusJson(){
   const RenderStats& st=w_.renderer().stats(); Json j=Json::object(); j.set("objects",(uint64_t)w_.objectCount()); j.set("selected",(uint64_t)sel_.size()); j.set("scene",scenePath_.empty()?w_.sceneName:scenePath_);
+  j.set("gpuMs",(double)gpuMs_); j.set("passes",st.passes); j.set("shadowViews",st.shadowViews); j.set("shadowDrawCalls",st.shadowDrawCalls); j.set("probeFaces",st.probeFaces); j.set("renderScale",(double)st.renderScale); j.set("renderWidth",st.renderWidth); j.set("renderHeight",st.renderHeight); j.set("skinnedDrawn",st.skinnedDrawn); j.set("textureMB",(double)st.textureBytes/1048576.0);
   j.set("dirty",dirty_); j.set("player",playerActive()); j.set("playerCamera",std::string(playerActive()?toString(rig_->mode()):"")); j.set("playing",playing_); j.set("paused",isPaused()); j.set("drawCalls",st.drawCalls); j.set("drawn",st.drawn); j.set("culled",st.culled); j.set("lights",st.lightsVisible);
   j.set("errors",Log::instance().errorCount()); j.set("warnings",Log::instance().warningCount()); j.set("revision",w_.revision()); return j; }
 void Editor::registerBuiltinPanels(){

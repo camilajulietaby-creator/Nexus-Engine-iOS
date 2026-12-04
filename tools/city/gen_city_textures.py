@@ -98,8 +98,8 @@ def signs():
 def road():
     N = 2048; px = N/45.0; r = rng(3)
     base = np.ones((N, N, 3), np.float32)*hexc('#2b2d31'); n = noise(N, 1.6, 31); g = noise(N, .15, 32)
-    alb = base*(.7+.6*n[..., None])*(.85+.3*g[..., None]); rough = .5+.3*noise(N, 1.2, 33)
-    pud = noise(N, 2.8, 34); puddle = np.clip((pud-.62)*9, 0, 1); alb *= (1-.35*puddle[..., None]); rough = rough*(1-puddle)+.04*puddle        # wet puddles: dark + mirror-like
+    alb = base*(.7+.6*n[..., None])*(.85+.3*g[..., None]); rough = .22+.25*noise(N, 1.2, 33)
+    pud = noise(N, 2.8, 34); puddle = np.clip((pud-.5)*7, 0, 1); alb *= (1-.35*puddle[..., None]); rough = rough*(1-puddle)+.04*puddle        # wet puddles: dark + mirror-like
     im = Image.fromarray((np.clip(alb, 0, 1)*255).astype(np.uint8)); d = ImageDraw.Draw(im); m = lambda v: int(v*px)
     road_w = 6.0; sw = 3.0                                                                                   # road half-width (to the tile edge) 6 m, sidewalk 3 m inside it
     white, yellow = (214, 214, 208), (222, 178, 50)
@@ -118,7 +118,7 @@ def road():
             dash(0.6, a, 5.4, a+.9, 0, white); dash(45-5.4, a, 45-.6, a+.9, 0, white); dash(a, 0.6, a+.9, 5.4, 0, white); dash(a, 45-5.4, a+.9, 45-.6, 0, white)
     for e in (0, 1):                                                                                         # stop lines
         pass
-    a = np.asarray(im, np.float32)/255; a *= (1-.12*noise(N, .5, 35)[..., None]); rr = np.where(np.asarray(im, np.float32).sum(2) > 300, np.minimum(rough, .5), rough)
+    a = np.asarray(im, np.float32)/255; a *= (1-.12*noise(N, .5, 35)[..., None]); rr = np.where(np.asarray(im, np.float32).sum(2) > 300, np.minimum(rough, .35), rough)
     save(a, 'road_albedo.jpg'); mr = np.zeros((N, N, 3), np.float32); mr[..., 1] = np.clip(rr, 0.02, 1); save(mr, 'road_mr.jpg')
 def paving():
     N = 1024; a = np.ones((N, N, 3), np.float32)*hexc('#8a8780'); t = 64; yy, xx = np.mgrid[0:N, 0:N]

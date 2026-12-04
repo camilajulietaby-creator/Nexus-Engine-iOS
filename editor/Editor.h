@@ -127,7 +127,7 @@ public:
   // ---------------------------------------------------------------- viewport
   Tool tool=Tool::Move; Space space=Space::Global; SnapSettings snap;
   bool showSkeletons=true, showAllSkeletons=false, animPreview=false, logAnimationEvents=false;   // Stage 7: bone overlay (selected / all animated objects), preview playback outside play mode
-  bool showColliders=true, logPhysicsEvents=false;              // collider gizmos (View menu), print physics events to the console
+  bool showColliders=false, logPhysicsEvents=false;              // collider gizmos (View menu), print physics events to the console
   bool showGrid=true, showAxes=true, showIcons=true, showSelectionBounds=true, viewThroughActiveCamera=false;
   EditorCamera camera;
   void setGpuMs(float ms){ gpuMs_=ms; }   // GPU time of the last completed frame (from the render device); feeds the governor, the HUD and the Performance graph

@@ -74,6 +74,11 @@ bool Editor::play(std::string* err){
     { phys::SceneRayHit gh; const Vec3 f=rig_->feet(); const bool hit=sim_->raycast(Ray{f+Vec3{0,.5f,0},Vec3{0,-1,0}},200.f,gh,0xFFFFFFFFu,rig_->object());      // what is under the player at Play start?
       if(hit){ const Object* go=w_.find(gh.object); logInfo("player","ground under the start point: '"+(go?go->name:std::string("?"))+"' "+std::to_string(gh.distance-.5f).substr(0,5)+" m below the feet"); }
       else logWarn("player","NOTHING SOLID under the start point: the player will fall. Put the player over a floor / terrain, or check that the scenery has colliders (Player > Auto colliders)"); } } }
+  if(rig_){ bool city=false; for(ObjectId cid:w_.allIds()){ const Object* co=w_.find(cid); if(co&&co->name.rfind("City Block",0)==0){ city=true; break; } }
+    if(city){ const ObjectId pl=rig_->object();                                                    // night in the city: a soft cool rim light from behind-above and a warm fill in front keep the character readable (children of the player; removed with everything else made during Play)
+      auto mk=[&](const char* nm,Vec3 p,Vec3 col,float inten,float range){ ObjectId l=createLight(LightType::Point,pl); if(!l) return; rename(l,nm); Transform t; t.position=p; w_.setLocal(l,t);
+        w_.setProperty(l,"Light","intensity",Json(inten)); w_.setProperty(l,"Light","range",Json(range)); Json c=Json::array(); c.push(Json(col.x)); c.push(Json(col.y)); c.push(Json(col.z)); w_.setProperty(l,"Light","color",c); };
+      mk("__PlayerRim",{0.f,2.4f,-1.4f},{.55f,.7f,1.f},14.f,7.f); mk("__PlayerFill",{0.f,1.3f,1.8f},{1.f,.85f,.7f},7.f,6.f); } }
   animationSystem().reset(); anim_->bindPhysics(sim_.get());                                  // animators restart from their start time; characters get root motion + ground parameters
   sim_->onEvent=[this](const phys::PhysicsEvent& e,ObjectId a,ObjectId b){ if(!logPhysicsEvents) return; const Object* oa=w_.find(a); const Object* ob=w_.find(b);
     logInfo("physics",std::string(phys::toString(e.type))+" "+(oa?oa->name:"#"+std::to_string(a))+" / "+(ob?ob->name:"#"+std::to_string(b))); };

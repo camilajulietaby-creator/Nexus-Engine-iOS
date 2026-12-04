@@ -119,7 +119,12 @@ static inline float3 skyLayers(float3 d, float3 col, constant FrameUniforms& f, 
   float day = saturate(f.sunDir.y * 4.0 + 0.3);
   if (withSun && d.y > 0.0) {                                              // stars + moon only in the main view (not in probe captures)
     float night = (1.0 - day) * f.cloudParams.w;
-    if (night > 0.0) { float3 sd = floor(d * 220.0); float h = hash21(sd.xy + sd.z * 7.0); col += step(0.9965, h) * night * (0.6 + 0.4 * hash21(sd.yz)) * saturate(d.y * 4.0); }
+    if (night > 0.0) {                                                     // round little points: a star sits at a jittered spot inside its cell and fades out with distance from it
+      float3 q = d * 260.0, cell = floor(q); float h = hash21(cell.xy + cell.z * 7.0);
+      if (h > 0.9955) { float3 jit = float3(hash21(cell.yz + 3.1), hash21(cell.zx + 5.7), hash21(cell.xy + 9.3)) * 0.5 + 0.25;
+        float r = length(q - (cell + jit)); float rad = 0.10 + 0.16 * hash21(cell.xz + 1.7);
+        float tw = 0.75 + 0.25 * sin(f.cloudParams.z * (1.5 + 3.0 * h) + h * 200.0);
+        col += smoothstep(rad, 0.0, r) * night * tw * (0.5 + 0.5 * hash21(cell.yz)) * saturate(d.y * 4.0); } }
     if (f.moonDir.w > 0.0) { float cm = dot(d, normalize(f.moonDir.xyz)); float disk = smoothstep(0.99985, 0.99992, cm); col += float3(0.85, 0.9, 1.0) * disk * f.moonDir.w * 6.0 * (1.0 - 0.9 * f.cloudParams.x); }
   }
   float cov = f.cloudParams.x;

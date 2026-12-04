@@ -46,7 +46,7 @@ def build_block(variant, seed):
         box(g, 'metal', lx-.07, H, lz-.07, lx+.07, H+5.2, lz+.07, lambda f, a, b: (a, b))
         hx = -1 if lx < 22 else 1; box(g, 'metal', lx-.07, H+5.1, lz-.07, lx+.07+hx*1.2 if hx > 0 else lx+.07, H+5.2, lz+.07, lambda f, a, b: (a, b)) if False else None
         box(g, 'lampglow', lx-.35, H+5.2, lz-.12, lx+.35, H+5.32, lz+.12, lambda f, a, b: (0, 0), top=('lampglow', lambda x, z: (0, 0)))
-        g.lights.append(dict(pos=[lx, H+5.0, lz], color=[1.0, .82, .55], intensity=60.0, range=16.0, kind='lamp'))
+        g.lights.append(dict(pos=[lx, H+5.0, lz], color=[1.0, .82, .55], intensity=110.0, range=20.0, kind='lamp'))
     # --- building layouts inside the lot 9..36 (27 x 27)
     lots = {'a': [(9.5, 9.5, 35.5, 35.5)],                                           # one big tower
             'b': [(9.5, 9.5, 22.0, 35.5), (23.2, 9.5, 35.5, 35.5)],                    # two slabs

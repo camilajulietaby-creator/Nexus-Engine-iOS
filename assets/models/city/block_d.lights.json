@@ -10,8 +10,8 @@
    0.82,
    0.55
   ],
-  "intensity": 60.0,
-  "range": 16.0,
+  "intensity": 110.0,
+  "range": 20.0,
   "kind": "lamp"
  },
  {
@@ -25,8 +25,8 @@
    0.82,
    0.55
   ],
-  "intensity": 60.0,
-  "range": 16.0,
+  "intensity": 110.0,
+  "range": 20.0,
   "kind": "lamp"
  },
  {
@@ -40,8 +40,8 @@
    0.82,
    0.55
   ],
-  "intensity": 60.0,
-  "range": 16.0,
+  "intensity": 110.0,
+  "range": 20.0,
   "kind": "lamp"
  },
  {
@@ -55,8 +55,8 @@
    0.82,
    0.55
   ],
-  "intensity": 60.0,
-  "range": 16.0,
+  "intensity": 110.0,
+  "range": 20.0,
   "kind": "lamp"
  },
  {

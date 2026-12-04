@@ -540,7 +540,7 @@ static void testLandscapePresets(){
   ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; CHECK(ed.perform("terrain.layerBundled",J("{\"name\":\"Rock\",\"tileSize\":6}"))["ok"].asBool()); CHECK(t->layers().size()==nl+1&&t->layers().back().name=="Rock"&&t->layers().back().texture=="Assets/Textures/Terrain/rocky_terrain_03_albedo_2k.jpg");
   CHECK(std::filesystem::is_regular_file(ed.project().abs("Assets/Textures/Terrain/rocky_terrain_03_albedo_2k.jpg")));
   { ed.perform("terrain.generate",J("{\"preset\":\"mountains\"}")); size_t d0=ed.undoDepth(); CHECK(ed.perform("terrain.autoTexture",J("{}"))["ok"].asBool()&&ed.undoDepth()==d0+1); CHECK(t->layers().size()==4&&t->layers()[0].name=="Grass"&&t->layers()[1].name=="Rock"&&t->layers()[2].name=="Sand"&&t->layers()[3].name=="Snow");
-    CHECK(std::filesystem::is_regular_file(ed.project().abs("Assets/Textures/Terrain/proc_grass_1k.jpg")));
+    CHECK(std::filesystem::is_regular_file(ed.project().abs("Assets/Textures/Terrain/proc_grass_2k.jpg")));
     double g=0,r=0,sd=0,sn=0; int n=0; for(float x=1;x<127;x+=2) for(float z=1;z<127;z+=2){ g+=t->weight(0,x,z); r+=t->weight(1,x,z); sd+=t->weight(2,x,z); sn+=t->weight(3,x,z); n++; } std::printf("  auto texture mix: grass %.0f%% rock %.0f%% sand %.0f%% snow %.0f%%\n",100*g/n,100*r/n,100*sd/n,100*sn/n); CHECK(g>0&&r>0&&std::fabs(g+r+sd+sn-n)<n*.02);
     CHECK(ed.undo()); CHECK(t->layers().size()<4||t->layers()[0].name!="Grass"); }
   CHECK(!ed.perform("terrain.layerBundled",J("{\"file\":\"../../etc/passwd\"}"))["ok"].asBool());                                       // path traversal is flattened to a file name that does not exist

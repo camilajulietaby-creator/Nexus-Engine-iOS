@@ -91,8 +91,8 @@ void Editor::buildOverlay(){
   for(ObjectId id:w_.allIds()){
     const Object* o=w_.find(id); if(!w_.effectiveVisible(id)) continue; bool sel=isSelected(id); Mat4 W=w_.worldMatrix(id); Vec3 p=W.transformPoint({0,0,0});
     float s=std::max(.2f,length(p-cam.position)*.04f); Vec3 col=sel?Vec3{1,.75f,.2f}:Vec3{.85f,.85f,.85f}; float a=sel?1.f:.8f;
-    if(showSelectionBounds&&sel&&(o->mesh||o->model)) dd_.box(w_.localBounds(id),W,id==primary()?Vec3{1,.85f,.2f}:Vec3{1,.55f,.1f},1.f,2.f);
-    if(!showIcons&&!sel) continue;
+    if(showSelectionBounds&&sel&&!playing_&&(o->mesh||o->model)) dd_.box(w_.localBounds(id),W,id==primary()?Vec3{1,.85f,.2f}:Vec3{1,.55f,.1f},1.f,2.f);
+    if(playing_||(!showIcons&&!sel)) continue;                                                       // no editor icons (lights, cameras, empties) while playing
     Vec3 right=normalize(W.transformPoint({1,0,0})-p), up=normalize(W.transformPoint({0,1,0})-p), fwd=normalize(W.transformPoint({0,0,-1})-p);
     if(o->light){ Vec3 lc=o->light->desc.color; Vec3 c2{std::max(lc.x,.3f),std::max(lc.y,.3f),std::max(lc.z,.3f)}; (void)col; c2=sel?col:c2;
       if(o->light->desc.type==LightType::Directional){ dd.line(p,p+fwd*(s*4.f),c2,a,2.f); circle(dd,p,right,up,s*.6f,c2,a,1.5f); for(int k=0;k<4;k++){ float t=k*kPi/2; dd.line(p+(right*std::cos(t)+up*std::sin(t))*(s*.6f),p+(right*std::cos(t)+up*std::sin(t))*(s*.6f)+fwd*(s*2.f),c2,a*.6f,1.f); } }
@@ -117,7 +117,7 @@ void Editor::buildOverlay(){
       phys::ShapeDesc sh; if(!phys::shapeFromCollider(c,wt.scale,nullptr,sh)) continue;
       phys::drawShape(dd_,sh,phys::Pose{wt.position+wt.rotation.rotate(sh.center),(wt.rotation*sh.rotation).normalized()},col,a,wd); } }
   ObjectId pr=primary();
-  if(tool!=Tool::Select&&pr&&!isLocked(pr)&&w_.effectiveVisible(pr)){
+  if(!playing_&&tool!=Tool::Select&&pr&&!isLocked(pr)&&w_.effectiveVisible(pr)){
     Transform wt=w_.worldTransform(pr); gizmo_.setFrame(wt.position,(space==Space::Local||tool==Tool::Scale)?wt.rotation:Quat{},tool);
     gizmo_.draw(dd_,cam.position,cam.fovY,dragging_!=Handle::None?dragging_:hover_); }
 }

@@ -257,7 +257,7 @@ static void testAssetManager(){
     CHECK(ac&&ac->materials[0]!=a->materials[0]);
     TextureId sharedChecker=ml.texture(a->materials[0],TextureSlot::BaseColor);
     CHECK(ml.texture(ac->materials[0],TextureSlot::BaseColor)==sharedChecker&&tm.info(sharedChecker)->refCount==2);
-    CHECK(ml.texture(ac->materials[1],TextureSlot::BaseColor)!=ml.texture(a->materials[1],TextureSlot::BaseColor));   // embedded data: URI stays per model
+    CHECK(ml.texture(ac->materials[1],TextureSlot::BaseColor)==ml.texture(a->materials[1],TextureSlot::BaseColor));   // embedded data: identical pixels are shared across models (keyed by content)
     // instantiate into a scene and render
     Scene scene; ModelInstance inst=am.instantiate(h,scene);
     CHECK(inst.valid()&&scene.aliveCount()==5&&!inst.nodes[4].valid()&&inst.nodes[3].valid()&&am.refCount(h)==3);

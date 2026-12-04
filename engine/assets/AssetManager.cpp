@@ -1,6 +1,8 @@
 #include "AssetManager.h"
 #include "MeshOptimizer.h"
 #include <algorithm>
+#include <cstring>
+#include <cstdio>
 #include <filesystem>
 #include <map>
 namespace nx {
@@ -138,8 +140,15 @@ bool AssetManager::upload(Entry& e,ModelData&& data,std::string& err){
     if(!r.valid()||r.image>=(int)data.images.size()) return {};
     auto k=std::make_pair(r.image,(int)u); auto it=held.find(k); if(it!=held.end()) return it->second;
     const ModelImage& im=data.images[r.image];
-    // external files are shared across models by canonical path; embedded images are owned by this model
-    std::string key=im.embedded()?e.key+"#image"+std::to_string(r.image):canonicalPath(im.path);
+    // external files are shared across models by canonical path; embedded images are shared by CONTENT (two GLBs that embed the same PNG/JPEG bytes use one GPU texture:
+    // the 10 city blocks each embed the same wall / road / glass maps, which used to cost ~1 GB of texture memory)
+    std::string key;
+    if(!im.embedded()) key=canonicalPath(im.path);
+    else if(!im.decoded.empty()){                                                         // hash of the decoded pixels (the encoded bytes are dropped after decoding); 8 bytes per step
+      const std::vector<uint8_t>& px=im.decoded.pixels; uint64_t h=1469598103934665603ull^((uint64_t)im.decoded.width<<32|im.decoded.height); size_t i=0;
+      for(;i+8<=px.size();i+=8){ uint64_t w; std::memcpy(&w,&px[i],8); h^=w; h*=1099511628211ull; h^=h>>29; } for(;i<px.size();i++){ h^=px[i]; h*=1099511628211ull; }
+      char hb[64]; std::snprintf(hb,sizeof hb,"embedded:%016llx:%ux%u",(unsigned long long)h,im.decoded.width,im.decoded.height); key=hb; }
+    else key=e.key+"#image"+std::to_string(r.image);
     TextureId t;
     if(!im.decoded.empty()) t=tm.create(key,im.decoded,u);
     else if((t=tm.find(key,u)).valid()) tm.addRef(t);

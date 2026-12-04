@@ -7,7 +7,7 @@ final class SplashViewController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad(); view.backgroundColor = SplashViewController.background
     let logo = UIImageView(image: UIImage(named: "Logo")); logo.contentMode = .scaleAspectFit
-    let title = UILabel(); title.text = "NEXUS ENGINE"; title.textColor = .white; title.font = .systemFont(ofSize: 24, weight: .heavy); title.textAlignment = .center
+    let title = UILabel(); title.text = "NEXUS"; title.textColor = .white; title.font = .systemFont(ofSize: 24, weight: .heavy); title.textAlignment = .center
     let sub = UILabel(); sub.text = "EDITOR"; sub.textColor = UIColor(red: 0.2, green: 0.7, blue: 1, alpha: 1); sub.font = .systemFont(ofSize: 13, weight: .semibold); sub.textAlignment = .center
     status.text = "Starting…"; status.textColor = UIColor(white: 0.6, alpha: 1); status.font = .monospacedSystemFont(ofSize: 12, weight: .regular); status.textAlignment = .center
     let spin = UIActivityIndicatorView(style: .medium); spin.color = .white; spin.startAnimating()

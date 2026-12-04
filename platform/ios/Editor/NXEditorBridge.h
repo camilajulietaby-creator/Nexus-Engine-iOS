@@ -25,4 +25,5 @@
 - (void)playerJump;
 - (void)playerLookDX:(float)dx dy:(float)dy;                   // finger drag in points
 - (void)playerZoom:(float)factor;
+- (void)shutdown;                                              // closes the project: stops Play and releases the engine (safe to call twice; later calls are no-ops)
 @end

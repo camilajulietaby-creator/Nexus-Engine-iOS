@@ -89,7 +89,7 @@ targets:
     info:
       path: Editor/Info.plist
       properties:
-        CFBundleDisplayName: NEXUS EDITOR
+        CFBundleDisplayName: Nexus
         UILaunchScreen: { UIColorName: LaunchBG, UIImageName: Logo }
         UIFileSharingEnabled: true               # project folder (Documents/Projects/<name>) visible in the Files app
         LSSupportsOpeningDocumentsInPlace: true

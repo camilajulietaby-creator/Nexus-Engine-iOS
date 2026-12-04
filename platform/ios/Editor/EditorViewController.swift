@@ -54,8 +54,10 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   @objc private func appWentToBackground() { autosave() }
   private func closeProject() {
-    autosave(); mtk.isPaused = true; mtk.delegate = nil
-    dismiss(animated: true) { [onClose] in onClose?() }
+    autosave(); mtk.isPaused = true; mtk.delegate = nil; view.isUserInteractionEnabled = false
+    NotificationCenter.default.removeObserver(self)
+    // Release the engine only after the dismissal finished (no frame/gesture can touch it any more), then refresh the project list.
+    dismiss(animated: true) { [weak self, onClose] in self?.bridge?.shutdown(); onClose?() }
   }
   override var prefersStatusBarHidden: Bool { true }
 

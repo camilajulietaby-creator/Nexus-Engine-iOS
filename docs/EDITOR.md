@@ -80,7 +80,7 @@ Status: compiled in CI only. These tabs have NOT been run on a device. Scripting
 
 ## Start screen, project list and saving (Stage 11)
 * Launch: system launch screen (logo on dark blue) → splash (logo, prepares the projects folder) → **Projects** list.
-* Projects live in `Documents/Projects/<Name>/` (`Assets/`, `Scenes/`, `project.json`), visible in the Files app → On My iPhone → NEXUS EDITOR → Projects.
+* Projects live in `Documents/Projects/<Name>/` (`Assets/`, `Scenes/`, `project.json`), visible in the Files app → On My iPhone → Nexus → Projects.
   The single project of older builds (`Documents/NexusProject`) is moved there automatically on first launch.
 * **+** / **New project** creates a project and opens it. Tap a row to open; swipe a row for Rename / Delete (delete asks for confirmation).
   Rows are ordered by last opened and show date and number of scenes.

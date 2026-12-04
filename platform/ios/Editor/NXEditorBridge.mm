@@ -42,25 +42,34 @@ static NSString* NS(const std::string& s) { return [NSString stringWithUTF8Strin
   } return self;
 }
 - (void)drawableSizeWillChange:(CGSize)size { if (_editor && size.width > 0 && size.height > 0) _editor->resizeViewport((uint32_t)size.width, (uint32_t)size.height); }
-- (void)frameWithDeltaTime:(float)dt { if (dt > 0.1f) dt = 0.1f; _editor->setGpuMs(_device->lastGpuFrameMs()); _editor->frame(dt); }
-- (NSString *)panelJSON:(NSString *)panelId { return NS(_editor->panel(panelId.UTF8String).dump()); }
-- (NSArray<NSString *> *)panelIds { NSMutableArray *a = [NSMutableArray new]; for (auto& id : _editor->panelIds()) [a addObject:NS(id)]; return a; }
-- (NSString *)menusJSON { return NS(_editor->menus().dump()); }
+- (void)frameWithDeltaTime:(float)dt { if (!_editor) return; if (dt > 0.1f) dt = 0.1f; _editor->setGpuMs(_device->lastGpuFrameMs()); _editor->frame(dt); }
+- (NSString *)panelJSON:(NSString *)panelId { if(!_editor) return @"{}"; return NS(_editor->panel(panelId.UTF8String).dump()); }
+- (NSArray<NSString *> *)panelIds { if(!_editor) return @[]; NSMutableArray *a = [NSMutableArray new]; for (auto& id : _editor->panelIds()) [a addObject:NS(id)]; return a; }
+- (NSString *)menusJSON { if(!_editor) return @"{}"; return NS(_editor->menus().dump()); }
 - (NSString *)perform:(NSString *)action args:(NSString *)argsJSON {
+  if (!_editor) return @"{}";
   nx::Json args = nx::Json::object();
   if (argsJSON.length) { nx::Json parsed; if (nx::Json::parse(argsJSON.UTF8String, parsed) && parsed.isObject()) args = parsed; }
   return NS(_editor->perform(action.UTF8String, args).dump());
 }
-- (uint64_t)revision { return _editor->revision(); }
-- (void)tapAt:(CGPoint)p additive:(BOOL)additive { _editor->onTap((float)p.x, (float)p.y, additive); }
-- (BOOL)dragBeginAt:(CGPoint)p { return _editor->onDragBegin((float)p.x, (float)p.y); }
-- (void)dragMoveAt:(CGPoint)p delta:(CGPoint)d { _editor->onDragMove((float)p.x, (float)p.y, (float)d.x, (float)d.y); }
-- (void)dragEnd { _editor->onDragEnd(); }
-- (void)panDX:(float)dx dy:(float)dy { _editor->onPan(dx, dy); }
-- (void)pinch:(float)scale { _editor->onPinch(scale); }
-- (BOOL)playerActive { return _editor->playerActive(); }
-- (void)playerMoveX:(float)x y:(float)y { _editor->playerMove(x, y); }
-- (void)playerJump { _editor->playerJump(); }
-- (void)playerLookDX:(float)dx dy:(float)dy { _editor->playerLook(dx, dy); }
-- (void)playerZoom:(float)factor { _editor->playerZoom(factor); }
+- (uint64_t)revision { if(!_editor) return 0; return _editor->revision(); }
+- (void)tapAt:(CGPoint)p additive:(BOOL)additive { if(!_editor) return; _editor->onTap((float)p.x, (float)p.y, additive); }
+- (BOOL)dragBeginAt:(CGPoint)p { if(!_editor) return NO; return _editor->onDragBegin((float)p.x, (float)p.y); }
+- (void)dragMoveAt:(CGPoint)p delta:(CGPoint)d { if(!_editor) return; _editor->onDragMove((float)p.x, (float)p.y, (float)d.x, (float)d.y); }
+- (void)dragEnd { if(!_editor) return; _editor->onDragEnd(); }
+- (void)panDX:(float)dx dy:(float)dy { if(!_editor) return; _editor->onPan(dx, dy); }
+- (void)pinch:(float)scale { if(!_editor) return; _editor->onPinch(scale); }
+- (BOOL)playerActive { if(!_editor) return NO; return _editor->playerActive(); }
+- (void)playerMoveX:(float)x y:(float)y { if(!_editor) return; _editor->playerMove(x, y); }
+- (void)playerJump { if(!_editor) return; _editor->playerJump(); }
+- (void)playerLookDX:(float)dx dy:(float)dy { if(!_editor) return; _editor->playerLook(dx, dy); }
+- (void)playerZoom:(float)factor { if(!_editor) return; _editor->playerZoom(factor); }
+// Orderly teardown when the project is closed: stop Play, then release the stack from the top down. The device is destroyed last and drains the in-flight GPU frames
+// in its destructor; doing this explicitly (not from dealloc, which can run mid-dismiss) avoids freeing resources a queued frame still uses.
+- (void)shutdown {
+  if (!_editor) return;
+  if (_editor->isPlaying()) _editor->stop();
+  _editor.reset(); _world.reset(); _scene.reset(); _assets.reset(); _renderer.reset(); _jobs.reset(); _device.reset();
+}
+- (void)dealloc { [self shutdown]; }
 @end

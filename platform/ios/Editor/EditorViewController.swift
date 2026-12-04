@@ -452,12 +452,20 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     form.addProperty(["key": "assets.filter", "label": "Filter", "type": "string", "value": p.str("filter")])
     _ = form.button("Import model… (glb / gltf / obj)") { [weak self] in self?.pickModel() }
     for m in p.arr("missing") { form.note("MISSING \(m.str("kind")): \(m.str("path")) (used by \(m.str("usedByName")))", color: .systemRed) }
-    for a in p.arr("assets") {
-      let kind = a.str("kind"), path = a.str("path")
-      let b = form.button("[\(kind)] \(path)  ·  used \(Int(a.num("usedBy")))×") { [weak self] in
-        if kind == "model" { self?.act("model.add", ["path": path]) } else if kind == "scene" { self?.act("scene.load", ["path": path]) }
-        else if kind == "material" { self?.act("material.assign", ["id": (parseJSON(self?.bridge.panelJSON("inspector") ?? "")["id"] as? NSNumber) ?? 0, "path": path]) } }
-      b.titleLabel?.font = .systemFont(ofSize: 13); b.titleLabel?.numberOfLines = 0
+    // Grouped by kind (models, scenes, materials, the rest) and sorted by file name; one line per asset (name truncated in the middle) so rows never overlap.
+    let order = ["model", "scene", "material"]; let titles = ["model": "Models", "scene": "Scenes", "material": "Materials"]; let icons = ["model": "🧊", "scene": "🎬", "material": "🎨"]
+    let assets = p.arr("assets"); let kinds = Set(assets.map { $0.str("kind") })
+    for kind in order + kinds.subtracting(order).sorted() where kinds.contains(kind) {
+      let items = assets.filter { $0.str("kind") == kind }.sorted { ($0.str("path") as NSString).lastPathComponent.localizedCaseInsensitiveCompare(($1.str("path") as NSString).lastPathComponent) == .orderedAscending }
+      form.header("\(titles[kind] ?? kind.capitalized) (\(items.count))")
+      for a in items {
+        let path = a.str("path"); let name = (path as NSString).lastPathComponent; let used = Int(a.num("usedBy"))
+        let b = form.button("\(icons[kind] ?? "📄")  \(name)" + (used > 0 ? "   ·  used \(used)×" : "")) { [weak self] in
+          if kind == "model" { self?.act("model.add", ["path": path]) } else if kind == "scene" { self?.act("scene.load", ["path": path]) }
+          else if kind == "material" { self?.act("material.assign", ["id": (parseJSON(self?.bridge.panelJSON("inspector") ?? "")["id"] as? NSNumber) ?? 0, "path": path]) } }
+        b.titleLabel?.font = .systemFont(ofSize: 13); b.titleLabel?.numberOfLines = 1; b.titleLabel?.lineBreakMode = .byTruncatingMiddle
+        b.heightAnchor.constraint(equalToConstant: 42).isActive = true; b.accessibilityLabel = path
+      }
     }
     form.note("Tap: model → add to scene · scene → open · material → assign to selection.")
   }

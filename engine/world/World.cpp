@@ -359,7 +359,7 @@ Json World::componentsToJson(const Object& o)const{
   return out; }
 bool World::applyComponents(Object& o,const Json& comps,std::vector<std::string>* warn){
   if(!comps.isObject()) return comps.isNull();
-  o.mesh.reset(); o.model.reset(); o.light.reset(); o.camera.reset(); o.probe.reset(); o.rigidbody.reset(); o.collider.reset(); o.animator.reset(); o.scripts.reset(); o.navAgent.reset(); o.navObstacle.reset(); o.audioSource.reset(); o.audioListener.reset(); o.particles.reset(); o.terrain.reset(); o.vegetation.reset(); o.water.reset(); o.environment.reset(); o.buoyancy.reset(); o.lod.reset(); o.player.reset(); o.unknownComponents=Json::object();
+  o.mesh.reset(); o.model.reset(); o.light.reset(); o.camera.reset(); o.probe.reset(); o.rigidbody.reset(); o.collider.reset(); o.animator.reset(); o.scripts.reset(); o.navAgent.reset(); o.navObstacle.reset(); o.audioSource.reset(); o.audioListener.reset(); o.particles.reset(); o.terrain.reset(); o.vegetation.reset(); o.water.reset(); o.environment.reset(); o.buoyancy.reset(); o.windSway.reset(); o.lod.reset(); o.player.reset(); o.unknownComponents=Json::object();
   for(auto& kv:comps.members()){
     const ComponentSchema* c=schema(kv.first);
     if(!c){ o.unknownComponents.set(kv.first,kv.second); if(warn) warn->push_back("object "+std::to_string(o.id)+": unknown component '"+kv.first+"' preserved"); continue; }

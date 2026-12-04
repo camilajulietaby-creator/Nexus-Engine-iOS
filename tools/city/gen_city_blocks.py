@@ -143,5 +143,5 @@ def write_glb(g, path, jpeg_max=None):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for k, (v, seed) in enumerate((('a', 101), ('b', 202), ('c', 303), ('d', 404))):
-        g = build_block(v, seed); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1)
+        g = build_block(v, seed); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(getattr(g, 'signs', []), open(OUT+f'block_{v}.signs.json', 'w'))
         tris = sum(len(P['i'])//3 for P in g.prims.values()); print(v, tris, 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

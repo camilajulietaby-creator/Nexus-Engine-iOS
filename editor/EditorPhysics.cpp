@@ -46,7 +46,7 @@ size_t Editor::addPlayColliders(){
     const Object* o=w_.find(id); if(!o||!o->terrain||o->collider||!w_.effectiveVisible(id)||!terrainSystem().terrain(id)) continue;
     std::string e; if(!w_.addComponent(id,"Collider",&e)) continue; w_.setProperty(id,"Collider","shape",Json("mesh")); w_.setProperty(id,"Collider","mesh",Json("")); n++; }
   for(ObjectId id:w_.allIds()){
-    const Object* o=w_.find(id); if(!o||o->player||o->collider||o->rigidbody||o->animator||o->terrain||o->water||!(o->mesh||o->model)||!w_.effectiveVisible(id)) continue;
+    const Object* o=w_.find(id); if(!o||o->player||o->collider||o->rigidbody||o->animator||o->terrain||o->water||o->windSway||o->name=="Sign bracket"||!(o->mesh||o->model)||!w_.effectiveVisible(id)) continue;
     if(!w_.hasGeometry(id)||w_.modelPending(id)){ pending++; continue; }
     std::string e; if(!w_.addComponent(id,"Collider",&e)) continue;
     w_.setProperty(id,"Collider","shape",Json(std::string(toString(mode)))); if(mode==PlayerAutoCollider::Box) fitColliderImpl(id,&e); n++; }
@@ -69,6 +69,7 @@ bool Editor::play(std::string* err){
   playSettings_=w_.settings; playCamera_=w_.activeCamera; playUndo_=std::move(undo_); playRedo_=std::move(redo_); undo_.clear(); redo_.clear(); group_=Group{}; dirtyBeforePlay_=dirty_;
   playWait_=0; playPending_=0; splashEmitter_=0; bubbleEmitter_=0; havePrevFeet_=false; ensureSplashEmitter(); addPlayColliders();
   sim_=std::make_unique<phys::ScenePhysics>(w_,jobs_); if(terrain_) terrain_->bindPhysics(sim_.get()); std::string first; sim_->start(&first);
+  { bool anyS=false; for(ObjectId id:w_.allIds()) if(const Object* o=w_.find(id)) if(o->windSway){ anyS=true; break; } if(anyS){ sway_=std::make_unique<environment::WindSwaySystem>(w_); sway_->begin(); } }   // hanging signs / banners swing with the weather's wind
   { bool anyB=false; for(ObjectId id:w_.allIds()) if(const Object* o=w_.find(id)) if(o->buoyancy){ anyB=true; break; } if(anyB){ buoy_=std::make_unique<water::BuoyancySystem>(w_,&waterSystem()); buoy_->attach(*sim_); } }   // buoyancy forces run as a physics pre-step (Stage 9.4)
   { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else { { bool anyW=false; for(ObjectId wid:w_.allIds()){ const Object* wo=w_.find(wid); if(wo&&wo->water){ anyW=true; break; } } if(anyW) rig_->bindWater(&waterSystem()); } logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")");
     { phys::SceneRayHit gh; const Vec3 f=rig_->feet(); const bool hit=sim_->raycast(Ray{f+Vec3{0,.5f,0},Vec3{0,-1,0}},200.f,gh,0xFFFFFFFFu,rig_->object());      // what is under the player at Play start?
@@ -95,7 +96,7 @@ void Editor::stop(){
   if(scripts_&&scripts_->running()){ scripts_->stop(); scripts_->bindPhysics(nullptr); scripts_->bindAnimation(nullptr); scripts_->bindNavigation(nullptr); scripts_->bindAudio(nullptr); scripts_->bindParticles(nullptr); scripts_->bindTerrain(nullptr); scripts_->bindVegetation(nullptr); scripts_->bindWater(nullptr); scripts_->bindEnvironment(nullptr); }          // OnDestroy while every object still exists, before the snapshot is restored
   if(anim_){ anim_->bindPhysics(nullptr); anim_->reset(); }                                   // bind pose back before the scene snapshot is restored
   stopNavAudio(); if(particles_) particles_->stop();
-  vegPhys_.reset(); buoy_.reset(); sim_->stop(); sim_.reset(); playing_=false; paused_=false; if(env_) env_->reset();   // the clock / weather of the Play session is dropped: the editor shows the component's own values again
+  if(sway_){ sway_->end(); sway_.reset(); } vegPhys_.reset(); buoy_.reset(); sim_->stop(); sim_.reset(); playing_=false; paused_=false; if(env_) env_->reset();   // the clock / weather of the Play session is dropped: the editor shows the component's own values again
  
   // restore: parents come before children in the snapshot (pre-order). Existing objects are overwritten in place (same ids), deleted ones are re-created.
   std::set<ObjectId> keep; for(auto& s:playSnapshot_) keep.insert(s.id);
@@ -116,6 +117,7 @@ void Editor::runFrame(float dt){
   advanceAnimation(dt); if(run) sim_->update(dt);
   if(run&&rig_) rig_->update(dt);
   if(run) waterInteract(dt);
+  if(run&&sway_){ const auto& vs=vegetationSystem().settings; sway_->update(dt,vs.windDirection,vs.windStrength); }
   if(run&&audio_) audio_->update(dt);
   if(particles_&&particles_->running()&&(run||(!playing_&&particlePreview_))){ Camera pc=viewCamera(); particles_->update(dt,&pc,(float)vw_/(float)vh_,true); }
   if(sc){ scripts_->endFrame(); input.beginFrame(); } }

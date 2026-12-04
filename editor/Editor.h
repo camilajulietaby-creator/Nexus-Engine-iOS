@@ -24,6 +24,7 @@
 #include "../engine/vegetation/VegetationPhysics.h"
 #include "../engine/water/WaterSystem.h"
 #include "../engine/water/BuoyancySystem.h"
+#include "../engine/environment/WindSway.h"
 #include "../engine/environment/EnvironmentSystem.h"
 #include "../engine/environment/QualityBinding.h"
 #include "../engine/core/Input.h"
@@ -195,6 +196,7 @@ public:
   bool modelerFaceMode=false;                                                              // taps select faces of the modeled object instead of objects
   Json modelerJson();
   int modelerPickFace(float px,float py);                                                  // screen pixel -> face index of the modeled object (-1 = none)
+  ObjectId placeHangingSign(int variant,const Vec3& pos,float yawDeg,ObjectId parent,std::string* err=nullptr);   // wall bracket + Chinese sign (WindSway) hanging from its tip; pos / yaw are local to `parent`; the arm points along +Z rotated by yaw
   ObjectId placeCityBlock(int variant,const Vec3& corner,std::string* err);   // a 45 x 45 m modern-Tokyo city block (street, sidewalks, buildings, lamps, neon lights) with its corner at `corner`
   ObjectId terrainTarget(ObjectId selected);                      // object that receives a Terrain: a bare empty / existing terrain, otherwise a NEW "Zona N" object (never a component of a character or prop)
   // ---- Nexus Modeler (beta): one EditMesh per modeled object, written to Assets/Models/Modeler/*.obj after every operation
@@ -282,7 +284,7 @@ private:
   std::unique_ptr<ScriptSystem> scripts_; script::ScriptProject scriptProject_; script::BuildResult lastBuild_; script::ScanResult lastScan_; std::string scriptStartIssue_; std::map<ObjectId,Json> capturedScripts_;
  void drawAnimationGizmos();
   Json profilerJson(); Json historyJson()const; std::vector<float> frameHist_, gpuHist_; float gpuMs_=0.f;   // last 120 frame times in ms (ring-ordered on output) for the Performance / Profiler graph
-   void setProfiling(bool on); Json optimizationJson(); bool configureOptimization(const Json& a,std::string* err); Json renderFeaturesJson(); bool configureRenderFeatures(const Json& a,std::string* err); Json navigationJson(); Json audioJson(); Json particlesJson(); Json terrainJson(); Json vegetationJson(); Json waterJson(); Json environmentJson(); std::unique_ptr<environment::EnvironmentSystem> env_; bool envPreview_=false; double envLastT_=0; std::unique_ptr<water::BuoyancySystem> buoy_; std::unique_ptr<vegetation::VegetationPhysics> vegPhys_; PerformanceGovernor gov_; FrameStats frameStats_{600}; bool profiling_=false; RenderSettings govBase_; bool govOn_=false; GovernorInput govIn_; Json performanceJson(); void updateGovernor(float dt); std::unique_ptr<vegetation::VegetationSystem> veg_; std::unique_ptr<water::WaterSystem> water_; double natureTime_=0; std::unique_ptr<terrain::TerrainSystem> terrain_; nav::CompositeGeometry navGeo_; void bindTerrainNav(nav::NavSystem& n); void terrainSnapshotCmd(ObjectId id,const std::string& label,std::shared_ptr<terrain::Terrain> before); std::unique_ptr<particles::ParticleSystem> particles_; bool particlePreview_=false; void startNavAudio(); void stopNavAudio();
+   void setProfiling(bool on); Json optimizationJson(); bool configureOptimization(const Json& a,std::string* err); Json renderFeaturesJson(); bool configureRenderFeatures(const Json& a,std::string* err); Json navigationJson(); Json audioJson(); Json particlesJson(); Json terrainJson(); Json vegetationJson(); Json waterJson(); Json environmentJson(); std::unique_ptr<environment::EnvironmentSystem> env_; bool envPreview_=false; double envLastT_=0; std::unique_ptr<water::BuoyancySystem> buoy_; std::unique_ptr<environment::WindSwaySystem> sway_; std::unique_ptr<vegetation::VegetationPhysics> vegPhys_; PerformanceGovernor gov_; FrameStats frameStats_{600}; bool profiling_=false; RenderSettings govBase_; bool govOn_=false; GovernorInput govIn_; Json performanceJson(); void updateGovernor(float dt); std::unique_ptr<vegetation::VegetationSystem> veg_; std::unique_ptr<water::WaterSystem> water_; double natureTime_=0; std::unique_ptr<terrain::TerrainSystem> terrain_; nav::CompositeGeometry navGeo_; void bindTerrainNav(nav::NavSystem& n); void terrainSnapshotCmd(ObjectId id,const std::string& label,std::shared_ptr<terrain::Terrain> before); std::unique_ptr<particles::ParticleSystem> particles_; bool particlePreview_=false; void startNavAudio(); void stopNavAudio();
   std::unique_ptr<nav::NavSystem> nav_; std::unique_ptr<audio::AudioSystem> audio_;
   std::unique_ptr<anim::AnimationSystem> anim_;
   Json physicsJson(); Json hierarchyJson(); Json inspectorJson(); Json assetsJson(); Json consoleJson(); Json materialsJson(); Json sceneJson(); Json toolbarJson(); Json statusJson();

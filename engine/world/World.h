@@ -99,7 +99,7 @@ struct Object {
   std::optional<MeshRendererC> mesh; std::optional<ModelC> model; std::optional<LightC> light; std::optional<CameraC> camera; std::optional<ProbeC> probe;
   std::optional<RigidbodyC> rigidbody; std::optional<ColliderC> collider; std::optional<AnimatorC> animator; std::optional<ScriptsC> scripts;
   std::optional<NavAgentC> navAgent; std::optional<NavObstacleC> navObstacle; std::optional<AudioSourceC> audioSource; std::optional<AudioListenerC> audioListener;
-  std::optional<ParticleEmitterC> particles; std::optional<TerrainC> terrain; std::optional<VegetationC> vegetation; std::optional<WaterC> water; std::optional<EnvironmentC> environment; std::optional<BuoyancyC> buoyancy; std::optional<LodGroupC> lod; std::optional<PlayerC> player;
+  std::optional<ParticleEmitterC> particles; std::optional<TerrainC> terrain; std::optional<VegetationC> vegetation; std::optional<WaterC> water; std::optional<EnvironmentC> environment; std::optional<BuoyancyC> buoyancy; std::optional<WindSwayC> windSway; std::optional<LodGroupC> lod; std::optional<PlayerC> player;
   Json unknownComponents=Json::object();                  // components this build does not know (kept for round trips)
 };
 

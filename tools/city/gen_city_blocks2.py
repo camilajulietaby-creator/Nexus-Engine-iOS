@@ -191,5 +191,5 @@ VARIANTS = {'e': (build_e, 505), 'f': (build_f, 606), 'g': (build_g, 707), 'h': 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for v, (fn, seed) in VARIANTS.items():
-        g = fn(seed); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1)
+        g = fn(seed); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(getattr(g, 'signs', []), open(OUT+f'block_{v}.signs.json', 'w'))
         tris = sum(len(P['i'])//3 for P in g.prims.values()); print(v, tris, 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

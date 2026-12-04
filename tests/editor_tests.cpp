@@ -552,6 +552,8 @@ static void testCityBlocks(){
   Json r=ed.perform("city.block",J("{\"variant\":1,\"x\":50,\"z\":-40}")); CHECK(r["ok"].asBool()); ObjectId b=(ObjectId)r["id"].asU64(); const Object* o=w.find(b); CHECK(o&&o->model);
   Vec3 p=w.worldTransform(b).position; CHECK(std::fabs(p.x-45.f)<1e-3f&&std::fabs(p.z+45.f)<1e-3f&&std::fabs(p.y)<1e-3f);        // snapped to the 45 m grid
   int lights=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->light&&q->parent==b) lights++; } CHECK(lights>=4&&lights<=8);
+  { int signsN=0, brackets=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->windSway&&q->parent&&w.find(q->parent)&&w.find(q->parent)->name=="Sign bracket"){ signsN++; if(w.find(q->parent)->parent==b) brackets++; } }
+    CHECK(signsN>=1&&signsN<=4&&brackets==signsN); }                                                       // block B comes with a few bracketed Chinese signs that sway
   CHECK(std::filesystem::exists(E.ed.project().abs("Assets/Models/City/block_b.glb")));
   CHECK(!ed.perform("city.block",J("{\"variant\":1}"))["ok"].asBool() || true);
   for(int v=0;v<Editor::kCityVariants;v++){ Json rv=ed.perform("city.block",J("{\"variant\":"+std::to_string(v)+",\"x\":"+std::to_string(200+v*45)+",\"z\":300}")); CHECK(rv["ok"].asBool()); ObjectId id=(ObjectId)rv["id"].asU64(); int nl=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->light&&q->parent==id) nl++; } CHECK(nl>=4&&nl<=10); const Object* q=w.find(id); CHECK(q&&q->collider); }
@@ -746,7 +748,20 @@ static void testModeler(){
   int f=ed.modelerPickFace(400,300); (void)f;                                                                    // must not crash
   CHECK(!ed.perform("modeler.op",J("{\"op\":\"bogus\"}"))["ok"].asBool());
 }
+static void testWindSway(){
+  std::printf("editor: wind sway (hanging signs)\n");
+  Env E("ed_sway"); Editor& ed=E.ed; World& w=E.world;
+  ObjectId a=ed.createPrimitive(PrimitiveKind::Cube); CHECK(ed.addComponent(a,"WindSway"));
+  ObjectId b=ed.createPrimitive(PrimitiveKind::Cube); CHECK(ed.addComponent(b,"WindSway")); CHECK(ed.setProperty(b,"WindSway","windGain",Json(0.0))&&ed.setProperty(b,"WindSway","breeze",Json(0.0)));   // no wind at all
+  Quat rest=w.local(a).rotation; auto& vs=ed.vegetationSystem().settings; vs.windDirection=0.f; vs.windStrength=2.f;                                      // wind blows toward +X
+  ed.play(); float maxAz=0,maxAx=0; for(int i=0;i<600;i++){ ed.simulate(1.f/60.f); Quat q=w.local(a).rotation; Vec3 d=q.rotate({0,-1,0}); maxAz=std::max(maxAz,d.x); maxAx=std::max(maxAx,std::fabs(d.z)); }
+  CHECK(maxAz>.08f); CHECK(maxAz<.67f);                                                         // the bottom of the sign swings toward the wind, never past max angle (40 deg -> .64)
+  CHECK(maxAx<maxAz*.35f);                                                                      // and (almost) not sideways
+  Vec3 db=w.local(b).rotation.rotate({0,-1,0}); CHECK(std::fabs(db.x)<1e-4f&&std::fabs(db.z)<1e-4f);   // without wind it hangs still
+  vs.windStrength=0.f; for(int i=0;i<1800;i++) ed.simulate(1.f/60.f); Vec3 dc=w.local(a).rotation.rotate({0,-1,0}); CHECK(std::fabs(dc.x)<.12f);       // breeze only: small motion
+  ed.stop(); Quat q=w.local(a).rotation; CHECK(near(q.x,rest.x)&&near(q.y,rest.y)&&near(q.z,rest.z)&&near(q.w,rest.w));                                     // Stop restores the rest pose
+}
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

@@ -89,6 +89,11 @@ def awnings(g, r, x0, z0, x1, z1, y0, gh):
     for k in range(4):
         F = Face(k, x0, z0, x1, z1, y0); n = max(1, int(round(F.L/4.5))); w = F.L/n
         for i in range(n): fbox(g, 'awn%d' % ((i+k+int(r.integers(4))) % 4), F, i*w+.2, (i+1)*w-.2, gh-1.25, gh-1.1, 0, 1.0)
+        if F.L >= 12:                                                                                    # hanging-sign anchors (the editor adds a bracket + a swinging Chinese sign here)
+            if not hasattr(g, 'signs'): g.signs = []
+            sr = np.random.default_rng(int(x0*131+z0*71+k*17+F.L*7))                                      # own generator: the block geometry stays exactly as before
+            for c in ((.2+.15*sr.random())*F.L, (.65+.15*sr.random())*F.L)[:1 if F.L < 20 else 2]:
+                p = F.P(c, gh+2.2, 0); g.signs.append(dict(pos=[round(float(p[0]), 3), round(float(p[1]), 3), round(float(p[2]), 3)], yaw=round(float(np.degrees(np.arctan2(F.n[0], F.n[2]))), 1), variant=int(sr.integers(8))))
 
 def hero_shopfront(g, r, x0, z0, x1, z1, y0, gh):
     """one real (Meshy) shopfront module, 4.5 m wide, in the middle of the +z face of a wide enough building"""

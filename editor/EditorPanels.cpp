@@ -260,6 +260,7 @@ void Editor::registerBuiltinActions(){
   reg("terrain.autoStop","Stop Auto-build","Terrain","",[this](const Json&){ autoBuildStop("stopped by the user"); return ok(); });
   reg("city.block","Add City Block","Create","",[this](const Json& a){ std::string e; Vec3 at=camera.target; if(a["x"].isNumber()) at.x=a["x"].asFloat(); if(a["z"].isNumber()) at.z=a["z"].asFloat(); at.x=std::floor(at.x/45.f+.5f)*45.f; at.z=std::floor(at.z/45.f+.5f)*45.f; at.y=0.f;
     ObjectId n=placeCityBlock(a["variant"].asInt(0),at,&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
+  reg("sign.hanging","Add Chinese Hanging Sign","Create","",[this](const Json& a){ std::string e; ObjectId n=placeHangingSign(a["variant"].asInt(0),{camera.target.x,3.f,camera.target.z},a["yaw"].asFloat(0),0,&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
   reg("modeler.new","New Model","Create","",[this](const Json& a){ std::string e; ObjectId n=modelerNew(a["kind"].asString("box"),&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
   reg("modeler.faceMode","Modeler Face Select","Modeler","",[this](const Json&){ modelerFaceMode=!modelerFaceMode; w_.touch(); return ok(); });
   reg("modeler.op","Modeler Operation","Modeler","",[this](const Json& a){ return modelerOp(a["op"].asString(),a); },hasSel);

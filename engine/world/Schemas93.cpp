@@ -86,6 +86,14 @@ void appendStage93Schemas(std::vector<ComponentSchema>& v){
     b.I("samples","Samples per axis",2,5,[](BuoyancyC& x)->int&{ return x.samples; });
     b.F("linearDrag","Water drag",0.f,50.f,[](BuoyancyC& x)->float&{ return x.linearDrag; }); b.F("angularDrag","Water angular drag",0.f,50.f,[](BuoyancyC& x)->float&{ return x.angularDrag; });
     v.push_back(std::move(c)); }
+  { ComponentSchema c; c.name="WindSway";
+    c.has=[](const Object& o){ return o.windSway.has_value(); }; c.add=[](Object& o){ if(!o.windSway) o.windSway=WindSwayC{}; }; c.remove=[](Object& o){ o.windSway.reset(); };
+    auto acc=[](Object& o)->WindSwayC&{ return *o.windSway; }; B<WindSwayC,decltype(acc)> b{c,acc};
+    b.Bo("enabled","Enabled",[](WindSwayC& x)->bool&{ return x.enabled; });
+    b.F("length","Pendulum length (m)",.1f,10.f,[](WindSwayC& x)->float&{ return x.length; }); b.F("damping","Damping",.05f,5.f,[](WindSwayC& x)->float&{ return x.damping; });
+    b.F("windGain","Wind gain",0.f,5.f,[](WindSwayC& x)->float&{ return x.windGain; }); b.F("breeze","Minimum breeze",0.f,2.f,[](WindSwayC& x)->float&{ return x.breeze; });
+    b.F("maxAngle","Max swing (deg)",1.f,80.f,[](WindSwayC& x)->float&{ return x.maxAngle; });
+    v.push_back(std::move(c)); }
   { ComponentSchema c; c.name="LodGroup";
     c.has=[](const Object& o){ return o.lod.has_value(); }; c.add=[](Object& o){ if(!o.lod) o.lod=LodGroupC{}; }; c.remove=[](Object& o){ o.lod.reset(); };
     auto acc=[](Object& o)->LodGroupC&{ return *o.lod; }; B<LodGroupC,decltype(acc)> b{c,acc};

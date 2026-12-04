@@ -73,4 +73,9 @@ struct LodGroupC {
 struct BuoyancyC {
   bool enabled=true; float density=500.f, fluidDensity=1000.f, sizeX=1.f, sizeY=1.f, sizeZ=1.f /*box of sample points, local metres, scaled by the object's scale*/; int samples=3 /*per axis 2..5*/; float linearDrag=1.2f, angularDrag=1.f;
   bool operator==(const BuoyancyC& o)const{ return enabled==o.enabled&&density==o.density&&fluidDensity==o.fluidDensity&&sizeX==o.sizeX&&sizeY==o.sizeY&&sizeZ==o.sizeZ&&samples==o.samples&&linearDrag==o.linearDrag&&angularDrag==o.angularDrag; } };
+// WindSway: the object hangs from its own origin (the hinge) and swings like a damped pendulum pushed by the weather's wind (shop signs, banners, lanterns, chains).
+// length = pendulum length in metres (a longer sign swings slower); breeze = minimum wind so it never hangs dead still; windGain scales the push; maxAngle limits the swing (degrees).
+struct WindSwayC {
+  bool enabled=true; float length=1.2f, damping=.5f, windGain=1.f, breeze=.45f, maxAngle=40.f;
+  bool operator==(const WindSwayC& o)const{ return enabled==o.enabled&&length==o.length&&damping==o.damping&&windGain==o.windGain&&breeze==o.breeze&&maxAngle==o.maxAngle; } };
 }

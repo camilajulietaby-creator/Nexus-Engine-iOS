@@ -7,6 +7,19 @@
 #include <sstream>
 namespace nx::editor {
 namespace fs=std::filesystem;
+ObjectId Editor::placeHangingSign(int variant,const Vec3& pos,float yawDeg,ObjectId parent,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
+  if(project_.root().empty()) return fail("open a project first"); if(bundledAssetsRoot.empty()) return fail("no bundled signs on this device");
+  const int v=((variant%8)+8)%8; const std::string srcDir=bundledAssetsRoot+"/models/city/"; std::error_code ec; fs::create_directories(project_.abs("Assets/Models/City"),ec);
+  auto copyIn=[&](const std::string& file)->std::string{ const std::string rel="Assets/Models/City/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ if(!fs::is_regular_file(srcDir+file,ec)) return ""; fs::copy_file(srcDir+file,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return ""; } return rel; };
+  const std::string br=copyIn("sign_bracket.glb"), sg=copyIn("sign_"+std::to_string(v)+".glb"); if(br.empty()||sg.empty()) return fail("bundled sign models not found");
+  beginGroup("Add hanging sign");
+  ObjectId b=addModel(br,parent); if(!b){ endGroup(); return fail("could not add the bracket"); } rename(b,"Sign bracket");
+  Transform tb; tb.position=pos; tb.rotation=Quat::fromAxisAngle({0,1,0},yawDeg*kPi/180.f); w_.setLocal(b,tb);
+  ObjectId s=addModel(sg,b); if(!s){ endGroup(); return fail("could not add the sign"); } rename(s,"Hanging sign");
+  Transform ts; ts.position={0.f,-.04f,.91f}; w_.setLocal(s,ts);
+  std::string ce; if(w_.addComponent(s,"WindSway",&ce)) w_.setProperty(s,"WindSway","length",Json(1.0));
+  endGroup(); return s; }
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");
@@ -25,5 +38,8 @@ ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err)
     ObjectId l=createLight(LightType::Point,n); if(!l) continue; const Json& P=L["pos"]; Transform lt; lt.position={P.at(0).asFloat(),P.at(1).asFloat(),P.at(2).asFloat()}; w_.setLocal(l,lt);
     rename(l,kind=="lamp"?"Street lamp":"Neon glow"); w_.setProperty(l,"Light","intensity",Json(L["intensity"].asFloat(30.f))); w_.setProperty(l,"Light","range",Json(L["range"].asFloat(10.f)));
     Json c=Json::array(); for(int k=0;k<3;k++) c.push(Json(L["color"].at((size_t)k).asFloat(1.f))); w_.setProperty(l,"Light","color",c); }
+  { Json signs=Json::array(); { std::ifstream in(srcDir+"block_"+v+".signs.json"); if(in){ std::stringstream ss; ss<<in.rdbuf(); std::string pe; Json j; if(Json::parse(ss.str(),j,&pe)&&j.isArray()) signs=j; } }
+    const size_t total=signs.size(), want=std::min<size_t>(4,total);                                  // a few per block, spread out (each is a bracket + a swinging sign)
+    for(size_t k=0;k<want;k++){ const Json& S=signs.at(total*k/want); const Json& P=S["pos"]; placeHangingSign(S["variant"].asInt(0),{P.at(0).asFloat(),P.at(1).asFloat(),P.at(2).asFloat()},S["yaw"].asFloat(0),n); } }
   select(n); endGroup(); return n; }
 }

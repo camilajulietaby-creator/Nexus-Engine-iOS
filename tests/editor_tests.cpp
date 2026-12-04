@@ -570,8 +570,9 @@ static void testImportCharacters(){
     nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_7"&&h.walk=="Walking"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&h.fall==h.jump); }
   { std::vector<std::string> n={"Running","Walking","Idle_6","Jump_Over_Obstacle_2","Sit_to_Stand_Transition_M","walking_2_inplace"};
     nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_6"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&(h.walk=="walking_2_inplace"||h.walk=="Walking")); }
+  { std::vector<std::string> n={"Running","Walking","Idle_12"}; nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_12"&&h.walk=="Walking"&&h.run=="Running"&&h.jump=="Idle_12"); }
   Env E("ed_chars"); Editor& ed=E.ed; World& w=E.world;
-  for(const char* f:{"Ixa.glb","personaje.glb"}){
+  for(const char* f:{"Ixa.glb","personaje.glb","Neon_Shadow.glb"}){
     std::string err; ObjectId id=ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/"+f,&err); CHECK(id!=0); if(!id){ std::printf("  %s: %s\n",f,err.c_str()); continue; }
     CHECK(w.hasComponent(id,"Model")&&w.hasComponent(id,"Animator")); E.settle();
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }

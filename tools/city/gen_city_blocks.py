@@ -47,10 +47,13 @@ def base_tile(g):
     H = .15; box(g, 'concrete', 6, 0, 6, 39, H, 39, lambda f, a, b: (a/4, b/4), top=('paving', lambda x, z: (x/4, z/4)))
     # lamps at the four platform corners
     for (lx, lz) in ((7.2, 7.2), (37.8, 7.2), (7.2, 37.8), (37.8, 37.8)):
-        box(g, 'metal', lx-.07, H, lz-.07, lx+.07, H+5.2, lz+.07, lambda f, a, b: (a, b))
-        hx = -1 if lx < 22 else 1; box(g, 'metal', lx-.07, H+5.1, lz-.07, lx+.07+hx*1.2 if hx > 0 else lx+.07, H+5.2, lz+.07, lambda f, a, b: (a, b)) if False else None
-        box(g, 'lampglow', lx-.35, H+5.2, lz-.12, lx+.35, H+5.32, lz+.12, lambda f, a, b: (0, 0), top=('lampglow', lambda x, z: (0, 0)))
-        g.lights.append(dict(pos=[lx, H+5.0, lz], color=[1.0, .82, .55], intensity=110.0, range=20.0, kind='lamp'))
+        hx = -1 if lx < 22 else 1                                                                           # the arm points over the street
+        box(g, 'metal', lx-.22, H, lz-.22, lx+.22, H+.55, lz+.22, lambda f, a, b: (a, b), top=('metal', lambda x, z: (x, z)))             # base
+        box(g, 'metal', lx-.07, H+.55, lz-.07, lx+.07, H+5.2, lz+.07, lambda f, a, b: (a, b))                                         # pole
+        ex = lx+hx*1.7; box(g, 'metal', min(lx, ex)-.07, H+5.1, lz-.05, max(lx, ex)+.07, H+5.25, lz+.05, lambda f, a, b: (a, b))        # arm
+        box(g, 'metal', ex-.42, H+5.0, lz-.17, ex+.42, H+5.14, lz+.17, lambda f, a, b: (a, b), top=('metal', lambda x, z: (x, z)))      # housing
+        box(g, 'lampglow', ex-.36, H+4.94, lz-.13, ex+.36, H+5.0, lz+.13, lambda f, a, b: (0, 0), top=('lampglow', lambda x, z: (0, 0)))   # glowing lens
+        g.lights.append(dict(pos=[ex, H+4.8, lz], color=[1.0, .82, .55], intensity=110.0, range=20.0, kind='lamp'))
     return H
 
 def build_block(variant, seed):
@@ -67,8 +70,10 @@ def build_block(variant, seed):
         def uvf(face, a, b, base=0.0): return ((a+base+off_u)/18.0, (b-y0-gh+off_v)/28.0)
         # shop ground floor: UV along the wall / 18 m, v from the strip (0..1 over 4.5 m)
         def uvs(face, a, b): return ((a+off_u)/18.0, 1.0-(b-y0)/gh if False else (b-y0)/gh)
-        # upper floors
-        box(g, fk, x0, y0+gh, z0, x1, y0+gh+fl*3.5, z1, lambda f, a, b: ((a+off_u)/18.0, (b-y0-gh)/28.0+off_v/28.0*0 + .0), top=('concrete', lambda x, z: (x/4, z/4)))
+        # upper floors: real geometry (window openings with reveals, sills, balconies, slab bands) on relief wall textures with normal maps
+        import gen_city_facades as FA
+        FA.building(g, r, x0, z0, x1, z1, y0+gh, fl, {'office': 'ribbon', 'apartment': 'brick', 'tile': 'plaster', 'dark': 'curtain'}[st], tint=[(1, 1, 1), (1, .98, .94), (.96, .93, .86), (.55, .6, .66)][styles.index(st)])
+        FA.awnings(g, r, x0, z0, x1, z1, y0, gh)
         # ground floor shopfront (4.5 m) on the two street-facing sides, concrete on the other two
         box(g, 'shop', x0, y0, z0, x1, y0+gh, z1, lambda f, a, b: ((a+off_u)/18.0, (b-y0)/gh*.0+ (b-y0)/gh))
         # slab between ground and first floor + parapet on the roof
@@ -109,7 +114,7 @@ def write_glb(g, path, jpeg_max=None):
         bin_.extend(data); views.append(v); return len(views)-1
     def tex(name):
         if name not in img_idx:
-            images.append({'bufferView': add(png_bytes(name)), 'mimeType': 'image/jpeg', 'name': name}); textures.append({'source': len(images)-1}); img_idx[name] = len(textures)-1
+            images.append({'bufferView': add(png_bytes(name)), 'mimeType': 'image/png' if name.endswith('.png') else 'image/jpeg', 'name': name}); textures.append({'source': len(images)-1}); img_idx[name] = len(textures)-1
         return img_idx[name]
     used = [m for m in g.mats if g.prims[m['name']]['i']]
     for m in used:
@@ -117,6 +122,7 @@ def write_glb(g, path, jpeg_max=None):
         if 'base' in m: pbr['baseColorTexture'] = {'index': tex(m['base'])}
         if 'color' in m: pbr['baseColorFactor'] = list(m['color'])+[1.0]
         if 'mr' in m: pbr['metallicRoughnessTexture'] = {'index': tex(m['mr'])}
+        if 'nrm' in m: mt['normalTexture'] = {'index': tex(m['nrm'])}
         mt['pbrMetallicRoughness'] = pbr
         if 'em' in m: mt['emissiveTexture'] = {'index': tex(m['em'])}
         if 'emissive' in m: mt['emissiveFactor'] = list(m['emissive'])

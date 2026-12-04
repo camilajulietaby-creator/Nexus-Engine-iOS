@@ -86,11 +86,12 @@ def build_e(seed):                                                  # stepped gl
     tiers = [(10, 10, 35, 35, int(r.integers(4, 7)), 'office'), (13.5, 13.5, 31.5, 31.5, int(r.integers(6, 10)), 'glass'), (17.5, 17.5, 27.5, 27.5, int(r.integers(5, 9)), 'glass')]
     gh = 4.5; y = H; box(g, 'shop', 10, y, 10, 35, y+gh, 35, lambda f, a, b: ((a+r.random()*0)/18.0, (b-y)/gh)); y += gh
     box(g, 'concrete', 9.85, y-.25, 9.85, 35.15, y+.05, 35.15, T4)
+    import gen_city_facades as FA
     for (x0, z0, x1, z1, fl, st) in tiers:
-        fk = facmat(g, st); top = y+fl*3.5; box(g, fk, x0, y, z0, x1, top, z1, facade_uv(r, y), top=('concrete', lambda x, z: (x/4, z/4)))
+        top = FA.building(g, r, x0, z0, x1, z1, y, fl, 'ribbon' if st == 'office' else 'curtain', tint=(1, 1, 1) if st == 'office' else (.5, .56, .64))
         for (px0, pz0, px1, pz1) in ((x0, z0, x1, z0+.25), (x0, z1-.25, x1, z1), (x0, z0, x0+.25, z1), (x1-.25, z0, x1, z1)): box(g, 'concrete', px0, top, pz0, px1, top+.9, pz1, T4, top=('concrete', lambda x, z: (x/4, z/4)))
-        y = top+.9 if False else top
-        yb = top
+        y = top; yb = top
+    FA.awnings(g, r, 10, 10, 35, 35, H, gh)
     rooftop(g, r, 17.5, 17.5, 27.5, 27.5, yb, 3, True)
     neon_signs(g, r, 10, 10, 35, 35, H+gh+.5, H+gh+14, 3)
     return g

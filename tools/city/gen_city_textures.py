@@ -136,6 +136,35 @@ def road():
 def roof(seed=51):
     N = 512; yy, xx = np.mgrid[0:N, 0:N]; n = noise(N, 1.8, seed); a = np.ones((N, N, 3), np.float32)*hexc('#4a4f58')*(.8+.4*n[..., None])
     row = (yy % 32); a *= (.82+.18*np.sin(row/32*np.pi))[..., None]; a[(row < 2)] *= .55; stag = ((yy//32) % 2)*16; a[(((xx+stag) % 32) < 2)] *= .7; save(a, 'roof_albedo.jpg')
+
+# ---------- wall materials with real relief (albedo + normal map + rough/metal): 4 m x 4 m tiles ----------
+def normal_from_height(h, strength):
+    gx = (np.roll(h, -1, 1)-np.roll(h, 1, 1))*.5; gy = (np.roll(h, -1, 0)-np.roll(h, 1, 0))*.5                 # periodic: the tile stays seamless
+    n = np.dstack([-gx*strength, gy*strength, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True); return (n*.5+.5).astype(np.float32)
+def streaks(N, seed):
+    r = rng(seed); col = noise(N, 2.6, seed)[0:1, :]; fall = noise(N, 1.3, seed+1); return np.clip(col*(.4+.9*fall)-.35, 0, 1)         # rain streaks running down the wall
+def save_small(a, name, n=512):                                                                             # relief / material maps need less resolution than the albedo: smaller files, same look
+    im = Image.fromarray((np.clip(a, 0, 1)*255+.5).astype(np.uint8)).resize((n, n), Image.LANCZOS); im.save(OUT+name) if name.endswith('png') else im.save(OUT+name, quality=92)
+def walls():
+    N = 1024; yy, xx = np.mgrid[0:N, 0:N]; fine = noise(N, 2.2, 61); med = noise(N, 1.0, 62)
+    # concrete: 2 m panels with groove seams + tie holes
+    h = .15*fine+.1*med; seam = ((xx % 512) < 4) | ((yy % 512) < 4); h = np.where(seam, -.9, h)
+    for cx in (128, 384, 640, 896):
+        for cy in (128, 384, 640, 896): h = np.where((xx-cx)**2+(yy-cy)**2 < 36, -.8, h)
+    a = np.ones((N, N, 3), np.float32)*hexc('#a9a9a4')*(.82+.36*med[..., None])*(.94+.12*fine[..., None]); a *= (1-.3*streaks(N, 63))[..., None]; a[seam] *= .62
+    mr = np.zeros((N, N, 3), np.float32); mr[..., 1] = np.clip(.78+.18*fine-.1*streaks(N, 63), 0, 1)
+    save(a, 'wall_concrete_albedo.jpg'); save_small(normal_from_height(h, 2.4), 'wall_concrete_normal.png'); save_small(mr, 'wall_concrete_mr.jpg')
+    # brick: 16 bricks across 4 m, 48 courses, running bond
+    rows = np.floor(yy*48/N).astype(int); fy = (yy*48/N) % 1; fx = ((xx*16/N)+(rows % 2)*.5) % 1; cols = np.floor((xx*16/N)+(rows % 2)*.5).astype(int) % 16
+    mortar = (fy < .14) | (fx < .05); r_ = rng(64); tone = r_.random((48, 16)).astype(np.float32); t = tone[rows, cols]
+    h = np.where(mortar, -.9, .05+.15*fine+.12*(t-.5)); base = hexc('#8c4a38')*(.7+.6*t[..., None])*(.9+.2*fine[..., None])
+    a = np.where(mortar[..., None], hexc('#a09a90')[None, None, :]*(.8+.3*fine[..., None]), base); a *= (1-.35*streaks(N, 65))[..., None]
+    mr = np.zeros((N, N, 3), np.float32); mr[..., 1] = np.where(mortar, .95, .8-.1*t)
+    save(a, 'wall_brick_albedo.jpg'); save_small(normal_from_height(h, 3.0), 'wall_brick_normal.png'); save_small(mr, 'wall_brick_mr.jpg')
+    # stucco / plaster: pale, fine grain, soft stains (tinted per building through the material colour)
+    h = .5*fine+.3*noise(N, .5, 66)+.2*med; a = np.ones((N, N, 3), np.float32)*hexc('#e2d9c6')*(.9+.2*med[..., None])*(.95+.1*noise(N, .4, 67)[..., None]); a *= (1-.28*streaks(N, 68))[..., None]
+    mr = np.zeros((N, N, 3), np.float32); mr[..., 1] = np.clip(.85+.1*fine, 0, 1)
+    save(a, 'wall_plaster_albedo.jpg'); save_small(normal_from_height(h, 1.6), 'wall_plaster_normal.png'); save_small(mr, 'wall_plaster_mr.jpg')
 def paving():
     N = 1024; a = np.ones((N, N, 3), np.float32)*hexc('#8a8780'); t = 64; yy, xx = np.mgrid[0:N, 0:N]
     g = ((xx % t) < 3) | ((yy % t) < 3); n = noise(N, 1.5, 41); a *= (.8+.4*n[..., None])*(.92+.16*noise(N, .3, 42)[..., None]); a[g] *= .55; save(a, 'paving_albedo.jpg')
@@ -143,4 +172,4 @@ def paving():
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for nm, st, sd in (('facade_office', 'office', 11), ('facade_apartment', 'apartment', 12), ('facade_tile', 'tile', 13), ('facade_dark', 'dark', 14), ('facade_glass', 'glass', 15), ('facade_house', 'house', 16), ('facade_industrial', 'industrial', 17)): facade(nm, st, sd)
-    shop(); signs(); road(); paving(); roof(); print('ok', sorted(os.listdir(OUT)))
+    shop(); signs(); road(); paving(); roof(); walls(); print('ok', sorted(os.listdir(OUT)))

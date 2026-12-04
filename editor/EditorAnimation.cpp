@@ -39,6 +39,8 @@ ObjectId Editor::importCharacter(const std::string& glb,std::string* err){
   ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie;
   if(!nx::importModel(project_.abs(rel),md,&ie,opt)){ if(err)*err=ie; logError("editor","import failed: "+ie); return 0; }
   std::vector<std::string> names; for(auto& a:md.animations) names.push_back(a.name);
+  { std::vector<std::string> dirs; dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary);
+    for(const std::string& n:anim::libraryClipNames(dirs)) if(std::find(names.begin(),names.end(),n)==names.end()) names.push_back(n); }   // clips the shared library will add
   HumanoidClipNames hn=matchHumanoidClips(names); AnimationController c=makeHumanoidController(hn,1.5f,4.f);
   std::string stem=fs::path(rel).stem().string(), ctl=fs::path(rel).parent_path().generic_string()+"/"+stem+".nxcontroller"; c.name=stem;
   std::string se; if(!c.save(project_.abs(ctl),&se)){ if(err)*err=se; return 0; }

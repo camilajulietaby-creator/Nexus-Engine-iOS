@@ -571,7 +571,7 @@ static void testImportCharacters(){
   { std::vector<std::string> n={"Running","Walking","Idle_6","Jump_Over_Obstacle_2","Sit_to_Stand_Transition_M","walking_2_inplace"};
     nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_6"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&(h.walk=="walking_2_inplace"||h.walk=="Walking")); }
   { std::vector<std::string> n={"Running","Walking","Idle_12"}; nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_12"&&h.walk=="Walking"&&h.run=="Running"&&h.jump=="Idle_12"); }
-  Env E("ed_chars"); Editor& ed=E.ed; World& w=E.world;
+  Env E("ed_chars"); Editor& ed=E.ed; ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations"; World& w=E.world;
   // shared animation library: a character without animations (stripped copy of Ixa's rig is not available, so use a library GLB with another character's clips)
   { Env L("ed_lib"); L.ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";
     std::string err; ObjectId id=L.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Ixa.glb",&err); CHECK(id!=0); L.settle();

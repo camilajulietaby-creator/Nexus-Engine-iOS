@@ -57,6 +57,10 @@ int Editor::modelerPickFace(float px,float py){
       float iv=1.f/det; Vec3 tv=o-a; float u=dot(tv,pv)*iv; if(u<0||u>1) continue; Vec3 qv=cross(tv,e1); float v=dot(d,qv)*iv; if(v<0||u+v>1) continue; float t=dot(e2,qv)*iv; if(t>1e-4f&&t<bt){ bt=t; best=f; } } }
   return best; }
 
+bool Editor::modelerGizmoFrame(Vec3& c){
+  if(!modelerFaceMode||playing_) return false; ObjectId id=primary(); auto it=modeler_.find(id); if(it==modeler_.end()||it->second.faces.empty()||isLocked(id)) return false;
+  auto vs=it->second.mesh.vertsOfFaces(it->second.faces); if(vs.empty()) return false; Vec3 s{}; for(int v:vs) s=s+it->second.mesh.verts[v];
+  w_.refreshTransforms(); c=w_.worldMatrix(id).transformPoint(s*(1.f/vs.size())); return true; }
 Json Editor::modelerJson(){
   Json j=Json::object(); ObjectId id=primary(); auto it=modeler_.find(id); const bool has=it!=modeler_.end(); j.set("active",has); j.set("faceMode",modelerFaceMode);
   if(has){ const auto st=it->second.mesh.stats(); j.set("name",it->second.name); j.set("verts",(uint64_t)st.verts); j.set("faces",(uint64_t)st.faces); j.set("edges",(uint64_t)st.edges);

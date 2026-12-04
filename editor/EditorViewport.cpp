@@ -31,7 +31,8 @@ ObjectId Editor::pick(float px,float py){
     if(t<bestT){ bestT=t; best=id; } }
   return best; }
 void Editor::onTap(float px,float py,bool additive){
-  if(modelerFaceMode&&!playing_&&modeler_.count(primary())){ Json a=Json::object(); a.set("op",Json("select")); a.set("mode",Json("pick")); a.set("x",Json((double)px)); a.set("y",Json((double)py)); a.set("add",Json(additive)); modelerOp("select",a); return; }
+  if(modelerFaceMode&&!playing_&&modeler_.count(primary())){ Vec3 mc; if(modelerGizmoFrame(mc)){ Camera c=viewCamera(); gizmo_.setFrame(mc,Quat{},Tool::Move); if(gizmo_.hitTest(pickRay(px,py),c.position,c.fovY,(float)vh_)!=Handle::None) return; }
+    Json a=Json::object(); a.set("op",Json("select")); a.set("mode",Json("pick")); a.set("x",Json((double)px)); a.set("y",Json((double)py)); a.set("add",Json(additive)); modelerOp("select",a); return; }
   if(tool!=Tool::Select&&primary()&&!isLocked(primary())){
     Camera c=viewCamera(); Ray r=pickRay(px,py); Transform wt=w_.worldTransform(primary());
     gizmo_.setFrame(wt.position,(space==Space::Local||tool==Tool::Scale)?wt.rotation:Quat{},tool);
@@ -44,6 +45,8 @@ std::vector<ObjectId> Editor::dragTargets()const{
   return out; }
 bool Editor::onDragBegin(float px,float py){
   tapPx_=px; tapPy_=py; ObjectId p=primary();
+  { Vec3 mc; if(modelerGizmoFrame(mc)){ Camera c=viewCamera(); Ray r=pickRay(px,py); gizmo_.setFrame(mc,Quat{},Tool::Move); Handle h=gizmo_.hitTest(r,c.position,c.fovY,(float)vh_);
+      if(h!=Handle::None){ modelerDragStart_=modeler_[p].mesh; modelerDragCenter_=mc; modelerDrag_=true; gizmo_.begin(h,r,c.position); dragging_=h; return true; } } }
   if(tool==Tool::Select||!p||isLocked(p)||!w_.effectiveVisible(p)) return false;
   Camera c=viewCamera(); Ray r=pickRay(px,py); Transform wt=w_.worldTransform(p);
   gizmo_.setFrame(wt.position,(space==Space::Local||tool==Tool::Scale)?wt.rotation:Quat{},tool);
@@ -56,6 +59,8 @@ bool Editor::onDragBegin(float px,float py){
 void Editor::onDragMove(float px,float py,float dx,float dy){
   if(dragging_==Handle::None){ camera.orbit(-dx*.008f,-dy*.008f); return; }
   Ray r=pickRay(px,py); GizmoDelta d=gizmo_.drag(r,snap); if(!d.active) return;
+  if(modelerDrag_){ ObjectId id=primary(); auto it=modeler_.find(id); if(it==modeler_.end()) return; Mat4 inv=w_.worldMatrix(id).inverse();
+    Vec3 ld=inv.transformPoint(modelerDragCenter_+d.move)-inv.transformPoint(modelerDragCenter_); it->second.mesh=modelerDragStart_; it->second.mesh.translate(it->second.mesh.vertsOfFaces(it->second.faces),ld); return; }
   for(auto& s:dragStart_){
     if(!w_.contains(s.id)) continue;
     if(tool==Tool::Move){ Transform t=s.world; t.position=t.position+d.move; w_.setWorldTransform(s.id,t); }
@@ -64,6 +69,8 @@ void Editor::onDragMove(float px,float py,float dx,float dy){
     else if(tool==Tool::Scale){ Transform t=s.local; t.scale={s.local.scale.x*d.scale.x,s.local.scale.y*d.scale.y,s.local.scale.z*d.scale.z}; w_.setLocal(s.id,t); } } }
 void Editor::onDragEnd(){
   if(dragging_==Handle::None) return;
+  if(modelerDrag_){ modelerDrag_=false; gizmo_.end(); dragging_=Handle::None; ObjectId id=primary(); auto it=modeler_.find(id);
+    if(it!=modeler_.end()){ it->second.undo.push_back(modelerDragStart_); it->second.redo.clear(); std::string ce; modelerCommit(id,it->second,&ce); } return; }
   gizmo_.end(); dragging_=Handle::None; dragStart_.clear(); endGroup(); }
 void Editor::onPan(float dx,float dy){ camera.pan(dx,dy,(float)vh_); }
 void Editor::onPinch(float s){ if(s>1e-3f) camera.zoom(1.f/s); }
@@ -121,8 +128,9 @@ void Editor::buildOverlay(){
       if(c.shape==ColliderShape::Mesh){ dd_.box(w_.localBounds(id),w_.worldMatrix(id),col,a,wd); continue; }                                  // mesh colliders: bounds in the editor, triangles while playing
       phys::ShapeDesc sh; if(!phys::shapeFromCollider(c,wt.scale,nullptr,sh)) continue;
       phys::drawShape(dd_,sh,phys::Pose{wt.position+wt.rotation.rotate(sh.center),(wt.rotation*sh.rotation).normalized()},col,a,wd); } }
+  { Vec3 mc; if(modelerGizmoFrame(mc)){ gizmo_.setFrame(mc,Quat{},Tool::Move); gizmo_.draw(dd_,cam.position,cam.fovY,dragging_!=Handle::None?dragging_:hover_); } }
   ObjectId pr=primary();
-  if(!playing_&&tool!=Tool::Select&&pr&&!isLocked(pr)&&w_.effectiveVisible(pr)){
+  if(!playing_&&!modelerFaceMode&&tool!=Tool::Select&&pr&&!isLocked(pr)&&w_.effectiveVisible(pr)){
     Transform wt=w_.worldTransform(pr); gizmo_.setFrame(wt.position,(space==Space::Local||tool==Tool::Scale)?wt.rotation:Quat{},tool);
     gizmo_.draw(dd_,cam.position,cam.fovY,dragging_!=Handle::None?dragging_:hover_); }
 }

@@ -734,6 +734,13 @@ static void testModeler(){
   CHECK(ed.perform("modeler.op",J("{\"op\":\"undo\"}"))["faces"].asU64()==10);
   CHECK(ed.perform("modeler.op",J("{\"op\":\"redo\"}"))["faces"].asU64()==14);
   ed.perform("modeler.op",J("{\"op\":\"select\",\"mode\":\"face\",\"index\":0}")); r=ed.perform("modeler.op",J("{\"op\":\"delete\"}")); CHECK(r["ok"].asBool()&&r["faces"].asU64()==13);
+  { r=ed.perform("modeler.new",J("{\"kind\":\"box\"}")); ObjectId m2=(ObjectId)r["id"].asU64(); ed.update();
+    ed.perform("modeler.op",J("{\"op\":\"select\",\"mode\":\"face\",\"index\":4}")); ed.perform("modeler.faceMode");
+    Camera c=ed.viewCamera(); Mat4 vp=c.proj((float)800/600)*c.view(); Vec3 top=w.worldMatrix(m2).transformPoint({0,.5f,0}); Vec3 nd=vp.project(top);
+    float px=(nd.x*.5f+.5f)*800.f, py=(1.f-(nd.y*.5f+.5f))*600.f; std::string before=w.find(m2)->model->path;
+    bool began=ed.onDragBegin(px,py); CHECK(began);
+    if(began){ ed.onDragMove(px+40,py-40,40,-40); ed.onDragEnd(); CHECK(w.find(m2)->model->path!=before); Json st=ed.panel("modeler"); CHECK(st["active"].asBool()); }
+    ed.perform("modeler.faceMode"); }
   int f=ed.modelerPickFace(400,300); (void)f;                                                                    // must not crash
   CHECK(!ed.perform("modeler.op",J("{\"op\":\"bogus\"}"))["ok"].asBool());
 }

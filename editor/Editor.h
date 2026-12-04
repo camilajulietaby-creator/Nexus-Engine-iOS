@@ -202,6 +202,8 @@ public:
   std::map<ObjectId,ModelerState> modeler_; int nextModelNumber_=1;
   ModelerState* modelerFor(ObjectId id,std::string* err);
   bool modelerCommit(ObjectId id,ModelerState& st,std::string* err);
+  bool modelerDrag_=false; modeling::EditMesh modelerDragStart_; Vec3 modelerDragCenter_{};                // gizmo drag of the selected faces (the file is rewritten on release)
+  bool modelerGizmoFrame(Vec3& worldCenter);                                                  // selection centre in world space (false when nothing is selected / not in face mode)
   int nextCityNumber_=1; int nextZoneNumber()const;                                      // 1, 2, 3 ...: the first free "Zona N" name
   bool terrainNeighbor(ObjectId id,const std::string& dir,const Json& args,std::string* err);   // new tile "Zona N" next to a terrain (east / west / north / south), stitched to it
   bool terrainJoin(ObjectId id,std::string* err);                 // stitches the terrain to every neighbouring terrain tile that touches it

@@ -2,6 +2,7 @@
 // keyframes) and the procedural test character. All panel data is plain JSON, like the other panels (the iOS UI and the tests read the same thing).
 #include "Editor.h"
 #include "../engine/animation/Controller.h"
+#include "../engine/animation/FbxExport.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -18,6 +19,18 @@ anim::AnimationSystem& Editor::animationSystem(){
   std::vector<std::string> dirs; if(!project_.root().empty()) dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary);
   if(anim_->settings.libraryDirs!=dirs) anim_->settings.libraryDirs=dirs;
   return *anim_; }
+std::string Editor::exportFBX(ObjectId id,std::string* err){
+  auto fail=[&](const std::string& m)->std::string{ if(err)*err=m; logError("editor","FBX export: "+m); return std::string(); };
+  const Object* ob=id?w_.find(id):nullptr; if(!ob||!ob->model.has_value()) return fail("select an object with a Model first");
+  if(project_.root().empty()) return fail("open a project first");
+  const std::string rel=w_.getProperty(id,"Model","path").asString(); ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie;
+  if(!nx::importModel(w_.resolve(rel),md,&ie,opt)) return fail("cannot read the model: "+ie);
+  anim::ModelRig rig; std::string re; const bool hasRig=anim::buildModelRig(md,rig,&re)&&!rig.empty();
+  if(hasRig){ std::vector<std::string> dirs; dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary); anim::addLibraryClips(rig,dirs); }
+  std::error_code ec; fs::create_directories(project_.abs("Exports"),ec); std::string nmx=ob->name.empty()?fs::path(rel).stem().string():ob->name; for(char& c:nmx) if(c=='/'||c=='\\'||c==':') c='_';
+  const std::string out=project_.abs("Exports/"+nmx+".fbx"); anim::FbxExportOptions fo; fo.animations=hasRig; std::string xe;
+  if(!anim::exportFBX(md,rig,out,fo,&xe)) return fail(xe);
+  logInfo("editor","exported "+out+(hasRig?" ("+std::to_string(rig.clips->names().size())+" clips)":"")); return out; }
 ObjectId Editor::importBundledCharacter(const std::string& name,std::string* err){
   const std::string clean=fs::path(name).filename().string();         // no path traversal out of assets/models
   if(bundledAssetsRoot.empty()||clean.empty()||clean!=name){ if(err)*err="no bundled character '"+name+"'"; return 0; }

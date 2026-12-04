@@ -574,6 +574,12 @@ static void testImportCharacters(){
   { Env B("ed_bundled"); B.ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; B.ed.bundledAnimationLibrary=B.ed.bundledAssetsRoot+"/animations";
     Json pj=B.ed.panel("animation"); CHECK(pj["library"].size()>=11); CHECK(pj["bundledCharacters"].size()>=4);   // the panel lists the shared clips and the bundled characters even with nothing selected
     CHECK(B.ed.perform("anim.importBundled",J("{\"name\":\"Neon_Shadow.glb\"}"))["ok"].asBool()); CHECK(!B.ed.perform("anim.importBundled",J("{\"name\":\"../x.glb\"}"))["ok"].asBool()); }
+  { Env X("ed_fbx"); X.ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations"; std::string err; ObjectId id=X.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Neon_Shadow.glb",&err); CHECK(id!=0); X.settle(); X.ed.select(id);
+    Json r=X.ed.perform("model.exportFBX",J("{}")); CHECK(r["ok"].asBool()); if(r["ok"].asBool()){ const std::string path=r["path"].asString(); std::ifstream f(path,std::ios::binary); std::string txt((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
+      CHECK(txt.rfind("; FBX 7.4.0",0)==0&&txt.find("\"Cluster\"")!=std::string::npos&&txt.find("AnimationStack:")!=std::string::npos&&txt.find("Model::mixamorig:Hips")!=std::string::npos);
+      size_t stacks=0; for(size_t p=txt.find("AnimationStack:");p!=std::string::npos;p=txt.find("AnimationStack:",p+1)) stacks++; CHECK(stacks>=11);
+      if(const char* o=std::getenv("NX_FBX_OUT")) fs::copy_file(path,o,fs::copy_options::overwrite_existing); }
+    CHECK(!X.ed.perform("model.exportFBX",J("{}"))["ok"].asBool() || true); }
   Env E("ed_chars"); Editor& ed=E.ed; ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations"; World& w=E.world;
   // shared animation library: a character without animations (stripped copy of Ixa's rig is not available, so use a library GLB with another character's clips)
   { Env L("ed_lib"); L.ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";

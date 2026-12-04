@@ -284,7 +284,16 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
         let id = it.str("id"); let a = UIAction(title: it.str("label"), attributes: it.bool("enabled") ? [] : .disabled) { [weak self] _ in self?.run(id) }; return a })
     }
   }
+  /// FBX export of the selected model (mesh + skeleton + skin + every clip incl. the shared library) -> share sheet (Files / AirDrop / other apps).
+  private func exportFBX() {
+    let r = bridge.perform("model.exportFBX", args: "{}"); report(r)
+    guard let path = parseJSON(r)["path"] as? String else { return }
+    let vc = UIActivityViewController(activityItems: [URL(fileURLWithPath: path)], applicationActivities: nil)
+    vc.popoverPresentationController?.sourceView = view; vc.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+    present(vc, animated: true)
+  }
   private func run(_ action: String) {
+    if action == "model.exportFBX" { exportFBX(); return }
     if action == "model.import" || action == "anim.importCharacter" || action == "anim.addToLibrary" { pickModel(action: action); return }
     if action == "scene.saveAs" { promptName("Save scene as", "Scenes/NewScene.nxscene") { [weak self] n in self?.report(self?.bridge.perform(action, args: toJSON(["path": n])) ?? "") }; return }
     if action == "scene.load" { promptName("Open scene", "Scenes/Main.nxscene") { [weak self] n in self?.report(self?.bridge.perform(action, args: toJSON(["path": n])) ?? "") }; return }
@@ -422,6 +431,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     GenericPanels.render(p, into: liveRows)
   }
   private func act(_ a: String, _ args: JSONObject = [:]) {
+    if a == "model.exportFBX" { exportFBX(); return }
     if a == "anim.importCharacter" || a == "anim.addToLibrary" { pickModel(action: a); return }   // these need a file: open the picker first
     report(bridge.perform(a, args: toJSON(args))); refreshPanel(force: false)   // show the result at once
   }

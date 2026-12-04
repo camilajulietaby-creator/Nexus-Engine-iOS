@@ -24,7 +24,7 @@ enum GenericPanels {
       return [q("Toggle animation preview", "anim.preview"), q("Toggle skeleton overlay", "anim.skeletons"), q("Toggle all skeletons", "anim.allSkeletons"),
               q("Toggle animation event log", "anim.logEvents"), q("Add Animator to selection", "anim.addAnimator"), q("Create test character", "anim.testCharacter"),
               q("Import character… (glb, Mixamo clips)", "anim.importCharacter"), q("Add animations to library… (glb)", "anim.addToLibrary"),
-              q("Pause / resume animation", "anim.pause"), q("Back to controller", "anim.stopDirect"),
+              q("Export selected as FBX (model + skeleton + all clips)", "model.exportFBX"), q("Pause / resume animation", "anim.pause"), q("Back to controller", "anim.stopDirect"),
               q("Speed ×0.5", "anim.speed", ["value": 0.5]), q("Speed ×1", "anim.speed", ["value": 1.0]), q("Speed ×2", "anim.speed", ["value": 2.0]),
               q("Global time scale ×1", "anim.timeScale", ["value": 1.0]), q("Global time scale ×0.25", "anim.timeScale", ["value": 0.25])]
     case "scripting":

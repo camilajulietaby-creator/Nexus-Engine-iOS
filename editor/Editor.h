@@ -191,6 +191,7 @@ public:
   // Runs in play mode (frame order: animation -> physics -> world.sync -> render) and, with animPreview, in the editor (root motion is never applied outside play mode).
   anim::AnimationSystem& animationSystem();
   std::string bundledAssetsRoot;                                 // the app bundle's read-only assets/ folder (models/, animations/); empty on hosts without one
+  std::string exportFBX(ObjectId id,std::string* err=nullptr);   // writes <project>/Exports/<name>.fbx (model + skeleton + skin + every clip incl. the shared library); returns the file path or empty
   ObjectId importBundledCharacter(const std::string& name,std::string* err=nullptr);   // import assets/models/<name> from the bundle
   std::string bundledAnimationLibrary;                           // extra read-only library folder (the app bundle's assets/animations); the project's Assets/Animations is always used
   bool addToAnimationLibrary(const std::string& glb,std::string* err=nullptr);   // copies a rigged GLB into Assets/Animations: its clips become available to every Mixamo-skeleton character

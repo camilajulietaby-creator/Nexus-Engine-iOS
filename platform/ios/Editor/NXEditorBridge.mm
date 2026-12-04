@@ -7,6 +7,7 @@
 #include "core/Json.h"
 #include "render/Renderer.h"
 #include "assets/AssetManager.h"
+#include "assets/Model.h"
 #include "scene/Scene.h"
 #include "world/World.h"
 #include "editor/Editor.h"
@@ -19,6 +20,7 @@ static NSString* NS(const std::string& s) { return [NSString stringWithUTF8Strin
 - (instancetype)initWithView:(MTKView *)view projectPath:(NSString *)projectPath {
   if ((self = [super init])) {
     nx::setPlatformImageDecoder(&nx::platform::decodeWithImageIO);
+    if (NSNumber *lim = [[NSUserDefaults standardUserDefaults] objectForKey:@"nexus.textureLimit"]) nx::setModelTextureLimit((uint32_t)lim.unsignedIntValue);   // model texture size limit chosen in the Assets tab (default 2048)
     _device = nx::rhi::createMetalDevice(view); if (!_device) return nil;
     _renderer = std::make_unique<nx::Renderer>(*_device);
     _jobs = std::make_unique<nx::JobSystem>(); _renderer->setJobSystem(_jobs.get());

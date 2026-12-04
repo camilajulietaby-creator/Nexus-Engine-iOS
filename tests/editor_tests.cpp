@@ -528,6 +528,15 @@ static void testRiverAndBasinTools(){
   Vec3 lp=w.worldTransform(lake).position; std::printf("  lake at y=%.2f size %.1f x %.1f\n",lp.y,w.find(lake)->water->sizeX,w.find(lake)->water->sizeZ); CHECK(lp.y>2.f&&lp.y<4.5f); CHECK(w.find(lake)->water->sizeX>10.f&&w.find(lake)->water->sizeX<100.f);
   CHECK(!ed.perform("water.fillBasin",J("{\"depth\":40}"))["ok"].asBool());                                  // overflows: the bowl rim is only 10 m high
 }
+static void testTextureLimit(){
+  std::printf("editor: model texture limit\n");
+  Image img; img.width=4096; img.height=2048; img.pixels.assign((size_t)img.width*img.height*4,200);
+  shrinkImageToLimit(img,1024); CHECK(img.width==1024&&img.height==512&&img.pixels.size()==(size_t)1024*512*4&&img.pixels[0]==200&&img.pixels.back()==200);
+  Image small; small.width=512; small.height=512; small.pixels.assign((size_t)512*512*4,7); shrinkImageToLimit(small,1024); CHECK(small.width==512);   // smaller images are untouched
+  Image off; off.width=4096; off.height=4096; off.pixels.assign((size_t)4096*4096*4,1); shrinkImageToLimit(off,0); CHECK(off.width==4096);              // 0 = no limit
+  Env E("ed_texlimit"); Editor& ed=E.ed; CHECK(ed.perform("assets.textureLimit",J("{\"size\":1024}"))["ok"].asBool()); CHECK(modelTextureLimit()==1024);
+  CHECK(!ed.perform("assets.textureLimit",J("{\"size\":99999}"))["ok"].asBool()); setModelTextureLimit(2048);
+}
 static void testGlassMaterial(){
   std::printf("editor: glass material\n");
   Env E("ed_glass"); Editor& ed=E.ed; World& w=E.world; ObjectId o=w.create("Window"); w.addComponent(o,"MeshRenderer"); ed.select(o);
@@ -672,6 +681,6 @@ static void testImportCharacters(){
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testGlassMaterial(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

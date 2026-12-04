@@ -489,6 +489,12 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private func buildAssets(_ p: JSONObject) {
     form.addProperty(["key": "assets.filter", "label": "Filter", "type": "string", "value": p.str("filter")])
     _ = form.button("Import model… (glb / gltf / obj)") { [weak self] in self?.pickModel() }
+    // Texture size limit for imported models (a 4K Meshy model carries 3 x 4096² maps = ~190 MB of RAM): bigger images are shrunk when the model loads.
+    let lim = Int(p.num("textureLimit")); form.header("Model textures: " + (lim == 0 ? "no limit (4K+ kept)" : "max \(lim) px"))
+    for (t, v) in [("Limit 1K (1024)", 1024), ("Limit 2K (2048)", 2048), ("Limit 4K (4096)", 4096), ("No limit", 0)] {
+      _ = form.button((lim == v ? "✓ " : "") + t) { [weak self] in UserDefaults.standard.set(v, forKey: "nexus.textureLimit"); self?.act("assets.textureLimit", ["size": v]) }
+    }
+    form.note("Applies to models loaded from now on: after changing it, reopen the project so models already loaded are decoded again.")
     for m in p.arr("missing") { form.note("MISSING \(m.str("kind")): \(m.str("path")) (used by \(m.str("usedByName")))", color: .systemRed) }
     // Grouped by kind (models, scenes, materials, the rest) and sorted by file name; one line per asset (name truncated in the middle) so rows never overlap.
     let order = ["model", "scene", "material"]; let titles = ["model": "Models", "scene": "Scenes", "material": "Materials"]; let icons = ["model": "🧊", "scene": "🎬", "material": "🎨"]

@@ -1,3 +1,4 @@
+#include <atomic>
 #include "Model.h"
 #include "GltfImporter.h"
 #include "ObjLoader.h"
@@ -71,6 +72,14 @@ bool decomposeTRS(const Mat4& m,Vec3& t,Quat& r,Vec3& s){
   return ok;
 }
 
+static std::atomic<uint32_t> gTexLimit{2048};
+void setModelTextureLimit(uint32_t v){ gTexLimit.store(v); } uint32_t modelTextureLimit(){ return gTexLimit.load(); }
+void shrinkImageToLimit(Image& img,uint32_t maxSide){
+  while(maxSide>0&&(img.width>maxSide||img.height>maxSide)&&img.width>1&&img.height>1){
+    Image h; h.width=img.width/2; h.height=img.height/2; h.pixels.resize((size_t)h.width*h.height*4);
+    for(uint32_t y=0;y<h.height;y++){ const uint8_t* r0=&img.pixels[(size_t)(2*y)*img.width*4]; const uint8_t* r1=r0+(size_t)img.width*4;
+      for(uint32_t x=0;x<h.width;x++) for(int c=0;c<4;c++) h.pixels[((size_t)y*h.width+x)*4+c]=(uint8_t)((r0[(2*x)*4+c]+r0[(2*x+1)*4+c]+r1[(2*x)*4+c]+r1[(2*x+1)*4+c]+2)/4); }
+    img=std::move(h); } }
 void decodeModelImages(ModelData& model){
   for(size_t i=0;i<model.images.size();i++){
     ModelImage& im=model.images[i]; if(im.decodeAttempted) continue; im.decodeAttempted=true;
@@ -78,7 +87,7 @@ void decodeModelImages(ModelData& model){
                                             : loadImageFile(im.path,im.decoded,&err);
     if(im.embedded()&&im.encoded.empty()&&err.empty()) err="no image data";
     if(!ok){ im.error=err; model.warnings.push_back("image "+std::to_string(i)+(im.name.empty()?"":" '"+im.name+"'")+" not loaded ("+err+"); slot falls back to default texture"); }
-    else std::vector<uint8_t>().swap(im.encoded);              // decoded pixels replace the compressed bytes
+    else { shrinkImageToLimit(im.decoded,gTexLimit.load()); std::vector<uint8_t>().swap(im.encoded); }              // decoded pixels replace the compressed bytes
   }
 }
 

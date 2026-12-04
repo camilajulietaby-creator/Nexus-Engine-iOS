@@ -78,3 +78,8 @@ Primitives without material use a per-model default instance (glTF default: whit
 - Finalizing a load (vertex/index buffer creation, texture upload incl. CPU mip generation) runs on the main thread;
   very large models can cost a frame. Mip generation could move to the loader thread in a later stage.
 - Material / texture parameters of an instance can be edited after loading, but edits are not written back to files.
+
+## Heavy models (Meshy and similar)
+- Meshy exports are often 0.2–4.4 M triangles with three 4096² textures (one material per file). `tools/models/glb_optimize.py in.glb out.glb --triangles N --texture 2048|1024` reduces them offline (meshoptimizer simplifier, MIT, with UV and normal weights so seams survive; textures are Lanczos-resized and re-encoded as JPEG). `libmeshopt.so` is built from `meshoptimizer/src/{simplifier,allocator,indexgenerator}.cpp`.
+- In the app, Assets tab → "Model textures": limit 1K / 2K (default) / 4K / none. Images bigger than the limit are shrunk when the model is decoded (`setModelTextureLimit`), so a 4K model does not need ~190 MB of RAM. The choice is kept (UserDefaults `nexus.textureLimit`). It does not reduce triangles: for that, run the script above first.
+- Glass: Meshy bakes windows into the single opaque material. Use `material.glass` on a separate pane (or on a material slot after splitting the mesh).

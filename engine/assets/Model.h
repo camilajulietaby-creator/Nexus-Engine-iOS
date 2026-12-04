@@ -95,6 +95,10 @@ struct ModelData {
 bool decomposeTRS(const Mat4& m,Vec3& t,Quat& r,Vec3& s);
 // Decodes every image (files and embedded bytes) on the calling thread; failures become warnings. Thread-safe per model.
 void decodeModelImages(ModelData& model);
+// Largest side (pixels) a model texture may keep after decoding; bigger images are shrunk (2x2 box filter, repeated) as soon as they are decoded, so a 4K Meshy model does not
+// need 3 x 64 MB of RAM. 0 = unlimited. Default 2048. Applies to models decoded after the call (already loaded models keep their textures until reopened).
+void setModelTextureLimit(uint32_t maxSide); uint32_t modelTextureLimit();
+void shrinkImageToLimit(Image& img,uint32_t maxSide);
 
 enum class ModelFileType:uint8_t { Unknown, GLTF, GLB, OBJ };
 ModelFileType detectModelFile(const std::string& path,const uint8_t* head,size_t headSize);

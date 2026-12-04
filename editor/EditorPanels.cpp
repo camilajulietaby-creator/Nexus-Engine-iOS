@@ -73,7 +73,7 @@ Json Editor::assetsJson(){
     if(a.kind==AssetKind::Scene) e.set("current",a.path==scenePath_);
     arr.push(e); }
   Json miss=Json::array(); for(auto& m:w_.findMissingResources()){ Json mj=Json::object(); mj.set("kind",m.kind); mj.set("path",m.path); mj.set("usedBy",(uint64_t)m.usedBy); mj.set("usedByName",m.usedByName); miss.push(mj); }
-  Json j=Json::object(); j.set("project",project_.root()); j.set("assets",arr); j.set("missing",miss); j.set("filter",assetFilter);
+  Json j=Json::object(); j.set("project",project_.root()); j.set("assets",arr); j.set("missing",miss); j.set("filter",assetFilter); j.set("textureLimit",Json((double)modelTextureLimit()));
   Json imp=Json::array(); AssetStats st=w_.assets().stats(); j.set("loadedModels",st.ready); j.set("loadingModels",st.loading); j.set("failedModels",st.failed); return j; }
 
 Json Editor::consoleJson(){
@@ -223,6 +223,7 @@ void Editor::registerBuiltinActions(){
   reg("camera.setActive","Set Active Camera","","",[this,id](const Json& a){ return res(setActiveCamera(id(a,"id"))); });
   reg("model.add","Add Model To Scene","","",[this,id](const Json& a){ return okId(addModel(a["path"].asString(),id(a,"parent"))); });
   reg("material.glass","Make Glass","","",[this,id](const Json& a){ std::string e; std::string p=makeGlass(id(a,"id"),a["index"].isNumber()?a["index"].asInt(-1):-1,a["opacity"].isNumber()?a["opacity"].asFloat(.25f):.25f,&e); Json j=res(!p.empty(),e); if(!p.empty()) j.set("path",Json(p)); return j; });
+  reg("assets.textureLimit","Model Texture Limit","","",[this](const Json& a){ int v=a["size"].asInt(2048); if(v<0||v>8192) return res(false,"size 0 (no limit) .. 8192"); setModelTextureLimit((uint32_t)v); logInfo("editor",v?"model textures limited to "+std::to_string(v)+" px (applies to models loaded from now on; reopen the project for the ones already loaded)":"model texture limit off"); Json j=res(true); j.set("size",Json(v)); return j; });
   reg("material.assign","Assign Material","","",[this,id](const Json& a){ return res(assignMaterial(id(a,"id"),a["path"].asString(),a["index"].isNumber()?a["index"].asInt():-1)); });
   reg("material.setParam","Set Material Parameter","","",[this](const Json& a){ std::string e; bool r=setMaterialParam(a["path"].asString(),a["key"].asString(),a["value"],&e); return res(r,e); });
   reg("material.save","Save Material","","",[this](const Json& a){ std::string e; bool r=saveMaterial(a["path"].asString(),&e); return res(r,e); });

@@ -101,7 +101,7 @@ void Editor::stop(){
   sel_.erase(std::remove_if(sel_.begin(),sel_.end(),[&](ObjectId i){ return !w_.contains(i); }),sel_.end()); logInfo("editor","stopped: scene restored"); w_.touch(); applyCapturedScripts(); }
 bool Editor::step(){ if(!playing_||!paused_) return false; sim_->stepOnce(); if(scripts_&&scripts_->running()) scripts_->endFrame(); update(); return true; }
 void Editor::runFrame(float dt){
-  natureTime_+=dt; updateGovernor(dt);
+  natureTime_+=dt; updateGovernor(dt); autoBuildTick(dt);
   const bool run=playing_&&!paused_, sc=run&&scripts_&&scripts_->running(); if(sc) scripts_->update(dt);
   if(run&&nav_) nav_->update(dt);
   if(run&&playPending_){                                                                      // scenery models that were still loading when Play started: collide as soon as they arrive

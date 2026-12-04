@@ -32,12 +32,13 @@ namespace {
 bool landscapeParams(GenParams& g,const Json& a,std::string* err){
   const std::string pr=a["preset"].asString("");
   if(!pr.empty()){
-    if(pr=="mountains"){ g.octaves=6; g.frequency=2.5f; g.persistence=.5f; g.ridged=true; g.heightRange=120.f; g.warp=.35f; g.curve=1.4f; g.hydraulicDroplets=150000; g.thermalIterations=4; }
+    if(pr=="flat"){ g.octaves=1; g.frequency=1.f; g.persistence=.5f; g.heightRange=0.f; g.baseHeight=0.f; g.warp=0.f; g.curve=1.f; g.hydraulicDroplets=0; g.thermalIterations=0; }
+    else if(pr=="mountains"){ g.octaves=6; g.frequency=2.5f; g.persistence=.5f; g.ridged=true; g.heightRange=120.f; g.warp=.35f; g.curve=1.4f; g.hydraulicDroplets=150000; g.thermalIterations=4; }
     else if(pr=="hills"){ g.octaves=5; g.frequency=2.f; g.persistence=.45f; g.heightRange=35.f; g.warp=.2f; g.curve=1.1f; g.hydraulicDroplets=60000; g.thermalIterations=6; }
     else if(pr=="plains"){ g.octaves=4; g.frequency=1.5f; g.persistence=.4f; g.heightRange=8.f; g.warp=.1f; g.curve=1.5f; g.hydraulicDroplets=20000; }
     else if(pr=="islands"){ g.octaves=5; g.frequency=2.5f; g.heightRange=45.f; g.islandFalloff=1.f; g.warp=.25f; g.curve=1.2f; g.baseHeight=-8.f; g.hydraulicDroplets=60000; g.thermalIterations=4; }
     else if(pr=="canyon"){ g.octaves=5; g.frequency=2.f; g.heightRange=70.f; g.warp=.3f; g.curve=.9f; g.terraces=7.f; g.hydraulicDroplets=120000; }
-    else { if(err) *err="unknown preset '"+pr+"' (mountains, hills, plains, islands, canyon)"; return false; } }
+    else { if(err) *err="unknown preset '"+pr+"' (flat, mountains, hills, plains, islands, canyon)"; return false; } }
   if(a["seed"].isNumber()) g.seed=(uint32_t)a["seed"].asInt(1); else if(pr.empty()) g.seed=1;
   if(a["octaves"].isNumber()) g.octaves=std::max(1,std::min(10,a["octaves"].asInt(5))); if(a["frequency"].isNumber()) g.frequency=a["frequency"].asFloat(3.f); if(a["persistence"].isNumber()) g.persistence=a["persistence"].asFloat(.5f);
   if(a["heightRange"].isNumber()) g.heightRange=a["heightRange"].asFloat(40.f); if(a["baseHeight"].isNumber()) g.baseHeight=a["baseHeight"].asFloat(0.f); if(a["ridged"].isBool()) g.ridged=a["ridged"].asBool(false);
@@ -158,8 +159,53 @@ bool Editor::addBundledTerrainLayer(const Json& a,std::string* err){
   Json args=Json::object(); args.set("texture",std::string("Assets/Textures/Terrain/")+file); args.set("name",a["name"].asString("Rock")); args.set("tileSize",a["tileSize"].asFloat(8.f)); args.set("roughness",a["roughness"].asFloat(.88f));
   if(a["id"].isNumber()) args.set("id",a["id"]);
   return terrainAction("layerAdd",args,err); }
+bool Editor::autoBuildStart(const Json& a,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
+  if(playing_) return fail("stop Play before building terrain");
+  if(autoBuild_.active) return fail("auto-build is already running (press Stop first)");
+  AutoBuild b; b.cols=std::max(1,std::min(12,a["cols"].asInt(3))); b.rows=std::max(1,std::min(12,a["rows"].asInt(b.cols))); b.size=std::max(8.f,std::min(256.f,a["size"].asFloat(45.f)));
+  b.interval=std::max(.2f,std::min(30.f,a["interval"].asFloat(1.5f))); b.preset=a["preset"].asString("flat");
+  GenParams probe; Json pa=Json::object(); pa.set("preset",Json(b.preset)); std::string e; if(!landscapeParams(probe,pa,&e)) return fail(e);
+  // first tile: the selected terrain, or a new "Zona N" of the chosen size
+  ObjectId sel=primary(); ObjectId first=0; if(Object* o=w_.find(sel)) if(o->terrain&&terrainSystem().terrain(sel)) first=sel;
+  if(!first){ Json c=Json::object(); c.set("resolution",129); c.set("sizeX",Json((double)b.size)); c.set("sizeZ",Json((double)b.size)); c.set("preset",Json(b.preset)); std::string ce;
+    if(!terrainAction("create",c,&ce)) return fail(ce.empty()?"could not create the first terrain":ce); first=primary(); }
+  Terrain* ft=terrainSystem().terrain(first); if(!ft) return fail("the first terrain is not loaded");
+  b.size=ft->sizeX(); if(std::fabs(ft->sizeX()-ft->sizeZ())>.01f) return fail("auto-build needs square tiles (sizeX = sizeZ)");
+  b.origin=w_.worldTransform(first).position; b.built[{0,0}]=first;
+  const int lx=-(b.cols-1)/2, lz=-(b.rows-1)/2;
+  for(int i=lx;i<lx+b.cols;i++) for(int k=lz;k<lz+b.rows;k++) if(i||k) b.pending.push_back({i,k});
+  std::stable_sort(b.pending.begin(),b.pending.end(),[](const std::pair<int,int>& p,const std::pair<int,int>& q){ int cp=std::max(std::abs(p.first),std::abs(p.second)), cq=std::max(std::abs(q.first),std::abs(q.second)); if(cp!=cq) return cp<cq;
+    int mp=std::abs(p.first)+std::abs(p.second), mq=std::abs(q.first)+std::abs(q.second); return mp<mq; });                  // ring by ring around the first tile
+  b.total=(int)b.pending.size(); b.active=b.total>0; b.acc=b.interval;                                                           // first tile appears at once
+  b.status=b.active?"building":"nothing to build (grid is 1x1)"; autoBuild_=b; return true; }
+void Editor::autoBuildStop(const std::string& why){ if(!autoBuild_.active) return; autoBuild_.active=false; autoBuild_.status=why; logInfo("editor","terrain auto-build: "+why+" ("+std::to_string(autoBuild_.done)+" of "+std::to_string(autoBuild_.total)+" tiles added)"); }
+void Editor::autoBuildTick(float dt){
+  AutoBuild& b=autoBuild_; if(!b.active) return; if(playing_){ autoBuildStop("stopped: Play started"); return; }
+  b.acc+=dt; if(b.acc<b.interval) return; b.acc=0.f;
+  TerrainSystem& ts=terrainSystem();
+  for(int guard=0;guard<256&&!b.pending.empty();guard++){
+    // the first pending cell that touches an already built one (so tiles always grow from the existing ground, never as islands)
+    size_t pick=b.pending.size(); std::pair<int,int> src{0,0}; const char* dir="east";
+    for(size_t i=0;i<b.pending.size()&&pick==b.pending.size();i++){ auto c=b.pending[i];
+      static const int dx[4]={-1,1,0,0}, dz[4]={0,0,-1,1}; static const char* nm[4]={"east","west","north","south"};   // dir = direction FROM the source TO the new cell
+      for(int d=0;d<4;d++){ std::pair<int,int> n{c.first+dx[d],c.second+dz[d]}; auto it=b.built.find(n); if(it!=b.built.end()&&it->second&&ts.terrain(it->second)){ pick=i; src=n; dir=nm[d]; break; } } }
+    if(pick==b.pending.size()){ autoBuildStop("stopped: no tile to grow from (a tile was deleted?)"); return; }
+    std::pair<int,int> cell=b.pending[pick]; b.pending.erase(b.pending.begin()+(long)pick);
+    const Vec3 want{b.origin.x+cell.first*b.size,b.origin.y,b.origin.z+cell.second*b.size};
+    ObjectId existing=0; for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(!q||!q->terrain) continue; Vec3 p=w_.worldTransform(i).position; if(std::fabs(p.x-want.x)<.5f&&std::fabs(p.z-want.z)<.5f){ existing=i; break; } }
+    if(existing){ b.built[cell]=existing; b.done++; continue; }                                  // a tile is already there: use it, try the next cell at once
+    Json args=Json::object(); args.set("preset",Json(b.preset)); std::string e;
+    if(!terrainNeighbor(b.built[src],dir,args,&e)){ autoBuildStop("stopped: "+e); return; }
+    ObjectId n=primary(); b.built[cell]=n; b.done++;
+    int touching=0; for(auto& kv:b.built){ int ddx=std::abs(kv.first.first-cell.first), ddz=std::abs(kv.first.second-cell.second); if(ddx+ddz==1) touching++; }
+    if(touching>1){ std::string je; terrainJoin(n,&je); }                                         // stitch the other sides too (corner of a ring)
+    if(b.pending.empty()) autoBuildStop("done");
+    return; }                                                                                  // one tile per tick
+  if(b.pending.empty()) autoBuildStop("done"); }
+Json Editor::autoBuildJson()const{ Json j=Json::object(); j.set("active",autoBuild_.active); j.set("added",autoBuild_.done); j.set("total",autoBuild_.total); j.set("status",Json(autoBuild_.status)); return j; }
 Json Editor::terrainJson(){
-  Json j=Json::object(); j.set("playing",playing_); Json arr=Json::array();
+  Json j=Json::object(); j.set("playing",playing_); j.set("autoBuild",autoBuildJson()); Json arr=Json::array();
   if(terrain_){ const TerrainStats& s=terrain_->stats(); Json st=Json::object(); st.set("terrains",(uint64_t)s.terrains); st.set("chunks",(uint64_t)s.chunksTotal); st.set("resident",(uint64_t)s.chunksResident); st.set("builds",(uint64_t)s.builds); st.set("bakes",(uint64_t)s.bakes); st.set("triangles",(uint64_t)s.triangles); st.set("textureBytes",(uint64_t)s.textureBytes); st.set("dataBytes",(uint64_t)s.dataBytes); st.set("updateMs",s.updateMs);
     Json lods=Json::array(); for(size_t x:s.lod) lods.push((uint64_t)x); st.set("lod",lods); j.set("stats",st);
     for(ObjectId id:w_.allIds()){ const Terrain* t=terrain_->terrain(id); if(!t) continue; Json e=Json::object(); e.set("id",(uint64_t)id); e.set("resolution",t->resolution()); e.set("sizeX",t->sizeX()); e.set("sizeZ",t->sizeZ()); e.set("splat",t->splatResolution());

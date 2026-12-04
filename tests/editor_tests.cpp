@@ -546,6 +546,29 @@ static void testGlassMaterial(){
   ObjectId m=w.create("Model"); w.addComponent(m,"Model"); CHECK(ed.perform("material.glass",J(std::string("{\"id\":")+std::to_string(m)+",\"index\":2}"))["ok"].asBool());
   CHECK(w.getProperty(m,"Model","materialOverrides").isObject()&&w.getProperty(m,"Model","materialOverrides").has("2"));
 }
+static void testAutoBuild(){
+  std::printf("editor: terrain auto-build\n");
+  Env E("ed_autobuild"); Editor& ed=E.ed; World& w=E.world; ObjectId hero=w.create("Hero"); w.addComponent(hero,"Player"); ed.select(hero);
+  CHECK(ed.perform("terrain.autoBuild",J("{\"cols\":4,\"rows\":3,\"size\":45,\"interval\":0.2}"))["ok"].asBool());
+  CHECK(!w.hasComponent(hero,"Terrain"));
+  auto count=[&]{ int n=0; for(ObjectId i:w.allIds()) if(const Object* o=w.find(i)) if(o->terrain&&ed.terrainSystem().terrain(i)) n++; return n; };
+  CHECK(count()==1);                                                                           // the first tile exists at once
+  int prev=1; for(int t=0;t<80&&ed.autoBuildJson()["active"].asBool();t++){ ed.simulate(.25f); int c=count(); CHECK(c<=prev+1); prev=c; }   // never more than one tile per step
+  CHECK(!ed.autoBuildJson()["active"].asBool()); CHECK(count()==12);                           // 4 x 3 grid
+  // all tiles 45 x 45, on a grid, no overlaps, flat, seams closed
+  std::set<std::pair<int,int>> cells; std::vector<ObjectId> ids; for(ObjectId i:w.allIds()) if(const Object* o=w.find(i)) if(o->terrain&&ed.terrainSystem().terrain(i)) ids.push_back(i);
+  float x0=1e9f,z0=1e9f; for(ObjectId i:ids){ Vec3 p=w.worldTransform(i).position; x0=std::min(x0,p.x); z0=std::min(z0,p.z); }
+  for(ObjectId i:ids){ Vec3 p=w.worldTransform(i).position; terrain::Terrain* t=ed.terrainSystem().terrain(i); CHECK(std::fabs(t->sizeX()-45.f)<1e-3f);
+    float gx=(p.x-x0)/45.f, gz=(p.z-z0)/45.f; CHECK(std::fabs(gx-std::round(gx))<.01f&&std::fabs(gz-std::round(gz))<.01f); cells.insert({(int)std::lround(gx),(int)std::lround(gz)});
+    float mx=0; for(int k=0;k<t->resolution();k++) mx=std::max(mx,std::fabs(t->vertexHeight(k,k))); CHECK(mx<1e-3f); }
+  CHECK(cells.size()==12);
+  // Stop in the middle
+  Env E2("ed_autobuild2"); Editor& e2=E2.ed; CHECK(e2.perform("terrain.autoBuild",J("{\"cols\":5,\"rows\":5,\"interval\":0.2}"))["ok"].asBool());
+  for(int t=0;t<6;t++) e2.simulate(.25f); CHECK(e2.perform("terrain.autoStop",J("{}"))["ok"].asBool()); int built=e2.autoBuildJson()["added"].asInt(0); CHECK(built>0&&built<24);
+  for(int t=0;t<10;t++) e2.simulate(.25f); CHECK(e2.autoBuildJson()["added"].asInt(0)==built);   // stays stopped
+  CHECK(!e2.autoBuildJson()["active"].asBool());
+  CHECK(!e2.perform("terrain.autoBuild",J("{\"preset\":\"nope\"}"))["ok"].asBool());
+}
 static void testTerrainZones(){
   std::printf("editor: terrain on a character, zones, join\n");
   Env E("ed_zones"); Editor& ed=E.ed; World& w=E.world; ObjectId ch=w.create("Hero"); w.addComponent(ch,"Player"); ed.select(ch);
@@ -681,6 +704,6 @@ static void testImportCharacters(){
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

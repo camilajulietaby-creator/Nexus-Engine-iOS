@@ -70,6 +70,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     "audio": "speaker.wave.2", "particles": "sparkles", "terrain": "mountain.2", "vegetation": "leaf", "water": "drop", "environment": "cloud.sun",
     "optimization": "bolt", "performance": "speedometer", "profiler": "chart.xyaxis.line", "console": "terminal"]
   private let dock = UIView(); private let rail = UIScrollView(); private let railStack = UIStackView()
+  private let trashButton = UIButton(type: .system)   // delete the selected object right from a Water / Terrain / ... tab
   private let titleLabel = UILabel(); private let grabber = UIView(); private let grabberBar = UIView()
   private let toolsPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
   private let actionsPill = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
@@ -87,6 +88,9 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private func layout() {
     for v in [dock, toolsPill, actionsPill, status] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
     for v in [grabber, rail, titleLabel, scroll] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; dock.addSubview(v) }
+    dock.addSubview(trashButton)
+    NSLayoutConstraint.activate([trashButton.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor), trashButton.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+                                 trashButton.widthAnchor.constraint(equalToConstant: 40), trashButton.heightAnchor.constraint(equalToConstant: 30)])
     grabberBar.translatesAutoresizingMaskIntoConstraints = false; grabberBar.backgroundColor = .tertiaryLabel; grabberBar.layer.cornerRadius = 2; grabber.addSubview(grabberBar)
     rail.addSubview(railStack); railStack.translatesAutoresizingMaskIntoConstraints = false
     dock.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.97); dock.layer.cornerRadius = 14
@@ -240,6 +244,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     selectedTab = i
     for (k, b) in railButtons.enumerated() { b.isOn = k == i }
     titleLabel.text = EditorViewController.allTabs[i].title.uppercased()
+    trashButton.isHidden = !EditorViewController.trashTabs.contains(EditorViewController.allTabs[i].id)
     if railButtons.indices.contains(i) { rail.scrollRectToVisible(railButtons[i].frame.insetBy(dx: -30, dy: -30), animated: true) }
     lastPanel = ""; scroll.setContentOffset(.zero, animated: false); refreshPanel(force: true)
   }
@@ -248,6 +253,9 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     status.font = .monospacedSystemFont(ofSize: 10, weight: .regular); status.textColor = .white; status.backgroundColor = UIColor.black.withAlphaComponent(0.45)
     status.layer.cornerRadius = 6; status.clipsToBounds = true
     titleLabel.font = .systemFont(ofSize: 11, weight: .semibold); titleLabel.textColor = .secondaryLabel
+    trashButton.setImage(UIImage(systemName: "trash"), for: .normal); trashButton.tintColor = .systemRed; trashButton.translatesAutoresizingMaskIntoConstraints = false; trashButton.isHidden = true
+    trashButton.accessibilityLabel = "Delete selected"
+    trashButton.addAction(UIAction { [weak self] _ in self?.act("edit.delete") }, for: .touchUpInside)   // undoable (Edit > Undo)
     buildRail()
   }
   private func setupToolbar() {
@@ -391,6 +399,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     default: break
     }
   }
+  static let trashTabs: Set<String> = ["terrain", "vegetation", "water", "particles", "environment", "audio"]   // tabs that add objects: a trash button deletes the selection
   static let dedicatedPanels: Set<String> = ["hierarchy", "inspector", "assets", "materials", "scene", "physics", "console"]
   private var liveId: String?; private var liveButtons: [(QuickAction, BoxButton)] = []
   private let liveRows = PropertyForm(); private let liveGraph = PerfGraph(); private let liveSummary = UILabel()

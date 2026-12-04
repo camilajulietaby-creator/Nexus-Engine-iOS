@@ -222,6 +222,7 @@ void Editor::registerBuiltinActions(){
   reg("component.setProperty","Set Property","","",[this,id](const Json& a){ std::string e; bool r=setProperty(id(a,"id"),a["component"].asString(),a["key"].asString(),a["value"],&e); return res(r,e); });
   reg("camera.setActive","Set Active Camera","","",[this,id](const Json& a){ return res(setActiveCamera(id(a,"id"))); });
   reg("model.add","Add Model To Scene","","",[this,id](const Json& a){ return okId(addModel(a["path"].asString(),id(a,"parent"))); });
+  reg("material.glass","Make Glass","","",[this,id](const Json& a){ std::string e; std::string p=makeGlass(id(a,"id"),a["index"].isNumber()?a["index"].asInt(-1):-1,a["opacity"].isNumber()?a["opacity"].asFloat(.25f):.25f,&e); Json j=res(!p.empty(),e); if(!p.empty()) j.set("path",Json(p)); return j; });
   reg("material.assign","Assign Material","","",[this,id](const Json& a){ return res(assignMaterial(id(a,"id"),a["path"].asString(),a["index"].isNumber()?a["index"].asInt():-1)); });
   reg("material.setParam","Set Material Parameter","","",[this](const Json& a){ std::string e; bool r=setMaterialParam(a["path"].asString(),a["key"].asString(),a["value"],&e); return res(r,e); });
   reg("material.save","Save Material","","",[this](const Json& a){ std::string e; bool r=saveMaterial(a["path"].asString(),&e); return res(r,e); });

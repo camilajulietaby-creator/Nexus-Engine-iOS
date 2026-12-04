@@ -513,6 +513,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       guard let self = self else { return }
       let r = parseJSON(self.bridge.perform("material.create", args: toJSON(["name": "Material"])))
       if r.bool("ok"), oid != 0 { self.act("material.assign", ["id": oid, "path": r.str("path")]) } else { self.report(toJSON(r)) } }
+    _ = form.button("Glass (see-through) → assign to selection") { [weak self] in self?.act("material.glass", ["id": oid]) }
     for m in p.arr("materials") {
       let path = m.str("path"); form.header("\(m.str("source")): \(path)\(m.bool("dirty") ? " •" : "")")
       if m.bool("missing") { form.note("Material file missing", color: .systemRed); continue }
@@ -521,6 +522,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     }
     for im in p.arr("importedMaterials") {
       _ = form.button("Imported #\(Int(im.num("index"))) \(im.str("name")) → create editable .nxmat\(im.bool("overridden") ? " (overridden)" : "")") { [weak self] in self?.act("material.fromImported", ["id": oid, "index": im["index"] ?? 0]) }
+      _ = form.button("   ↳ make #\(Int(im.num("index"))) glass (transparent)") { [weak self] in self?.act("material.glass", ["id": oid, "index": im["index"] ?? 0]) }
     }
   }
   private func buildScene(_ p: JSONObject) {

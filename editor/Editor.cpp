@@ -203,6 +203,18 @@ bool Editor::setMaterialParam(const std::string& path,const std::string& key,con
   else { if(err)*err="unknown material parameter '"+key+"'"; return false; }
   if(!ok){ if(err)*err="invalid value for '"+key+"'"; return false; }
   return setMaterialAsset(path,a); }
+// Glass as a material: a new translucent, two-sided, smooth material (no textures, so the other side shows through) assigned to the object, or to one imported material slot of a model
+// (model materials come from the file: Meshy and others often export glass as an opaque material, so it is replaced here). `opacity` 0..1 (lower = more see-through).
+std::string Editor::makeGlass(ObjectId id,int modelMaterialIndex,float opacity,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return std::string(); };
+  if(!w_.find(id)) return fail("select an object (or pass id)");
+  if(modelMaterialIndex<0&&w_.hasComponent(id,"Model")&&!w_.hasComponent(id,"MeshRenderer")) modelMaterialIndex=0;   // a model: its first material unless one is chosen
+  std::string p=createMaterial("Glass"); if(p.empty()) return fail("open a project first");
+  std::string e; bool ok=setMaterialParam(p,"blend",Json("translucent"),&e)&&setMaterialParam(p,"twoSided",Json(true),&e)&&setMaterialParam(p,"opacity",Json((double)std::max(0.02f,std::min(1.f,opacity))),&e)
+    &&setMaterialParam(p,"roughness",Json(0.04),&e)&&setMaterialParam(p,"metallic",Json(0.0),&e)&&setMaterialParam(p,"specular",Json(0.6),&e);
+  if(ok){ Json c=Json::array(); c.push(Json(0.86)); c.push(Json(0.94)); c.push(Json(1.0)); ok=setMaterialParam(p,"baseColor",c,&e); }
+  if(ok) ok=saveMaterial(p,&e); if(ok) ok=assignMaterial(id,p,modelMaterialIndex);
+  if(!ok) return fail(e.empty()?"could not assign the glass material":e); return p; }
 std::string Editor::materialFromImported(ObjectId id,int mi){
   const Object* o=w_.find(id); if(!o||!o->model) return "";
   ModelHandle h=w_.assets().find(AssetManager::canonicalPath(w_.resolve(o->model->path))); const ModelAsset* ma=h.valid()?w_.assets().get(h):nullptr;

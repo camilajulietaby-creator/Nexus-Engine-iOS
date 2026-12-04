@@ -111,6 +111,7 @@ public:
 
   // ---------------------------------------------------------------- materials (.nxmat)
   std::string createMaterial(const std::string& name="Material");                    // new asset in Assets/Materials, returns relative path ("" on failure)
+  std::string makeGlass(ObjectId id,int modelMaterialIndex,float opacity,std::string* err);   // new Glass material (translucent) assigned to the object / model material slot; returns its path
   bool assignMaterial(ObjectId id,const std::string& matPath,int modelMaterialIndex=-1);   // MeshRenderer slot, or Model override
   bool setMaterialAsset(const std::string& matPath,const MaterialAsset& a);          // live + undoable
   bool setMaterialParam(const std::string& matPath,const std::string& key,const Json& v,std::string* err=nullptr);

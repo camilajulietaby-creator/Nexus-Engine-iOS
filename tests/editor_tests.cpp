@@ -528,6 +528,15 @@ static void testRiverAndBasinTools(){
   Vec3 lp=w.worldTransform(lake).position; std::printf("  lake at y=%.2f size %.1f x %.1f\n",lp.y,w.find(lake)->water->sizeX,w.find(lake)->water->sizeZ); CHECK(lp.y>2.f&&lp.y<4.5f); CHECK(w.find(lake)->water->sizeX>10.f&&w.find(lake)->water->sizeX<100.f);
   CHECK(!ed.perform("water.fillBasin",J("{\"depth\":40}"))["ok"].asBool());                                  // overflows: the bowl rim is only 10 m high
 }
+static void testGlassMaterial(){
+  std::printf("editor: glass material\n");
+  Env E("ed_glass"); Editor& ed=E.ed; World& w=E.world; ObjectId o=w.create("Window"); w.addComponent(o,"MeshRenderer"); ed.select(o);
+  Json r=ed.perform("material.glass",J(std::string("{\"id\":")+std::to_string(o)+",\"opacity\":0.2}")); CHECK(r["ok"].asBool());
+  std::string path=r["path"].asString(); const MaterialAsset* a=w.materialAsset(path); CHECK(a&&a->blend==BlendMode::Translucent&&a->twoSided&&std::fabs(a->opacity-.2f)<1e-4f&&a->roughness<.1f);
+  CHECK(w.getProperty(o,"MeshRenderer","material").asString()==path);
+  ObjectId m=w.create("Model"); w.addComponent(m,"Model"); CHECK(ed.perform("material.glass",J(std::string("{\"id\":")+std::to_string(m)+",\"index\":2}"))["ok"].asBool());
+  CHECK(w.getProperty(m,"Model","materialOverrides").isObject()&&w.getProperty(m,"Model","materialOverrides").has("2"));
+}
 static void testTerrainZones(){
   std::printf("editor: terrain on a character, zones, join\n");
   Env E("ed_zones"); Editor& ed=E.ed; World& w=E.world; ObjectId ch=w.create("Hero"); w.addComponent(ch,"Player"); ed.select(ch);
@@ -663,6 +672,6 @@ static void testImportCharacters(){
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testGlassMaterial(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

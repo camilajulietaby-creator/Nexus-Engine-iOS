@@ -42,8 +42,9 @@ void TerrainSystem::report(const std::string& key,const std::string& msg){ if(re
 const Image* TerrainSystem::layerImage(const std::string& path){
   if(path.empty()) return nullptr; auto it=images_.find(path); if(it!=images_.end()) return it->second.get();
   auto img=std::make_shared<Image>(); std::string err; if(!loadImageFile(w_.resolve(path),*img,&err)||img->empty()||img->width<1||img->height<1){ report("img:"+path,"terrain layer texture '"+path+"': "+err+" (using the layer colour)"); images_[path]=nullptr; return nullptr; }
-  while(img->width>256||img->height>256){ Image h; h.width=std::max(1u,img->width/2); h.height=std::max(1u,img->height/2); h.pixels.resize((size_t)h.width*h.height*4);   // keep layer images small (bake cost, memory)
-    for(uint32_t y=0;y<h.height;y++) for(uint32_t x=0;x<h.width;x++) for(int c=0;c<4;c++){ uint32_t sx=std::min(img->width-1,x*2), sy=std::min(img->height-1,y*2); h.pixels[((size_t)y*h.width+x)*4+c]=img->pixels[((size_t)sy*img->width+sx)*4+c]; } *img=std::move(h); }
+  while(img->width>2048||img->height>2048){ Image h; h.width=std::max(1u,img->width/2); h.height=std::max(1u,img->height/2); h.pixels.resize((size_t)h.width*h.height*4);   // layer textures keep up to 2048 (the old 256 cap made close-ups blocky); 2x2 box filter when larger
+    for(uint32_t y=0;y<h.height;y++) for(uint32_t x=0;x<h.width;x++) for(int c=0;c<4;c++){ uint32_t x0=std::min(img->width-1,x*2), x1=std::min(img->width-1,x*2+1), y0=std::min(img->height-1,y*2), y1=std::min(img->height-1,y*2+1);
+      h.pixels[((size_t)y*h.width+x)*4+c]=(uint8_t)((img->pixels[((size_t)y0*img->width+x0)*4+c]+img->pixels[((size_t)y0*img->width+x1)*4+c]+img->pixels[((size_t)y1*img->width+x0)*4+c]+img->pixels[((size_t)y1*img->width+x1)*4+c]+2)/4); } *img=std::move(h); }
   images_[path]=img; return img.get(); }
 
 void TerrainSystem::unloadChunk(Inst&,Chunk& c){

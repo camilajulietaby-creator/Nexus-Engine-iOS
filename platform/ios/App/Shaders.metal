@@ -98,7 +98,7 @@ static float lightShadow(constant FrameUniforms& f, LightGPU L, const device Sha
   int first = int(L.color.w); uint count = uint(L.shadow.z);
   if (first < 0 || count == 0 || f.counts.z == 0) return 1.0;
   uint type = uint(L.directionType.w); float s;
-  if (type == 0) {                                        // cascades selected by view depth, cross-faded near each split
+  if (type == 0) {                                        // cascades selected by view depth, cross-faded nearF each split
     if (viewDepth > f.shadowParams.w) return 1.0;
     uint ci = count - 1; for (uint i = 0; i < count; i++) if (viewDepth < f.cascadeSplits[i]) { ci = i; break; }
     s = viewShadow(f, views[first + ci], P, N, L.shadow.x, atlas, cmp, pixel);
@@ -157,10 +157,13 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
   metallic = saturate(metallic * m.mrsn.x); roughness = clamp(roughness * m.mrsn.y, kMinRoughness, 1.0);
   ao = mix(1.0, ao, m.aoClip.x);
   if (f.aoParams.x > 0.5) ao *= tSSAO.sample(clampSmp, in.position.xy * f.renderParams.xy).r;   // screen-space AO
-  if (flags & kWater) {   // Stage 9.4 (UNVERIFIED on device): two scrolling ripple layers perturb the CPU wave normal; very smooth surface
+  if (flags & kWater) {   // Water phase 2 (UNVERIFIED on device): three scrolling ripple layers on top of the CPU wave normal; fine layers fade with distance (no shimmer), slightly rougher nearF the camera so the sun breaks into glints
     const float tm = f.cameraParams.y; const float2 wp = in.worldPos.xz;
-    float2 rip = float2(sin(wp.x * 1.7 + tm * 1.3) + sin(wp.y * 2.9 - tm * 1.9 + wp.x * 0.7), cos(wp.y * 1.9 + tm * 1.1) + sin(wp.x * 3.3 + tm * 2.3 - wp.y * 0.5));
-    N = normalize(N + float3(rip.x, 0.0, rip.y) * 0.035); roughness = min(roughness, 0.06);
+    const float camDist = length(in.worldPos - f.cameraPos.xyz); const float nearF = 1.0 - saturate((camDist - 8.0) / 80.0);
+    const float2 w1 = wp * 0.9 + tm * float2(0.7, 0.4), w2 = wp * 2.1 - tm * float2(0.5, -0.8), w3 = wp * 4.7 + tm * float2(-1.1, 0.6);
+    const float2 rip = float2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35 + cos(w3.x + w3.y * 0.4) * 0.2 * nearF,
+                              cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35 + cos(w3.y - w3.x * 0.3) * 0.2 * nearF);
+    N = normalize(N + float3(rip.x, 0.0, rip.y) * (0.025 + 0.055 * nearF)); roughness = clamp(roughness, mix(0.04, 0.10, nearF), 0.5);
   }
   if (flags & kHasNormalMap) {
     float3 nt = tNormal.sample(smp, NX_UV(kSlotNormal)).xyz * 2.0 - 1.0;
@@ -177,7 +180,7 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
   const float2 dfg = tDFG.sample(clampSmp, float2(NoV, roughness), level(0)).rg;
   const float3 energyComp = 1.0 + f0 * (1.0 / max(dfg.x + dfg.y, 1e-3) - 1.0);
   s.reflectivity = saturate(luminance(f0 * dfg.x + dfg.y) * (1.0 - roughness));
-  if (flags & kWater) { const float fr = pow(1.0 - NoV, 5.0); s.alpha = saturate(mix(s.alpha, 1.0, fr)); s.reflectivity = max(s.reflectivity, mix(0.25, 1.0, fr)); }   // Fresnel: grazing angles opaque + mirror-like
+  if (flags & kWater) { const float fr = pow(1.0 - NoV, 4.0); s.alpha = saturate(mix(s.alpha, 1.0, fr)); s.reflectivity = max(s.reflectivity, mix(0.25, 0.9, fr)); }   // Fresnel: grazing angles more opaque + mirror-like (capped so the water colour never vanishes)
 
   float3 dif = 0.0, spe = 0.0;
   const float2 pixel = in.position.xy;
@@ -223,7 +226,7 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
   s.specular = spe + prefiltered * (f0 * dfg.x + dfg.y) * energyComp * specAO + emissive;
   if (flags & kWater) {   // Stage 9.5 (UNVERIFIED on device): planar reflection replaces the probe reflection, refraction replaces the alpha blend with the distorted opaque scene
     const float2 suv = in.position.xy * f.renderParams.xy; const float2 dN = (N.xz - normalize(in.normal).xz);       // ripple-induced normal offset
-    const float fr = pow(1.0 - NoV, 5.0); const float F = mix(0.02, 1.0, fr);
+    const float fr = pow(1.0 - NoV, 4.0); const float F = mix(0.02, 0.85, fr);
     float3 refl = prefiltered;
     if (f.waterParams.x > 0.5) refl = mix(refl, tPlanar.sample(clampSmp, saturate(suv + dN * 0.5)).rgb, saturate(f.waterParams.z));
     s.specular = spe + refl * F * energyComp * specAO + emissive;
@@ -231,6 +234,12 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
       const float3 seen = tRefract.sample(clampSmp, saturate(suv + dN * f.waterParams.w * 10.0)).rgb;     // opaque scene behind the surface
       s.diffuse = mix(seen, s.diffuse, saturate(s.alpha)) * (1.0 - F);                                      // alpha = depth fade: shallow shows the bed, deep shows the water colour
       s.alpha = 1.0;                                                                                        // the refracted colour already contains what is behind
+    }
+    {   // wave-crest foam: steep CPU-wave faces turn white, broken up by a moving pattern; lit by the sun + sky so it is dark at night
+      const float steep = 1.0 - normalize(in.normal).y; const float2 fp = in.worldPos.xz * 3.1 + f.cameraParams.y * float2(0.4, 0.3);
+      const float breakup = 0.55 + 0.45 * sin(fp.x) * sin(fp.y * 1.3 + fp.x * 0.5);
+      const float foam = smoothstep(0.22, 0.45, steep) * breakup * (1.0 - saturate((length(in.worldPos - f.cameraPos.xyz) - 40.0) / 120.0));
+      s.diffuse = mix(s.diffuse, float3(0.92, 0.96, 1.0) * (luminance(dif) + luminance(irradiance)) * 0.9, saturate(foam) * 0.8);
     }
   }
   return s;

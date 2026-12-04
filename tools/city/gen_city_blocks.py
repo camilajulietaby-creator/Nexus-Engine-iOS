@@ -46,14 +46,12 @@ def base_tile(g):
     # sidewalk platform 6..39
     H = .15; box(g, 'concrete', 6, 0, 6, 39, H, 39, lambda f, a, b: (a/4, b/4), top=('paving', lambda x, z: (x/4, z/4)))
     # lamps at the four platform corners
+    import streetlight as SL
     for (lx, lz) in ((7.2, 7.2), (37.8, 7.2), (7.2, 37.8), (37.8, 37.8)):
         hx = -1 if lx < 22 else 1                                                                           # the arm points over the street
-        box(g, 'metal', lx-.22, H, lz-.22, lx+.22, H+.55, lz+.22, lambda f, a, b: (a, b), top=('metal', lambda x, z: (x, z)))             # base
-        box(g, 'metal', lx-.07, H+.55, lz-.07, lx+.07, H+5.2, lz+.07, lambda f, a, b: (a, b))                                         # pole
-        ex = lx+hx*1.7; box(g, 'metal', min(lx, ex)-.07, H+5.1, lz-.05, max(lx, ex)+.07, H+5.25, lz+.05, lambda f, a, b: (a, b))        # arm
-        box(g, 'metal', ex-.42, H+5.0, lz-.17, ex+.42, H+5.14, lz+.17, lambda f, a, b: (a, b), top=('metal', lambda x, z: (x, z)))      # housing
-        box(g, 'lampglow', ex-.36, H+4.94, lz-.13, ex+.36, H+5.0, lz+.13, lambda f, a, b: (0, 0), top=('lampglow', lambda x, z: (0, 0)))   # glowing lens
-        g.lights.append(dict(pos=[ex, H+4.8, lz], color=[1.0, .82, .55], intensity=110.0, range=20.0, kind='lamp'))
+        pos = SL.add_streetlight(g, lx, H, lz, hx)                                                          # the user's Meshy street lamp (decimated), baked into the block
+        box(g, 'lampglow', pos[0]-.5, pos[1]-.03, pos[2]-.16, pos[0]+.5, pos[1]+.05, pos[2]+.16, lambda f, a, b: (0, 0), top=('lampglow', lambda x, z: (0, 0)))   # glowing lens under the head
+        g.lights.append(dict(pos=[float(pos[0]), float(pos[1]-.4), float(pos[2])], color=[1.0, .82, .55], intensity=110.0, range=20.0, kind='lamp'))
     return H
 
 def build_block(variant, seed):

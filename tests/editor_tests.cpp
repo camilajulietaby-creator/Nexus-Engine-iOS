@@ -572,6 +572,11 @@ static void testImportCharacters(){
     nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_6"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&(h.walk=="walking_2_inplace"||h.walk=="Walking")); }
   { std::vector<std::string> n={"Running","Walking","Idle_12"}; nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_12"&&h.walk=="Walking"&&h.run=="Running"&&h.jump=="Idle_12"); }
   Env E("ed_chars"); Editor& ed=E.ed; World& w=E.world;
+  // shared animation library: a character without animations (stripped copy of Ixa's rig is not available, so use a library GLB with another character's clips)
+  { Env L("ed_lib"); L.ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";
+    std::string err; ObjectId id=L.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Ixa.glb",&err); CHECK(id!=0); L.settle();
+    L.ed.animationSystem().update(0.f,nullptr); const anim::ModelRig* r=L.ed.animationSystem().rig(id); CHECK(r!=nullptr);
+    if(r){ CHECK(r->clips->find("Regular_Jump")!=nullptr&&r->clips->find("Quick_Walk")!=nullptr); CHECK(r->clips->find("Walking")!=nullptr&&r->clips->find("Idle_7")!=nullptr); } }
   for(const char* f:{"Ixa.glb","personaje.glb","Neon_Shadow.glb"}){
     std::string err; ObjectId id=ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/"+f,&err); CHECK(id!=0); if(!id){ std::printf("  %s: %s\n",f,err.c_str()); continue; }
     CHECK(w.hasComponent(id,"Model")&&w.hasComponent(id,"Animator")); E.settle();

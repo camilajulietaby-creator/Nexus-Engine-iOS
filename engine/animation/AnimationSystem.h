@@ -24,6 +24,7 @@ struct AnimationSystemSettings {
   bool autoCharacterParams=true;       // set Grounded / VerticalSpeed / GroundSpeed on animators whose object has a physics character
   float timeScale=1.f;                 // global playback multiplier (slow motion)
   bool paused=false;
+  std::vector<std::string> libraryDirs;  // folders of shared animation libraries (*.glb): their clips are added (by bone name, hip translation rescaled) to every rig that lacks a clip of that name
   bool applyRootMotion=true;           // false: extracted root motion is discarded (editor preview outside play mode must not move objects)
 };
 struct AnimationStats { uint32_t animators=0, evaluated=0, culled=0, gpuSkinned=0, cpuSkinned=0, bones=0, pending=0; double lastUpdateMs=0; };

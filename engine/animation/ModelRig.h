@@ -15,6 +15,9 @@ struct ModelRig {
   std::vector<std::string> warnings;
   bool empty()const{ return skeleton->boneCount()==0; }
 };
+// Adds the clips of the animation-library GLBs found in `dirs` to `rig` (clips the model already has win). Tracks bind by bone name; the root bone's translation is scaled by the
+// ratio of the two skeletons' hip heights and other bones' translations are dropped, so libraries made on a different-sized Mixamo rig fit. Returns the number of clips added.
+int addLibraryClips(ModelRig& rig,const std::vector<std::string>& dirs,std::vector<std::string>* warnings=nullptr);
 bool buildModelRig(const ModelData& m,ModelRig& out,std::string* err=nullptr);
 // Converts one glTF animation to a clip (bone names taken from `rig.skeleton` through nodeToBone). Channels whose node is not a bone are skipped.
 bool buildClip(const ModelData& m,const ModelAnimation& a,const ModelRig& rig,AnimationClip& out,std::string* err=nullptr);

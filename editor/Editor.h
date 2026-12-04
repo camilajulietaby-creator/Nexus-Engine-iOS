@@ -190,6 +190,8 @@ public:
   // ---------------------------------------------------------------- animation (Stage 7)
   // Runs in play mode (frame order: animation -> physics -> world.sync -> render) and, with animPreview, in the editor (root motion is never applied outside play mode).
   anim::AnimationSystem& animationSystem();
+  std::string bundledAnimationLibrary;                           // extra read-only library folder (the app bundle's assets/animations); the project's Assets/Animations is always used
+  bool addToAnimationLibrary(const std::string& glb,std::string* err=nullptr);   // copies a rigged GLB into Assets/Animations: its clips become available to every Mixamo-skeleton character
   ObjectId importCharacter(const std::string& glb,std::string* err=nullptr);  // import a skinned GLB, map its clips onto the humanoid controller (Idle/Walk/Run/Jump), add Model + Animator
   ObjectId createTestCharacter(std::string* err=nullptr);        // procedural skinned humanoid (glTF + humanoid controller) written to Assets/TestCharacter and added to the scene
   bool addAnimator(ObjectId id,std::string* err=nullptr);        // Animator component on an object with a Model (undoable)

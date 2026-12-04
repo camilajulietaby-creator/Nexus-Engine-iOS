@@ -26,6 +26,7 @@ AnimationSystem::Entry* AnimationSystem::ensureEntry(ObjectId id,Object& o){
   const ModelAsset* asset=world_.assets().get(mh); if(!asset) return nullptr;
   const uint64_t rk=((uint64_t)mh.gen<<32)|mh.index; auto& rd=rigs_[rk];
   if(!rd){ auto r=std::make_shared<RigData>(); std::string err; if(!buildModelRig(asset->data,r->rig,&err)){ issue("object "+std::to_string(id)+": cannot build the rig: "+err); return nullptr; }
+    if(!settings.libraryDirs.empty()){ std::vector<std::string> lw; addLibraryClips(r->rig,settings.libraryDirs,&lw); for(const std::string& w:lw) issue(w); }
     for(const std::string& w:r->rig.warnings) issue("model '"+asset->key+"': "+w); rd=r; }
   Entry e; e.id=id; e.instKey=key; e.rig=rd; const ModelRig& rig=rd->rig;
   if(rig.empty()){ issue("object "+std::to_string(id)+": the model has no skeleton or animation to drive"); }

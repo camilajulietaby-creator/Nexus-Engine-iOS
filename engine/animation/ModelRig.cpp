@@ -45,3 +45,25 @@ bool buildModelRig(const ModelData& m,ModelRig& rig,std::string* err){
   for(const ModelAnimation& a:m.animations){ bool wt=false; for(const AnimationChannel& c:a.channels) wt=wt||c.path==AnimationPath::Weights; if(wt){ rig.warnings.push_back("morph-target weight channels are not supported and were skipped"); break; } }
   return true; }
 }
+
+#include <filesystem>
+#include <algorithm>
+namespace nx::anim {
+static float hipHeight(const Skeleton& sk,int& root){ root=-1; for(int i=0;i<sk.boneCount();i++) if(sk.bone(i).parent==kNoBone){ root=i; break; } if(root<0) return 0.f;
+  std::vector<Mat4> g; sk.bindGlobals(g); int h=root; for(int i=0;i<sk.boneCount();i++){ std::string n=sk.bone(i).name; for(char& c:n) c=(char)std::tolower((unsigned char)c); if(n.find("hips")!=std::string::npos){ h=i; break; } }
+  root=h; return std::fabs(g[(size_t)h].m[13]); }
+int addLibraryClips(ModelRig& rig,const std::vector<std::string>& dirs,std::vector<std::string>* warnings){
+  namespace fs=std::filesystem; int added=0; if(rig.empty()) return 0;
+  int rootC=-1; const float hc=hipHeight(*rig.skeleton,rootC); auto own=std::make_shared<ClipLibrary>(*rig.clips); rig.clips=own;
+  for(const std::string& d:dirs){ std::error_code ec; if(!fs::is_directory(d,ec)) continue; std::vector<std::string> files;
+    for(auto& e:fs::directory_iterator(d,ec)){ if(e.is_regular_file()&&e.path().extension()==".glb") files.push_back(e.path().string()); } std::sort(files.begin(),files.end());
+    for(const std::string& f:files){ ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie;
+      if(!importModel(f,md,&ie,opt)){ if(warnings) warnings->push_back("animation library "+f+": "+ie); continue; }
+      ModelRig lr; std::string re; if(!buildModelRig(md,lr,&re)||lr.empty()){ if(warnings) warnings->push_back("animation library "+f+": no skeleton"); continue; }
+      int rootL=-1; const float hl=hipHeight(*lr.skeleton,rootL); const float ratio=(hl>1e-5f&&hc>1e-5f)?hc/hl:1.f;
+      const std::string rootName=rootL>=0?lr.skeleton->bone(rootL).name:std::string();
+      for(const ModelAnimation& a:md.animations){ if(rig.clips->find(a.name)) continue; AnimationClip c; std::string ce; if(!buildClip(md,a,lr,c,&ce)) continue;
+        for(BoneTrack& t:c.tracks){ if(t.bone==rootName){ for(Vec3& v:t.translation.values) v=v*ratio; for(Vec3& v:t.translation.inTan) v=v*ratio; for(Vec3& v:t.translation.outTan) v=v*ratio; } else { t.translation=Vec3Track(); } }
+        c.updateDuration(); rig.clips->add(c); added++; } } }
+  return added; }
+}

@@ -15,7 +15,14 @@ static Json jv3(Vec3 v){ Json a=Json::array(); a.push(v.x); a.push(v.y); a.push(
 anim::AnimationSystem& Editor::animationSystem(){
   if(!anim_){ anim_=std::make_unique<anim::AnimationSystem>(w_,jobs_); anim_->onEvent=[this](ObjectId id,const AnimEvent& ev,const std::string& clip){
       if(!logAnimationEvents) return; const Object* o=w_.find(id); logInfo("anim",(o?o->name:"#"+std::to_string(id))+": event '"+ev.name+"' ("+clip+")"); }; }
+  std::vector<std::string> dirs; if(!project_.root().empty()) dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary);
+  if(anim_->settings.libraryDirs!=dirs) anim_->settings.libraryDirs=dirs;
   return *anim_; }
+bool Editor::addToAnimationLibrary(const std::string& glb,std::string* err){
+  if(project_.root().empty()){ if(err)*err="open a project first"; return false; }
+  std::error_code ec; fs::create_directories(project_.abs("Assets/Animations"),ec);
+  fs::copy_file(glb,project_.abs("Assets/Animations/"+fs::path(glb).filename().string()),fs::copy_options::overwrite_existing,ec);
+  if(ec){ if(err)*err="cannot copy: "+ec.message(); return false; } logInfo("editor","animation library: added "+glb); return true; }
 void Editor::advanceAnimation(float dt){
   anim::AnimationSystem& a=animationSystem(); a.settings.applyRootMotion=playing_;
   const bool run=playing_?!paused_:animPreview; Camera cam=viewCamera();

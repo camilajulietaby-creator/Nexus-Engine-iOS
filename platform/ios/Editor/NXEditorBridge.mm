@@ -34,6 +34,7 @@ static NSString* NS(const std::string& s) { return [NSString stringWithUTF8Strin
     _scene = std::make_unique<nx::Scene>();
     _world = std::make_unique<nx::World>(*_scene, *_renderer, *_assets);
     _editor = std::make_unique<nx::editor::Editor>(*_world);
+    _editor->bundledAnimationLibrary = std::string([[[NSBundle mainBundle] resourcePath] UTF8String]) + "/assets/animations";   // shared clips (Idle/Walk/Run/Jump...) for every Mixamo-skeleton character
     { std::string aerr; if(!_editor->attachAudioBackend(nx::audio::makeAppleAudioBackend(),&aerr)) NSLog(@"[nexus] audio disabled: %s",aerr.c_str()); }   // UNVERIFIED (never built on a device)
     std::string err; if (!_editor->openProject(projectPath.UTF8String, &err)) NSLog(@"NEXUS editor: project open failed: %s", err.c_str());
     CGSize s = view.drawableSize; _editor->resizeViewport((uint32_t)s.width, (uint32_t)s.height);

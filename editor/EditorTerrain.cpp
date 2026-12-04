@@ -85,6 +85,19 @@ bool Editor::terrainAction(const std::string& what,const Json& a,std::string* er
   else if(what=="layerAdd"||what=="layerSet"){ TerrainLayer L; int i=a["index"].asInt(-1); if(what=="layerSet"){ if(i<0||i>=(int)t->layers().size()) return fail("invalid layer index"); L=t->layers()[(size_t)i]; }
     L.name=a["name"].asString(L.name); L.texture=a["texture"].asString(L.texture); L.color=col3(a["color"],L.color); L.tileSize=a["tileSize"].asFloat(L.tileSize); L.roughness=a["roughness"].asFloat(L.roughness); L.metallic=a["metallic"].asFloat(L.metallic);
     ok=what=="layerAdd"?t->addLayer(L,err):t->setLayer(i,L); if(!ok&&err&&err->empty()) *err="invalid layer"; label=what=="layerAdd"?"Add terrain layer":"Edit terrain layer"; }
+  else if(what=="autoTexture"){                                       // one tap: grass everywhere, rock on slopes, sand near the lowest ground, snow on the highest, from the bundled ground textures
+    if(project_.root().empty()) return fail("open a project first"); if(bundledAssetsRoot.empty()) return fail("no bundled ground textures on this device");
+    namespace fsx=std::filesystem; std::error_code ec; fsx::create_directories(project_.abs("Assets/Textures/Terrain"),ec);
+    struct LT{ const char* name; const char* file; float tile; float rough; Vec3 col; } L4[4]={{"Grass","proc_grass_1k.jpg",6.f,.9f,{.35f,.5f,.2f}},{"Rock","rocky_terrain_03_albedo_2k.jpg",8.f,.88f,{.45f,.4f,.35f}},{"Sand","proc_sand_1k.jpg",5.f,.95f,{.7f,.6f,.4f}},{"Snow","proc_snow_1k.jpg",6.f,.8f,{.9f,.93f,1.f}}};
+    for(auto& l:L4){ std::string src=bundledAssetsRoot+"/textures/terrain/"+l.file; if(!fsx::is_regular_file(src,ec)) return fail(std::string("bundled ground texture not found: ")+l.file); fsx::copy_file(src,project_.abs(std::string("Assets/Textures/Terrain/")+l.file),fsx::copy_options::overwrite_existing,ec); if(ec) return fail("cannot copy "+std::string(l.file)); }
+    while(t->layers().size()>1&&t->removeLayer((int)t->layers().size()-1,err)){}
+    for(int i=0;i<4;i++){ TerrainLayer T; T.name=L4[i].name; T.texture=std::string("Assets/Textures/Terrain/")+L4[i].file; T.tileSize=L4[i].tile; T.roughness=L4[i].rough; T.color=L4[i].col; if(i==0) ok=t->setLayer(0,T); else ok=t->addLayer(T,err); if(!ok) break; }
+    if(ok){ std::vector<float> hs=t->heights(); auto pct=[&](float f){ size_t k=std::min(hs.size()-1,(size_t)(f*(float)hs.size())); std::nth_element(hs.begin(),hs.begin()+(long)k,hs.end()); return hs[k]; };
+      const float sandTop=pct(.12f), sandCore=pct(.06f), snowLow=pct(.90f), snowCore=pct(.95f); t->fillLayer(0);                      // percentiles of the height: the same look for a flat plain and for tall mountains
+      t->paintByRules(1,28.f,38.f,-1e4f,1e4f,.5f); t->paintByRules(1,38.f,90.f,-1e4f,1e4f,1.f);                      // rock on slopes (soft ramp, then full)
+      t->paintByRules(2,0.f,30.f,-1e4f,sandTop,.6f); t->paintByRules(2,0.f,24.f,-1e4f,sandCore,1.f);                  // sand on the lowest flat ground (lowest ~10% of the land)
+      t->paintByRules(3,0.f,40.f,snowLow,1e4f,.6f); t->paintByRules(3,0.f,32.f,snowCore,1e4f,1.f); }                 // snow on the highest ground that is not too steep
+    label="Auto texture"; }
   else if(what=="layerRemove"){ ok=t->removeLayer(a["index"].asInt(-1),err); label="Remove terrain layer"; }
   else if(what=="rules"){ Rect r=t->paintByRules(a["layer"].asInt(0),a["minSlope"].asFloat(0),a["maxSlope"].asFloat(90),a["minHeight"].asFloat(-1e4f),a["maxHeight"].asFloat(1e4f),a["strength"].asFloat(1.f)); ok=!r.empty(); if(!ok&&err) *err="no texel matched the rules"; label="Paint terrain by rules"; }
   else if(what=="save") return ts.save(id,err);

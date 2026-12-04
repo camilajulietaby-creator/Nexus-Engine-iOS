@@ -492,7 +492,7 @@ static void testEnvironmentEditor(){
   { CHECK(!ed.panel("profiler")["enabled"].asBool()); CHECK(ed.perform("profiler.configure",J("{\"enabled\":true,\"targetFps\":60}"))["ok"].asBool()); for(int i=0;i<12;i++) ed.frame(1.f/60);
     Json pr=ed.panel("profiler"); CHECK(pr["history"].size()>=10&&ed.panel("performance")["history"].size()>=10); ed.setGpuMs(7.5f); ed.frame(1.f/60); CHECK(std::fabs(ed.panel("status")["gpuMs"].asNumber()-7.5)<1e-6&&ed.panel("performance")["gpuHistory"].size()==ed.panel("performance")["history"].size()&&ed.panel("status")["renderScale"].isNumber()&&ed.panel("status")["passes"].isNumber()); CHECK(pr["enabled"].asBool()&&pr["frames"]["frames"].asInt()>=10&&std::fabs(pr["frames"]["avgFps"].asNumber()-60)<1.0&&pr["frames"]["budgetMs"].asNumber()>16&&pr["zones"].size()>0);
     CHECK(ed.perform("profiler.configure",J("{\"reset\":true}"))["ok"].asBool()&&ed.panel("profiler")["frames"]["frames"].asInt()==0); CHECK(ed.perform("profiler.configure",J("{\"enabled\":false}"))["ok"].asBool()&&!ed.panel("profiler")["enabled"].asBool()); }
-  { Json f0=ed.panel("renderFeatures"); CHECK(!f0["splatShader"].asBool()&&f0["impostors"].asBool()&&!f0["volumetricFog"].asBool());
+  { Json f0=ed.panel("renderFeatures"); CHECK(f0["splatShader"].asBool()&&f0["impostors"].asBool()&&!f0["volumetricFog"].asBool());
     CHECK(ed.perform("render.features",J("{\"splatShader\":true,\"impostors\":false,\"gpuWind\":true,\"waterReflections\":false,\"volumetricFog\":true,\"volumetricDensity\":0.05,\"volumetricSteps\":99}"))["ok"].asBool());
     Json f1=ed.panel("renderFeatures"); CHECK(f1["splatShader"].asBool()&&!f1["impostors"].asBool()&&f1["gpuWind"].asBool()&&!f1["waterReflections"].asBool()&&f1["volumetricFog"].asBool()&&std::fabs(f1["volumetricDensity"].asNumber()-.05)<1e-4&&f1["volumetricSteps"].asInt()==64);   // steps clamped
     CHECK(ed.perform("render.features",J("{\"splatShader\":false,\"impostors\":true,\"gpuWind\":false,\"waterReflections\":true,\"volumetricFog\":false}"))["ok"].asBool()); }
@@ -539,6 +539,10 @@ static void testLandscapePresets(){
   size_t nl=t->layers().size(); CHECK(!ed.perform("terrain.layerBundled",J("{}"))["ok"].asBool());                                          // no bundled assets configured yet
   ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; CHECK(ed.perform("terrain.layerBundled",J("{\"name\":\"Rock\",\"tileSize\":6}"))["ok"].asBool()); CHECK(t->layers().size()==nl+1&&t->layers().back().name=="Rock"&&t->layers().back().texture=="Assets/Textures/Terrain/rocky_terrain_03_albedo_2k.jpg");
   CHECK(std::filesystem::is_regular_file(ed.project().abs("Assets/Textures/Terrain/rocky_terrain_03_albedo_2k.jpg")));
+  { ed.perform("terrain.generate",J("{\"preset\":\"mountains\"}")); size_t d0=ed.undoDepth(); CHECK(ed.perform("terrain.autoTexture",J("{}"))["ok"].asBool()&&ed.undoDepth()==d0+1); CHECK(t->layers().size()==4&&t->layers()[0].name=="Grass"&&t->layers()[1].name=="Rock"&&t->layers()[2].name=="Sand"&&t->layers()[3].name=="Snow");
+    CHECK(std::filesystem::is_regular_file(ed.project().abs("Assets/Textures/Terrain/proc_grass_1k.jpg")));
+    double g=0,r=0,sd=0,sn=0; int n=0; for(float x=1;x<127;x+=2) for(float z=1;z<127;z+=2){ g+=t->weight(0,x,z); r+=t->weight(1,x,z); sd+=t->weight(2,x,z); sn+=t->weight(3,x,z); n++; } std::printf("  auto texture mix: grass %.0f%% rock %.0f%% sand %.0f%% snow %.0f%%\n",100*g/n,100*r/n,100*sd/n,100*sn/n); CHECK(g>0&&r>0&&std::fabs(g+r+sd+sn-n)<n*.02);
+    CHECK(ed.undo()); CHECK(t->layers().size()<4||t->layers()[0].name!="Grass"); }
   CHECK(!ed.perform("terrain.layerBundled",J("{\"file\":\"../../etc/passwd\"}"))["ok"].asBool());                                       // path traversal is flattened to a file name that does not exist
   CHECK(ed.perform("terrain.layerBundled",J("{\"file\":\"rocky_terrain_03_albedo_1k.jpg\"}"))["ok"].asBool()); CHECK(ed.undo()); CHECK(t->layers().size()==nl+1);
 }

@@ -24,7 +24,7 @@ struct ParticleEmitterC {
       colorEnd.x==o.colorEnd.x&&colorEnd.y==o.colorEnd.y&&colorEnd.z==o.colorEnd.z&&alphaStart==o.alphaStart&&alphaEnd==o.alphaEnd&&fadeIn==o.fadeIn&&intensity==o.intensity&&sheetCols==o.sheetCols&&sheetRows==o.sheetRows&&sheetFps==o.sheetFps&&seed==o.seed&&gpu==o.gpu; } };
 // Terrain: the data (heights, layers, splat weights) lives in the ".nxterrain" asset; the component only references it and holds render settings.
 struct TerrainC {
-  std::string asset; int chunkCells=32, lodCount=4, bakeResolution=64, maxBuildsPerFrame=4; float lodDistance=48.f, drawDistance=400.f; bool castShadows=false;
+  std::string asset; int chunkCells=32, lodCount=4, bakeResolution=128, maxBuildsPerFrame=4; float lodDistance=48.f, drawDistance=400.f; bool castShadows=false;
   bool operator==(const TerrainC& o)const{ return asset==o.asset&&chunkCells==o.chunkCells&&lodCount==o.lodCount&&bakeResolution==o.bakeResolution&&maxBuildsPerFrame==o.maxBuildsPerFrame&&lodDistance==o.lodDistance&&drawDistance==o.drawDistance&&castShadows==o.castShadows; } };
 // ---- Stage 9.3 ----
 enum class VegKind:uint8_t { Conifer, Broadleaf, Bush, Grass, Flower };

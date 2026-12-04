@@ -27,7 +27,7 @@ private:
 class TerrainSystem {
 public:
   explicit TerrainSystem(World& w);
-  bool splatShader=false;                           // Stage 9.5: per-pixel splat in the fragment shader (<= 4 layers; Metal UNVERIFIED) instead of the baked albedo; switching rebuilds the chunks
+  bool splatShader=true;                           // Stage 9.5: per-pixel splat in the fragment shader (<= 4 layers; Metal UNVERIFIED) instead of the baked albedo; switching rebuilds the chunks
   float distanceScale=1.f;                          // governor: multiplies drawDistance / lodDistance of every Terrain
   ~TerrainSystem();
   // Call once per frame before Renderer::render (after World::sync). cam: LOD / streaming reference. Safe to call with no terrains.

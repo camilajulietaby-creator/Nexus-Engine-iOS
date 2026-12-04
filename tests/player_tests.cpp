@@ -18,6 +18,7 @@ struct Env {
   void run(int frames){ for(int i=0;i<frames;i++) ed.simulate(1.f/60); }
   Vec3 pos(ObjectId id){ return world.worldTransform(id).position; }
 };
+static Json J(const std::string& t){ Json j; Json::parse(t,j); return j; }
 static Json v3(float x,float y,float z){ Json a=Json::array(); a.push(x); a.push(y); a.push(z); return a; }
 static ObjectId box(Env& E,const char* name,Vec3 at,Vec3 size){
   ObjectId id=E.world.create(name); Object* o=E.world.find(id); o->mesh=MeshRendererC{}; o->collider=ColliderC{}; o->collider->shape=ColliderShape::Box; o->collider->size=size;
@@ -95,6 +96,16 @@ static void testSwim(){
   E.run(60); std::printf("  at the shore: swimming=%d grounded=%d z=%.1f\n",(int)ed.playerJson()["swimming"].asBool(),(int)ed.playerJson()["grounded"].asBool(),E.pos(hero).z);
   CHECK(!ed.playerJson()["swimming"].asBool()&&ed.playerJson()["grounded"].asBool()); ed.playerMove(0,0); ed.stop();
   CHECK(w.setProperty(hero,"Player","canSwim",Json(false))); CHECK(ed.play()); E.run(240); CHECK(!ed.playerJson()["swimming"].asBool()&&feetY()<-2.6f); ed.stop();         // without swimming it walks on the bed
+}
+static void testModelSlabAndTerrain(){
+  std::printf("player: model slabs and terrain are solid in Play\n");
+  { Env E("pl_mslab"); Editor& ed=E.ed; World& w=E.world; ObjectId hero=makeHero(E); if(!hero) return;
+    ObjectId slab=w.create("ModelSlab"); { Object* o=w.find(slab); o->model=ModelC{}; o->model->path=std::string(NX_SOURCE_DIR)+"/assets/models/showcase.glb"; } E.settle();
+    AABB b=w.localBounds(slab); std::printf("  showcase bounds y %.2f..%.2f x %.2f..%.2f\n",b.min.y,b.max.y,b.min.x,b.max.x); w.setLocal(slab,Transform{{0,-b.max.y,0},Quat{},{1,1,1}}); w.setLocal(hero,Transform{{0,.3f,0},Quat{},{1,1,1}}); E.settle();
+    CHECK(!w.modelPending(slab)); CHECK(ed.play()); E.run(240); std::printf("  hero y=%.2f grounded=%d\n",ed.playerJson()["position"].at(1).asFloat(),(int)ed.playerJson()["grounded"].asBool()); CHECK(ed.playerJson()["grounded"].asBool()&&ed.playerJson()["position"].at(1).asFloat()>-.5f); ed.stop(); }
+  { Env E("pl_terr"); Editor& ed=E.ed; World& w=E.world; ObjectId t=w.create("Ground"); ed.select(t); CHECK(ed.perform("terrain.create",J("{\"resolution\":65,\"sizeX\":64,\"heightRange\":0}"))["ok"].asBool()); w.setLocal(t,Transform{{-32,0,-32},Quat{},{1,1,1}});
+    for(int i=0;i<4;i++) ed.frame(1.f/60); ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{0,1.f,0},Quat{},{1,1,1}}); E.settle();
+    CHECK(ed.play()); E.run(240); std::printf("  terrain: hero y=%.2f grounded=%d\n",ed.playerJson()["position"].at(1).asFloat(),(int)ed.playerJson()["grounded"].asBool()); CHECK(ed.playerJson()["grounded"].asBool()&&ed.playerJson()["position"].at(1).asFloat()>-.5f); ed.stop(); }
 }
 static void testMoveJumpCameras(){
   std::printf("player: move, jump, cameras, walls\n");
@@ -174,4 +185,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testSwim(); testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testModelSlabAndTerrain(); testSwim(); testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

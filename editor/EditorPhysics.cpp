@@ -42,6 +42,9 @@ size_t Editor::addPlayColliders(){
   for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->player&&w_.effectiveVisible(id)){ mode=o->player->autoColliders; anyPlayer=true; break; } }
   if(!anyPlayer||mode==PlayerAutoCollider::Off) return 0;
   size_t n=0, pending=0;
+  for(ObjectId id:w_.allIds()){                                                              // terrain: temporary mesh collider (same as the "Add terrain collider" button), so it is solid without any setup
+    const Object* o=w_.find(id); if(!o||!o->terrain||o->collider||!w_.effectiveVisible(id)||!terrainSystem().terrain(id)) continue;
+    std::string e; if(!w_.addComponent(id,"Collider",&e)) continue; w_.setProperty(id,"Collider","shape",Json("mesh")); w_.setProperty(id,"Collider","mesh",Json("")); n++; }
   for(ObjectId id:w_.allIds()){
     const Object* o=w_.find(id); if(!o||o->player||o->collider||o->rigidbody||o->animator||o->terrain||o->water||!(o->mesh||o->model)||!w_.effectiveVisible(id)) continue;
     if(!w_.hasGeometry(id)||w_.modelPending(id)){ pending++; continue; }
@@ -67,7 +70,10 @@ bool Editor::play(std::string* err){
   playWait_=0; playPending_=0; splashEmitter_=0; bubbleEmitter_=0; havePrevFeet_=false; ensureSplashEmitter(); addPlayColliders();
   sim_=std::make_unique<phys::ScenePhysics>(w_,jobs_); if(terrain_) terrain_->bindPhysics(sim_.get()); std::string first; sim_->start(&first);
   { bool anyB=false; for(ObjectId id:w_.allIds()) if(const Object* o=w_.find(id)) if(o->buoyancy){ anyB=true; break; } if(anyB){ buoy_=std::make_unique<water::BuoyancySystem>(w_,&waterSystem()); buoy_->attach(*sim_); } }   // buoyancy forces run as a physics pre-step (Stage 9.4)
-  { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else { { bool anyW=false; for(ObjectId wid:w_.allIds()){ const Object* wo=w_.find(wid); if(wo&&wo->water){ anyW=true; break; } } if(anyW) rig_->bindWater(&waterSystem()); } logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")"); } }
+  { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else { { bool anyW=false; for(ObjectId wid:w_.allIds()){ const Object* wo=w_.find(wid); if(wo&&wo->water){ anyW=true; break; } } if(anyW) rig_->bindWater(&waterSystem()); } logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")");
+    { phys::SceneRayHit gh; const Vec3 f=rig_->feet(); const bool hit=sim_->raycast(Ray{f+Vec3{0,.5f,0},Vec3{0,-1,0}},200.f,gh,0xFFFFFFFFu,rig_->object());      // what is under the player at Play start?
+      if(hit){ const Object* go=w_.find(gh.object); logInfo("player","ground under the start point: '"+(go?go->name:std::string("?"))+"' "+std::to_string(gh.distance-.5f).substr(0,5)+" m below the feet"); }
+      else logWarn("player","NOTHING SOLID under the start point: the player will fall. Put the player over a floor / terrain, or check that the scenery has colliders (Player > Auto colliders)"); } } }
   animationSystem().reset(); anim_->bindPhysics(sim_.get());                                  // animators restart from their start time; characters get root motion + ground parameters
   sim_->onEvent=[this](const phys::PhysicsEvent& e,ObjectId a,ObjectId b){ if(!logPhysicsEvents) return; const Object* oa=w_.find(a); const Object* ob=w_.find(b);
     logInfo("physics",std::string(phys::toString(e.type))+" "+(oa?oa->name:"#"+std::to_string(a))+" / "+(ob?ob->name:"#"+std::to_string(b))); };

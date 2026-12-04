@@ -23,3 +23,9 @@ What already exists (Stage 9.2): chunked heightfield with LOD, brushes, up to 8 
 - `assets/textures/terrain/`: rocky_terrain_03 from Poly Haven (CC0): albedo 2K / 1K (resized from the 4K diffuse), normal (OpenGL, computed from the displacement map because the EXR normal uses DWA compression that cannot be read here), roughness 1K (approximated from the specular map). README.txt in the folder.
 - Action `terrain.layerBundled` ({file, name, tileSize, roughness}) copies the bundled file into the project (`Assets/Textures/Terrain/`) and adds it as a terrain layer; button "Add rock layer" in the Terrain tab (2K and 1K). Undo removes the layer.
 - Still to do in phase 2: use the normal / roughness maps (the baked-albedo path only uses the albedo; the per-pixel splat shader can take more), procedural grass / dirt / sand / snow, auto paint by slope + height + noise.
+
+## Fixes after the first device test (03:25)
+- The character fell through terrain: terrain had no collider unless "Add terrain collider" was pressed. Play now adds a temporary mesh collider to every visible terrain (removed on Stop), like it already did for models / meshes.
+- Play start now logs what is under the player ("ground under the start point: 'X' n m below the feet" or a warning "NOTHING SOLID under the start point") so a fall can be diagnosed from the console tab.
+- Low-quality ground: the default was the baked albedo path at 64 px per chunk (about 1 px per metre or worse). The per-pixel splat shader is now the default (Terrain tab > render features can switch it off) and the default bake resolution is 128. Metal side UNVERIFIED on device.
+- New bundled ground textures (procedural, tileable 1K: grass, dirt, sand, snow) + rocky_terrain_03. Button "Auto texture (grass, rock, sand, snow)": grass everywhere, rock on slopes, sand on the lowest ~10% of the land, snow on the highest ~5-10% (percentiles, so it works for plains and mountains alike). One undo step.

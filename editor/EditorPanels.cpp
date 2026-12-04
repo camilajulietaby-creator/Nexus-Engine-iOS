@@ -255,6 +255,7 @@ void Editor::registerBuiltinActions(){
   reg("terrain.create","Create Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("create",a,&e); return res(r,e); });
   reg("terrain.generate","Generate Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("generate",a,&e); return res(r,e); });
   reg("terrain.layerBundled","Add Bundled Ground Layer","Terrain","",[this](const Json& a){ std::string e; bool r=addBundledTerrainLayer(a,&e); return res(r,e); });
+  reg("terrain.autoTexture","Auto Texture Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("autoTexture",a,&e); return res(r,e); });
   reg("terrain.erode","Erode Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("erode",a,&e); return res(r,e); });
   reg("terrain.import","Import Heightmap","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("import",a,&e); return res(r,e); });
   reg("terrain.resample","Resample Terrain","Terrain","",[this](const Json& a){ std::string e; bool r=terrainAction("resample",a,&e); return res(r,e); });

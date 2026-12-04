@@ -168,9 +168,10 @@ static void testSplatShader(){
   TEnv E; World& w=E.world; Renderer& R=E.renderer; ObjectId id=E.terr(65,64); TerrainSystem ts(w); std::string e; GenParams g; g.octaves=2; g.heightRange=8; CHECK(ts.create(id,65,64,64,&g,&e));
   w.find(id)->terrain->chunkCells=32; w.find(id)->terrain->drawDistance=500; w.find(id)->terrain->maxBuildsPerFrame=8;
   { Terrain* t=ts.terrain(id); TerrainLayer r; r.name="Rock"; r.color={.5f,.4f,.3f}; t->addLayer(r); t->paint(32,32,1,16,1,0.5f); }
+  w.find(id)->terrain->bakeResolution=64; ts.splatShader=false;                                                        // the engine default is the splat shader; this test starts on the baked path
   Camera cam; cam.position={32,30,32}; cam.pitch=-.6f;
   auto flagsOf=[&](uint32_t& splat,uint32_t& normal,uint32_t& total){ splat=normal=total=0; R.forEachDrawable([&](Drawable& d){ total++; uint32_t f=R.materials().gpuData(d.material).flags; if(f&kGpuSplat) splat++; if(f&kGpuHasNormalMap) normal++; }); };
-  uint32_t sp,nm,tot; for(int i=0;i<4;i++) ts.update(cam); flagsOf(sp,nm,tot); CHECK(tot>0&&sp==0);                         // default: baked albedo
+  uint32_t sp,nm,tot; for(int i=0;i<4;i++) ts.update(cam); flagsOf(sp,nm,tot); CHECK(tot>0&&sp==0);                         // baked albedo (opt-out of the default)
   size_t bakedTex=E.dev.textures.size(); (void)bakedTex;
   ts.splatShader=true; for(int i=0;i<4;i++) ts.update(cam); R.render(E.scene,cam); flagsOf(sp,nm,tot); CHECK(tot>0&&sp==tot&&nm==0);   // every chunk is a splat material
   { const MockDevice::Tex* wt=nullptr; for(auto& kv:E.dev.textures) if(kv.second.desc.width==64&&kv.second.desc.height==64&&kv.second.level0.size()>=64*64*4){ wt=&kv.second; break; }

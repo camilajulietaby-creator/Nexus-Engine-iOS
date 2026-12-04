@@ -44,7 +44,7 @@ enum GenericPanels {
     case "vegetation":
       return [q("Add vegetation layer (selection)", "vegetation.add"), q("Wind on", "vegetation.wind", ["enabled": true]), q("Wind off", "vegetation.wind", ["enabled": false]),
               q("Wind strength 0", "vegetation.wind", ["strength": 0.0]), q("Wind strength 1", "vegetation.wind", ["strength": 1.0]), q("Wind strength 2", "vegetation.wind", ["strength": 2.0])]
-    case "water": return [q("Add water body (selection)", "water.add"), q("Add buoyancy (selection)", "buoyancy.add")]
+    case "water": return ["lake", "sea", "pool", "pond"].map { q("Preset: \($0) (selection)", "water.preset", ["preset": $0]) } + [q("Add water body (selection)", "water.add"), q("Add buoyancy (selection)", "buoyancy.add")]
     case "environment":
       return [q("Add environment (selection)", "environment.add"), q("Toggle environment preview", "environment.preview"), q("Trigger lightning", "environment.lightning")]
         + ["clear", "cloudy", "overcast", "rain", "storm", "snow", "fog"].map { q("Weather: \($0)", "environment.weather", ["weather": $0, "seconds": 3.0]) }

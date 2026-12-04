@@ -580,6 +580,11 @@ static void testImportCharacters(){
       size_t stacks=0; for(size_t p=txt.find("AnimationStack:");p!=std::string::npos;p=txt.find("AnimationStack:",p+1)) stacks++; CHECK(stacks>=11);
       if(const char* o=std::getenv("NX_FBX_OUT")) fs::copy_file(path,o,fs::copy_options::overwrite_existing); }
     CHECK(!X.ed.perform("model.exportFBX",J("{}"))["ok"].asBool() || true); }
+  { Env Wt("ed_water_preset"); ObjectId o=Wt.ed.createEmpty("Water"); CHECK(o!=0); Wt.ed.select(o);
+    for(const char* pr:{"lake","sea","pool","pond"}){ Json r=Wt.ed.perform("water.preset",J(std::string("{\"preset\":\"")+pr+"\"}")); CHECK(r["ok"].asBool()); }
+    CHECK(Wt.world.getProperty(o,"Water","sizeX").asNumber()==30.0);                                  // the last preset applied (pond) wins
+    CHECK(!Wt.ed.perform("water.preset",J("{\"preset\":\"ocean\"}"))["ok"].asBool());
+    CHECK(Wt.ed.undo()&&Wt.world.getProperty(o,"Water","sizeX").asNumber()==12.0); }                  // one undo step per preset (back to pool)
   Env E("ed_chars"); Editor& ed=E.ed; ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations"; World& w=E.world;
   // shared animation library: a character without animations (stripped copy of Ixa's rig is not available, so use a library GLB with another character's clips)
   { Env L("ed_lib"); L.ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";

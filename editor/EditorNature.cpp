@@ -23,6 +23,23 @@ bool Editor::addVegetation(ObjectId id,const std::string& kind,std::string* err)
   if(ok) ok=setProperty(id,"Vegetation","kind",Json(kind),err)&&setProperty(id,"Vegetation","density",Json(d[ki].density),err)&&setProperty(id,"Vegetation","minScale",Json(d[ki].minS),err)&&setProperty(id,"Vegetation","maxScale",Json(d[ki].maxS),err)&&setProperty(id,"Vegetation","drawDistance",Json(d[ki].draw),err)&&setProperty(id,"Vegetation","lodDistance",Json(d[ki].lod),err);
   endGroup(); return ok; }
 bool Editor::addWater(ObjectId id,std::string* err){ if(!w_.find(id)){ if(err)*err="no such object"; return false; } if(w_.hasComponent(id,"Water")){ if(err)*err="the object already has a Water component"; return false; } return addComponent(id,"Water",err); }
+bool Editor::waterPreset(ObjectId id,const std::string& preset,std::string* err){
+  if(!w_.find(id)){ if(err)*err="no such object"; return false; }
+  struct P{ const char* n; float sx,sz; int grid; float chop; float w[3][4]; float sh[3],dp[3]; float depth,shOp,dpOp,rough,foamW,foamA; float anim; } presets[4]={
+    {"lake",120,120,48,.3f,{{.06f,10,0,1.2f},{.03f,6,50,1.f},{.015f,3.5f,-40,.8f}},{.10f,.48f,.50f},{.02f,.15f,.25f},5,.25f,.9f,.05f,1.2f,.8f,150},
+    {"sea",400,400,96,.8f,{{.6f,40,0,3.5f},{.3f,22,35,2.8f},{.12f,9,-30,2.f}},{.08f,.42f,.55f},{.01f,.08f,.2f},20,.35f,.97f,.04f,2.f,.9f,300},
+    {"pool",12,12,24,.05f,{{.01f,2,0,.8f},{.004f,1.2f,60,.6f},{0,1,0,0}},{.2f,.78f,.88f},{.05f,.45f,.65f},2,.2f,.6f,.03f,.3f,0.f,60},
+    {"pond",30,30,32,.15f,{{.02f,4,0,.8f},{.01f,2.5f,60,.6f},{0,1,0,0}},{.16f,.36f,.26f},{.03f,.12f,.1f},2.5f,.4f,.92f,.08f,.9f,.6f,80}};
+  const P* p=nullptr; for(const P& x:presets) if(preset==x.n) p=&x; if(!p){ if(err)*err="unknown preset '"+preset+"' (lake, sea, pool, pond)"; return false; }
+  beginGroup("Water "+preset); bool ok=true; if(!w_.hasComponent(id,"Water")) ok=addComponent(id,"Water",err);
+  auto col=[](const float* c){ Json a=Json::array(); for(int i=0;i<3;i++) a.push(Json(c[i])); return a; };
+  auto set=[&](const char* k,const Json& v){ if(ok) ok=setProperty(id,"Water",k,v,err); };
+  set("sizeX",Json(p->sx)); set("sizeZ",Json(p->sz)); set("gridCells",Json(p->grid)); set("choppiness",Json(p->chop));
+  static const char* K[3][4]={{"wave1Amplitude","wave1Wavelength","wave1Direction","wave1Speed"},{"wave2Amplitude","wave2Wavelength","wave2Direction","wave2Speed"},{"wave3Amplitude","wave3Wavelength","wave3Direction","wave3Speed"}};
+  for(int i=0;i<3;i++) for(int k=0;k<4;k++) set(K[i][k],Json(p->w[i][k]));
+  set("shallowColor",col(p->sh)); set("deepColor",col(p->dp)); set("depthFade",Json(p->depth)); set("shallowOpacity",Json(p->shOp)); set("deepOpacity",Json(p->dpOp)); set("roughness",Json(p->rough));
+  set("foamWidth",Json(p->foamW)); set("foamAmount",Json(p->foamA)); set("animate",Json(p->anim>0.f)); set("animDistance",Json(p->anim>0.f?p->anim:60.f));
+  endGroup(); return ok; }
 bool Editor::addEnvironment(ObjectId id,std::string* err){
   if(!w_.find(id)){ if(err)*err="no such object"; return false; }
   for(ObjectId o:w_.allIds()){ const Object* p=w_.find(o); if(p&&p->environment){ if(err)*err="the scene already has an Environment ("+p->name+"): only one is used"; return false; } }

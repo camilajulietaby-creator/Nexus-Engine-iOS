@@ -577,7 +577,7 @@ static void testImportCharacters(){
     std::string err; ObjectId id=L.ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/Ixa.glb",&err); CHECK(id!=0); L.settle();
     L.ed.animationSystem().update(0.f,nullptr); const anim::ModelRig* r=L.ed.animationSystem().rig(id); CHECK(r!=nullptr);
     if(r){ CHECK(r->clips->find("Regular_Jump")!=nullptr&&r->clips->find("Quick_Walk")!=nullptr); CHECK(r->clips->find("Walking")!=nullptr&&r->clips->find("Idle_7")!=nullptr); } }
-  for(const char* f:{"Ixa.glb","personaje.glb","Neon_Shadow.glb"}){
+  for(const char* f:{"Ixa.glb","personaje.glb","Neon_Shadow.glb","Female_Body_Rigged.glb"}){
     std::string err; ObjectId id=ed.importCharacter(std::string(NX_SOURCE_DIR)+"/assets/models/"+f,&err); CHECK(id!=0); if(!id){ std::printf("  %s: %s\n",f,err.c_str()); continue; }
     CHECK(w.hasComponent(id,"Model")&&w.hasComponent(id,"Animator")); E.settle();
     nx::anim::AnimationController c; std::string le; CHECK(nx::anim::AnimationController::load(w.resolve(w.getProperty(id,"Animator","controller").asString()),c,&le)); }

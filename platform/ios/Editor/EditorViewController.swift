@@ -359,8 +359,9 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       return
     }
     let id = tabIds[selectedTab]; let json = bridge.panelJSON(id) ?? ""
+    if !EditorViewController.dedicatedPanels.contains(id) { updateLive(id, json); return }   // buttons are built once; only values / graph refresh (a rebuild at 10 Hz swallowed taps)
     if !force && (json == lastPanel || isEditingField) { return }
-    lastPanel = json; let p = parseJSON(json); form.clear()
+    liveId = nil; lastPanel = json; let p = parseJSON(json); form.clear()
     switch id {
     case "hierarchy": buildHierarchy(p)
     case "inspector": buildInspector(p)
@@ -369,24 +370,44 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     case "scene": buildScene(p)
     case "physics": buildPhysics(p)
     case "console": buildConsole(p)
-    default: buildGeneric(id, p)
+    default: break
     }
   }
-  /// Remaining panels: quick-action buttons (GenericPanels.quick) followed by every value of the panel JSON, so nothing the core reports is hidden.
-  private func buildGeneric(_ id: String, _ p: JSONObject) {
-    if p.bool("ok") == false, !p.str("error").isEmpty { form.note(p.str("error"), color: .systemRed) }
-    for q in GenericPanels.quick(id) {
-      _ = form.button(q.title) { [weak self] in
-        guard let self = self else { return }
-        if let key = q.askKey {
-          self.promptName(q.title, q.placeholder) { v in var a = q.args; a[key] = q.askNumber ? (Double(v) ?? 0) : v; self.act(q.action, a) }
-        } else { self.act(q.action, q.args) }
+  static let dedicatedPanels: Set<String> = ["hierarchy", "inspector", "assets", "materials", "scene", "physics", "console"]
+  private var liveId: String?; private var liveButtons: [(QuickAction, BoxButton)] = []
+  private let liveRows = PropertyForm(); private let liveGraph = PerfGraph(); private let liveSummary = UILabel()
+  /// Remaining panels: quick-action buttons (GenericPanels.quick) built ONCE per tab, then every tick only the values below them, the graph and the
+  /// on/off state of the buttons are refreshed in place, so a tap is never lost to a rebuild.
+  private func updateLive(_ id: String, _ json: String) {
+    let p = parseJSON(json)
+    if liveId != id || form.arrangedSubviews.isEmpty {
+      form.clear(); liveId = id; liveButtons = []
+      let graphed = id == "performance" || id == "profiler"
+      if graphed { liveSummary.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium); liveSummary.numberOfLines = 0; form.addArrangedSubview(liveSummary); form.addArrangedSubview(liveGraph) }
+      for q in GenericPanels.quick(id) {
+        let b = form.button(q.title) { [weak self] in
+          guard let self = self else { return }
+          if let key = q.askKey { self.promptName(q.title, q.placeholder) { v in var a = q.args; a[key] = q.askNumber ? (Double(v) ?? 0) : v; self.act(q.action, a) } }
+          else { self.act(q.action, q.args) }
+        }
+        if let bb = b as? BoxButton { liveButtons.append((q, bb)) }
       }
+      if let n = GenericPanels.note(id) { form.note(n) }
+      form.addArrangedSubview(liveRows)
     }
-    if let n = GenericPanels.note(id) { form.note(n) }
-    GenericPanels.render(p, into: form)
+    if let h = p["history"] as? [Any] {
+      let s = h.compactMap { ($0 as? NSNumber)?.doubleValue }; liveGraph.set(s)
+      let recent = s.suffix(30); let avg = recent.isEmpty ? 0 : recent.reduce(0, +) / Double(recent.count)
+      let worst = recent.max() ?? 0
+      liveSummary.text = String(format: "avg %.1f ms (%.0f fps) · worst %.1f ms · last 30 frames", avg, avg > 0 ? 1000 / avg : 0, worst)
+      liveSummary.textColor = avg <= 17.5 ? .systemGreen : (avg <= 34 ? .systemOrange : .systemRed)
+    }
+    for (q, b) in liveButtons { b.isOn = GenericPanels.isActive(q, p) }
+    liveRows.clear()
+    if p.bool("ok") == false, !p.str("error").isEmpty { liveRows.note(p.str("error"), color: .systemRed) }
+    GenericPanels.render(p, into: liveRows)
   }
-  private func act(_ a: String, _ args: JSONObject = [:]) { report(bridge.perform(a, args: toJSON(args))) }
+  private func act(_ a: String, _ args: JSONObject = [:]) { report(bridge.perform(a, args: toJSON(args))); refreshPanel(force: false) }   // show the result at once
   private func buildHierarchy(_ p: JSONObject) {
     let rows = p.arr("rows"); if rows.isEmpty { form.note("Empty scene. Use the menu → Create.") }
     for r in rows {

@@ -91,8 +91,28 @@ enum GenericPanels {
       return "\(k): \(scalar(v))"
     }.joined(separator: " · ")
   }
+
+  /// First value stored under `key` anywhere in the panel JSON (panels nest their settings in sub-objects).
+  private static func find(_ o: JSONObject, _ key: String) -> Any? {
+    if let v = o[key] { return v }
+    for (_, v) in o { if let d = v as? JSONObject, let r = find(d, key) { return r } }
+    return nil
+  }
+  private static func number(_ x: Any?) -> Double? { if let n = x as? NSNumber { return n.doubleValue }; if let i = x as? Int { return Double(i) }; return x as? Double }
+  /// A quick action is "on" when every setting it applies already has that value in the panel JSON (profile == balanced, governor enabled, 60 fps...).
+  static func isActive(_ q: QuickAction, _ panel: JSONObject) -> Bool {
+    guard q.askKey == nil, !q.args.isEmpty, q.args["reset"] == nil else { return false }
+    for (k, v) in q.args {
+      guard let cur = find(panel, k) else { return false }
+      if let s = v as? String { if (cur as? String) != s { return false } }
+      else if let b = v as? Bool { if (cur as? NSNumber)?.boolValue != b { return false } }
+      else if let a = number(v), let c = number(cur) { if abs(a - c) > 0.001 { return false } }
+      else { return false }
+    }
+    return true
+  }
   static func render(_ o: JSONObject, into f: PropertyForm, depth: Int = 0) {
-    for k in o.keys.sorted() {
+    for k in o.keys.sorted() where !(k == "history" && depth == 0) {
       guard let v = o[k] else { continue }
       if let d = v as? JSONObject {
         if depth < 3 { f.header(k); render(d, into: f, depth: depth + 1) } else { f.note("\(k): \(toJSON(d))") }

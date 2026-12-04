@@ -490,7 +490,7 @@ static void testEnvironmentEditor(){
   std::printf("editor: environment\n");
   Env E("ed_env"); Editor& ed=E.ed; World& w=E.world; ObjectId o=w.create("Sky"), p=w.create("Sky2"); ed.select(o);
   { CHECK(!ed.panel("profiler")["enabled"].asBool()); CHECK(ed.perform("profiler.configure",J("{\"enabled\":true,\"targetFps\":60}"))["ok"].asBool()); for(int i=0;i<12;i++) ed.frame(1.f/60);
-    Json pr=ed.panel("profiler"); CHECK(pr["enabled"].asBool()&&pr["frames"]["frames"].asInt()>=10&&std::fabs(pr["frames"]["avgFps"].asNumber()-60)<1.0&&pr["frames"]["budgetMs"].asNumber()>16&&pr["zones"].size()>0);
+    Json pr=ed.panel("profiler"); CHECK(pr["history"].size()>=10&&ed.panel("performance")["history"].size()>=10); CHECK(pr["enabled"].asBool()&&pr["frames"]["frames"].asInt()>=10&&std::fabs(pr["frames"]["avgFps"].asNumber()-60)<1.0&&pr["frames"]["budgetMs"].asNumber()>16&&pr["zones"].size()>0);
     CHECK(ed.perform("profiler.configure",J("{\"reset\":true}"))["ok"].asBool()&&ed.panel("profiler")["frames"]["frames"].asInt()==0); CHECK(ed.perform("profiler.configure",J("{\"enabled\":false}"))["ok"].asBool()&&!ed.panel("profiler")["enabled"].asBool()); }
   { Json f0=ed.panel("renderFeatures"); CHECK(!f0["splatShader"].asBool()&&f0["impostors"].asBool()&&!f0["volumetricFog"].asBool());
     CHECK(ed.perform("render.features",J("{\"splatShader\":true,\"impostors\":false,\"gpuWind\":true,\"waterReflections\":false,\"volumetricFog\":true,\"volumetricDensity\":0.05,\"volumetricSteps\":99}"))["ok"].asBool());

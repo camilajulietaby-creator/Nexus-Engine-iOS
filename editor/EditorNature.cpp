@@ -41,13 +41,15 @@ void Editor::setGovernorEnabled(bool on){
   else { gov_.apply(govBase_,w_.renderer().settings); QualityTargets t; t.particles=particles_.get(); t.terrain=terrain_.get(); t.vegetation=veg_.get(); t.water=water_.get(); t.environment=env_.get(); applyQualityPlan(QualityPlan::forLevel(0),t); }
   w_.touch(); }
 void Editor::updateGovernor(float dt){
+  { const float ms=dt*1000.f; if(std::isfinite(ms)&&ms>=0.f&&ms<60000.f){ if(frameHist_.size()>=120) frameHist_.erase(frameHist_.begin()); frameHist_.push_back(ms); } }
   if(profiling_){ frameStats_.push(dt*1000.0); Profiler::instance().endFrame(); }                       // Stage 10: frame statistics + CPU zones (editor frame time = dt of the frame loop)
   if(!govOn_) return; govIn_.frameMs=dt*1000.f; govIn_.gpuMs=0.f; gov_.update(govIn_); gov_.apply(govBase_,w_.renderer().settings);
   QualityTargets t; t.particles=particles_.get(); t.terrain=terrain_.get(); t.vegetation=veg_.get(); t.water=water_.get(); t.environment=env_.get(); applyQualityPlan(gov_.activePlan(),t); }
-Json Editor::profilerJson(){ Json j=Json::object(); j.set("enabled",profiling_); j.set("frames",frameStats_.toJson()); j.set("zones",Profiler::instance().toJson()); return j; }
+Json Editor::historyJson()const{ Json a=Json::array(); for(float v:frameHist_) a.push((double)v); return a; }
+Json Editor::profilerJson(){ Json j=Json::object(); j.set("history",historyJson()); j.set("enabled",profiling_); j.set("frames",frameStats_.toJson()); j.set("zones",Profiler::instance().toJson()); return j; }
 void Editor::setProfiling(bool on){ profiling_=on; Profiler::instance().setEnabled(on); if(!on){ frameStats_.reset(); Profiler::instance().reset(); } }
 Json Editor::performanceJson(){
-  const auto& s=gov_.state(); const auto& c=gov_.config(); Json j=Json::object(); j.set("enabled",govOn_); j.set("level",s.level); j.set("targetFps",s.targetFps); j.set("fpsCap",s.fpsCap); j.set("budgetMs",(double)s.budgetMs); j.set("avgMs",(double)s.avgMs); j.set("changes",(uint64_t)s.changes); j.set("fpsChanges",(uint64_t)s.fpsChanges);
+  const auto& s=gov_.state(); const auto& c=gov_.config(); Json j=Json::object(); j.set("history",historyJson()); j.set("enabled",govOn_); j.set("level",s.level); j.set("targetFps",s.targetFps); j.set("fpsCap",s.fpsCap); j.set("budgetMs",(double)s.budgetMs); j.set("avgMs",(double)s.avgMs); j.set("changes",(uint64_t)s.changes); j.set("fpsChanges",(uint64_t)s.fpsChanges);
   j.set("thermal",std::string(toString(govIn_.thermal))); j.set("lowPower",govIn_.lowPower); j.set("throttledByThermal",s.throttledByThermal); j.set("throttledByPower",s.throttledByPower); j.set("maxFps",c.maxFps); j.set("preferredFps",c.preferredFps); j.set("minLevel",c.minLevel); j.set("maxLevel",c.maxLevel); j.set("profile",std::string(toString(c.profile))); j.set("lodBias",(double)gov_.activePlan().lodBias); j.set("renderScale",(double)gov_.activePlan().renderScaleMax); return j; }
 Json Editor::vegetationJson(){
   Json j=Json::object(); j.set("playing",playing_); if(!veg_) return j; const auto& s=veg_->stats(); Json st=Json::object(); st.set("layers",(uint64_t)s.layers); st.set("instances",(uint64_t)s.instances); st.set("active",(uint64_t)s.active); st.set("slots",(uint64_t)s.slots); st.set("drawables",(uint64_t)s.drawables); st.set("windAnimated",(uint64_t)s.windAnimated); st.set("refused",(uint64_t)s.refused); st.set("rescatters",(uint64_t)s.rescatters); st.set("scatterMs",s.scatterMs); st.set("updateMs",s.updateMs); j.set("stats",st);

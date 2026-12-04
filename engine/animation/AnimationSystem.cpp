@@ -110,7 +110,7 @@ void AnimationSystem::update(float dt,const Camera* view,float aspect){
         if(!fr.intersects(wb)){ Vec3 c=(wb.min+wb.max)*.5f; float rad=length(wb.max-wb.min)*.5f; bool shadowsReach=rs.shadows.enabled&&length(c-view->position)-rad<rs.shadows.maxDistance; cull=!shadowsReach; } } }
     e->culled=cull; if(cull) stats.culled++; else stats.evaluated++;
     if(phys_&&settings.autoCharacterParams){ if(phys::CharacterController* cc=phys_->character(e->id)){ Animator& an=*e->an;
-        an.setBool("Grounded",cc->grounded()); an.setFloat("VerticalSpeed",cc->state().velocity.y); Vec3 mv=cc->state().moved; float fd=phys_->fixedDt(); const float gs=fd>0?std::sqrt(mv.x*mv.x+mv.z*mv.z)/fd:0.f; an.setFloat("GroundSpeed",gs); if(an.paramIndex("GroundSpeed")<0) an.setFloat("Speed",gs);   // the standard humanoid controller (makeHumanoidController) blends on "Speed"
+        an.setBool("Grounded",cc->grounded()||cc->swimming()); if(an.paramIndex("Swimming")>=0) an.setBool("Swimming",cc->swimming()); an.setFloat("VerticalSpeed",cc->state().velocity.y); Vec3 mv=cc->state().moved; float fd=phys_->fixedDt(); const float gs=fd>0?std::sqrt(mv.x*mv.x+mv.z*mv.z)/fd:0.f; an.setFloat("GroundSpeed",gs); if(an.paramIndex("GroundSpeed")<0) an.setFloat("Speed",gs);   // the standard humanoid controller (makeHumanoidController) blends on "Speed"
         if(!e->preStep&&o->animator->rootMotion==RootMotionMode::Character){ ObjectId id=e->id; e->preStep=phys_->addPreStep([this,id](float fixed){ auto it=entries_.find(id); if(it==entries_.end()) return;
             if(phys::CharacterController* c2=phys_->character(id)) c2->move(it->second.rootVel,fixed); }); } } } }
   // ---- 3. evaluation (parallel over characters) ----

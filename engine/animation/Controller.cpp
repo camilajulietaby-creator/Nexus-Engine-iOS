@@ -118,26 +118,29 @@ HumanoidClipNames matchHumanoidClips(const std::vector<std::string>& names){
     return best; };
   const char* none[]={"turn","weapon","woman","sit","stand"};   // directional / stylised variants are not the plain locomotion clips
   HumanoidClipNames h; std::string idle=pick({"idle"},{}), walk=pick({"walk"},{"turn","weapon","woman"}), run=pick({"run"},{"turn","weapon"}), jump=pick({"jump"},{}),
-    attack=pick({"attack","punch","slash","shoot"},{}), hit=pick({"hit","damage"},{}), death=pick({"death","die"},{}), reload=pick({"reload"},{}); (void)none;
+    attack=pick({"attack","punch","slash","shoot"},{}), hit=pick({"hit","damage"},{}), death=pick({"death","die"},{}), reload=pick({"reload"},{}), swim=pick({"swim","tread"},{}); (void)none;
   if(idle.empty()&&!names.empty()) idle=names.front();
   if(walk.empty()) walk=idle; if(run.empty()) run=walk;
   h.idle=idle; h.walk=walk; h.run=run; h.jump=jump.empty()?idle:jump; h.fall=jump.empty()?idle:jump;
-  h.attack=attack.empty()?idle:attack; h.hit=hit.empty()?idle:hit; h.death=death.empty()?idle:death; h.reload=reload.empty()?idle:reload; return h; }
+  h.attack=attack.empty()?idle:attack; h.hit=hit.empty()?idle:hit; h.death=death.empty()?idle:death; h.reload=reload.empty()?idle:reload; h.swim=swim; return h; }
 AnimationController makeHumanoidController(const HumanoidClipNames& n,float walkSpeed,float runSpeed){
   AnimationController c; c.name="Humanoid";
   c.addParam("Speed",ParamType::Float,0); c.addParam("Grounded",ParamType::Bool,1); c.addParam("VerticalSpeed",ParamType::Float,0);
   for(const char* t:{"Jump","Attack","Hit","Death","Reload"}) c.addParam(t,ParamType::Trigger,0);
+  if(!n.swim.empty()) c.addParam("Swimming",ParamType::Bool,0);
   BlendTree loco; loco.name="Locomotion"; loco.paramX="Speed";
   loco.children.push_back({{n.idle,-1},0.f,{},1.f,""}); loco.children.push_back({{n.walk,-1},walkSpeed,{},1.f,""}); loco.children.push_back({{n.run,-1},runSpeed,{},1.f,""});
   int lt=c.addTree(loco); Layer& L=c.addLayer("Base");
   auto st=[&](const char* nm,Motion m,StateLoop lp){ State s; s.name=nm; s.motion=m; s.loop=lp; return L.addState(s); };
   int sLoco=st("Locomotion",{"",lt},StateLoop::Loop), sJump=st("Jump",{n.jump,-1},StateLoop::Once), sFall=st("Fall",{n.fall,-1},StateLoop::Loop), sAtk=st("Attack",{n.attack,-1},StateLoop::Once),
       sHit=st("Hit",{n.hit,-1},StateLoop::Once), sDeath=st("Death",{n.death,-1},StateLoop::Once), sRel=st("Reload",{n.reload,-1},StateLoop::Once);
+  int sSwim=n.swim.empty()?-1:st("Swim",{n.swim,-1},StateLoop::Loop);
   L.defaultState=sLoco;
   auto T=[&](int from,int to,std::vector<Condition> cs,bool exitT,float exitAt,float dur){ Transition t; t.from=from; t.to=to; t.conditions=std::move(cs); t.hasExitTime=exitT; t.exitTime=exitAt; t.duration=dur; L.transitions.push_back(t); };
   T(-1,sDeath,{{"Death",CondOp::Trigger,0}},false,1,.1f);                       // Death interrupts everything and has no way out
   for(int from:{sLoco,sJump,sFall,sAtk,sRel}){ T(from,sHit,{{"Hit",CondOp::Trigger,0}},false,1,.08f); L.transitions.back().canInterrupt=true; }   // Hit does not interrupt Death / itself
   T(sLoco,sJump,{{"Jump",CondOp::Trigger,0}},false,1,.1f);
+  if(sSwim>=0){ T(sLoco,sSwim,{{"Swimming",CondOp::IsTrue,0}},false,1,.2f); T(sSwim,sLoco,{{"Swimming",CondOp::IsFalse,0}},false,1,.2f); T(sFall,sSwim,{{"Swimming",CondOp::IsTrue,0}},false,1,.15f); }
   T(sLoco,sFall,{{"Grounded",CondOp::IsFalse,0}},false,1,.15f);
   T(sJump,sFall,{{"VerticalSpeed",CondOp::Less,0},{"Grounded",CondOp::IsFalse,0}},false,1,.15f);
   T(sJump,sLoco,{{"Grounded",CondOp::IsTrue,0}},true,.5f,.1f);

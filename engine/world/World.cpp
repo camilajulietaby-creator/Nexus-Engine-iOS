@@ -105,6 +105,8 @@ static std::vector<ComponentSchema> buildSchemas(){
       p.get=[](const Object& o){ return Json(toString(o.player->autoColliders)); };
       p.set=[](Object& o,const Json& j){ if(!j.isString()) return false; for(int i=0;i<3;i++) if(j.asString()==toString((PlayerAutoCollider)i)){ o.player->autoColliders=(PlayerAutoCollider)i; return true; } return false; };
       c.props.push_back(p); }
+    c.props.push_back(boolProp("canSwim","Can swim (water deeper than the chest)",[](const Object& o){ return o.player->canSwim; },[](Object& o,bool b){ o.player->canSwim=b; }));
+    c.props.push_back(floatProp("swimSpeed","Swim speed (m/s)",0.f,20.f,[](const Object& o){ return o.player->swimSpeed; },[](Object& o,float f){ o.player->swimSpeed=f; }));
     c.props.push_back(boolProp("hideBodyInFirstPerson","Hide body in first person",[](const Object& o){ return o.player->hideBodyInFirstPerson; },[](Object& o,bool b){ o.player->hideBodyInFirstPerson=b; }));
     v.push_back(std::move(c)); }
   { ComponentSchema c; c.name="Camera";

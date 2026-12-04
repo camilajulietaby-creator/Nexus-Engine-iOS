@@ -36,6 +36,8 @@ public:
   const CharacterState& move(Vec3 wishVelocity,float dt);
   bool jump(float speed);                                            // only when grounded; returns whether the jump started
   void setVerticalVelocity(float v){ st_.velocity.y=v; }
+  void setSwimming(bool s){ swimming_=s; }                             // swimming: no gravity (the caller drives the vertical velocity), no ground glue
+  bool swimming()const{ return swimming_; }
   const CharacterDesc& desc()const{ return d_; }
 private:
   bool cast(Vec3 from,Vec3 disp,ShapeHit& h)const;
@@ -44,6 +46,6 @@ private:
   void depenetrate();
   void probeGround();
   Pose poseAt(Vec3 feet)const;
-  PhysicsWorld& w_; CharacterDesc d_; BodyHandle body_; Vec3 pos_{}; CharacterState st_; ShapeDesc shape_; float cosLimit_=.7f; bool jumped_=false;
+  PhysicsWorld& w_; CharacterDesc d_; BodyHandle body_; Vec3 pos_{}; CharacterState st_; ShapeDesc shape_; float cosLimit_=.7f; bool jumped_=false, swimming_=false;
 };
 }

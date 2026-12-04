@@ -27,3 +27,8 @@ Each phase ends with host tests + a CI-built IPA to check on the device. Metal c
 - No water on dry land: `surfaceHeight` returns false where the terrain is above the surface (rivers, lakes, wading ripples, buoyancy).
 - Tools: "River: add point at view centre" (starts a new river on first tap), "River: remove last point", "Fill basin as lake (2 m / 5 m)" (flood fill of the terrain basin under the view centre; refuses when the basin is open).
 - Limits: object rotation / scale are ignored for rivers (path is offset by the object position only); one level per river (no waterfalls).
+
+## Phase 6 status (done)
+- Swimming: `Player.canSwim` / `swimSpeed` (2.2 m/s). In when the water reaches 65% of the capsule height, out at 45% (hysteresis); gravity is off (`CharacterController::setSwimming`), the body floats with the head above the surface, swims slower than walking, dives when the camera looks down (pitch < -0.6) and rises when it looks up; jump = swim up; pushing against a ledge/bank climbs out. While swimming forward the body tilts (about the capsule centre).
+- Animation: no swim clip exists in the Meshy library, so the locomotion clips play (Grounded stays true while swimming). A clip with "swim" / "tread" in its name gets its own Swim state (`Swimming` bool) automatically.
+- With the water phases 1-6 done, phase 7 (open ocean) stays optional.

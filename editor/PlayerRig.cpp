@@ -48,9 +48,21 @@ void PlayerRig::step(float fixed){
   if(!cc_) return;
   if(hold_){ cc_->teleport(start_); return; }
   if(cc_->position().y<start_.y-80.f){ nx::logWarn("player","fell out of the world (nothing to stand on below the start): back to the start point"); cc_->teleport(start_); wish_={}; return; }   // void failsafe
-  if(jumpReq_){ cc_->jump(pc_.jumpSpeed); jumpReq_=false; }
-  cc_->move(wish_,fixed);
+  updateSwim();
+  Vec3 wish=wish_;
+  if(swimming_){ const float l=length(wish); if(l>pc_.swimSpeed&&l>1e-4f) wish=wish*(pc_.swimSpeed/l);                      // swimming is slower than walking
+    float v=(surfaceY_-.8f*height_-cc_->position().y)*3.5f; v=std::max(-2.5f,std::min(3.f,v));                              // idle: float with the head above the water
+    const bool moving=length(wish)>.2f; if(moving&&camPitch_<-.6f) v=-1.6f; else if(moving&&camPitch_>.4f) v=1.6f;          // look down + swim = dive, look up + swim = come up
+    if(moving&&cc_->state().hitWall) v=std::max(v,2.f);                                                                     // pushing against a ledge / the bank: climb out
+    if(jumpReq_){ v=3.f; jumpReq_=false; } cc_->setVerticalVelocity(v); }
+  else if(jumpReq_){ cc_->jump(pc_.jumpSpeed); jumpReq_=false; }
+  cc_->move(wish,fixed);
 }
+void PlayerRig::updateSwim(){
+  bool now=false; float sy=0.f;
+  if(pc_.canSwim&&water_){ const Vec3 f=cc_->position(); if(water_->surfaceAny(f.x,f.z,sy)){ const float depth=sy-f.y; now=swimming_?(depth>.45f*height_||(cc_->state().hitWall&&depth>0.f)):depth>.65f*height_; } }   // hysteresis: in at chest depth, out at hip depth
+  if(now) surfaceY_=sy;
+  if(now!=swimming_){ swimming_=now; cc_->setSwimming(now); if(now) cc_->setVerticalVelocity(std::max(-1.5f,cc_->state().velocity.y*.3f)); else cc_->setVerticalVelocity(0.f); } }
 void PlayerRig::update(float dt){
   if(!cc_||!w_) return;
   const float mag=std::min(1.f,std::sqrt(mx_*mx_+my_*my_)); const bool moving=mag>.05f;
@@ -67,7 +79,10 @@ void PlayerRig::update(float dt){
     if(mode_==PlayerCameraMode::First) heading_=camYaw_;
   }
   if(Object* o=w_->find(id_)){ const bool vis=!(mode_==PlayerCameraMode::First&&pc_.hideBodyInFirstPerson); if(o->visible!=vis){ o->visible=vis; w_->touch(); } }
-  Transform wt=w_->worldTransform(id_); wt.rotation=Quat::fromAxisAngle({0,1,0},heading_+kPi); wt.position.y+=footOff_; w_->setWorldTransform(id_,wt);   // physics wrote the feet position this frame; the model origin sits footOff_ above it   // model +Z -> heading
+  Transform wt=w_->worldTransform(id_); const Quat yaw=Quat::fromAxisAngle({0,1,0},heading_+kPi);
+  { const float want=swimming_&&moving?1.2f:0.f; swimTilt_+=(want-swimTilt_)*std::min(1.f,dt*6.f); }                          // swimming forward: the body lies down (pitch about the model's X axis, around the capsule centre)
+  if(swimTilt_>.01f){ const Vec3 feet=wt.position; const Quat q=yaw*Quat::fromAxisAngle({1,0,0},swimTilt_); wt.rotation=q; wt.position=feet+Vec3{0,height_*.5f,0}+q.rotate({0,footOff_-height_*.5f,0}); }
+  else { wt.rotation=yaw; wt.position.y+=footOff_; } w_->setWorldTransform(id_,wt);   // physics wrote the feet position this frame; the model origin sits footOff_ above it   // model +Z -> heading
 }
 Camera PlayerRig::camera()const{
   Camera c; c.fovY=(pc_.fovYDeg*kPi/180.f); c.nearZ=.05f; c.farZ=500.f; c.yaw=camYaw_; c.pitch=camPitch_;

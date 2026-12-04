@@ -57,9 +57,9 @@ bool CharacterController::jump(float speed){ if(!valid()||!st_.grounded||!std::i
 const CharacterState& CharacterController::move(Vec3 wish,float dt){
   st_.hitWall=st_.hitCeiling=false; st_.moved={}; if(!valid()||!(dt>0)||!std::isfinite(dt)||!finite3(wish)) return st_;
   Vec3 start=pos_; depenetrate();
-  const bool wasGrounded=st_.grounded; const float g=w_.settings.gravity.y;
+  const bool wasGrounded=st_.grounded&&!swimming_; const float g=swimming_?0.f:w_.settings.gravity.y;
   // vertical velocity: gravity while airborne, glued to the ground otherwise
-  if(st_.grounded&&st_.velocity.y<=0&&!jumped_) st_.velocity.y=0; else st_.velocity.y=std::max(st_.velocity.y+g*dt,-d_.maxFallSpeed);
+  if(swimming_){ /* the caller sets the vertical velocity */ } else if(st_.grounded&&st_.velocity.y<=0&&!jumped_) st_.velocity.y=0; else st_.velocity.y=std::max(st_.velocity.y+g*dt,-d_.maxFallSpeed);
   // platform riding: inherit the velocity of what we stand on
   Vec3 carry{}; if(wasGrounded&&st_.ground.valid()&&w_.type(st_.ground)!=BodyType::Static) carry=w_.velocityAtPoint(st_.ground,pos_)*dt;
   Vec3 horiz{wish.x*dt,0,wish.z*dt}; bool hw=false,hc=false,hf=false; Vec3 fn{0,1,0};
@@ -76,7 +76,7 @@ const CharacterState& CharacterController::move(Vec3 wish,float dt){
   // stay on the ground when walking down slopes / stairs
   if(wasGrounded&&!vc&&st_.velocity.y<=0&&d_.groundSnapDistance>0){ ShapeHit h; if(cast(p,{0,-d_.groundSnapDistance,0},h)&&h.hit.normal.y>=cosLimit_) p=p+Vec3{0,-d_.groundSnapDistance,0}*h.hit.toi; }
   pos_=p; probeGround();
-  if(st_.grounded&&st_.velocity.y<0) st_.velocity.y=0;
+  if(st_.grounded&&st_.velocity.y<0&&!swimming_) st_.velocity.y=0;
   st_.hitWall=hw; st_.hitCeiling=hc||vc; st_.moved=pos_-start; st_.velocity.x=wish.x; st_.velocity.z=wish.z;
   w_.moveKinematic(body_,pos_,Quat{}); return st_; }
 }

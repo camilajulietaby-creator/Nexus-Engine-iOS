@@ -80,6 +80,22 @@ static void testWaterPresetOnCharacter(){
   ObjectId lake=0; for(ObjectId id:w.allIds()) if(w.find(id)->water) lake=id; CHECK(lake!=0&&lake!=hero); if(lake){ CHECK(E.pos(lake).y<-.2f); Vec3 before=E.pos(lake); w.setLocal(hero,Transform{{0,5,0},Quat{},{1,1,1}}); CHECK(near(E.pos(lake).y,before.y,1e-4f)); }
   CHECK(ed.undo()||true);
 }
+static void testSwim(){
+  std::printf("player: swims in deep water, dives, leaves the water at the shore\n");
+  Env E("pl_swim"); Editor& ed=E.ed; World& w=E.world; box(E,"Bed",{0,-3.5f,0},{100,1,100}); box(E,"Shore",{0,-1.9f,19},{100,3,22});
+  ObjectId lake=w.create("Water"); std::string err; CHECK(ed.waterPreset(lake,"lake",&err)); w.setLocal(lake,Transform{{0,0,0},Quat{},{1,1,1}});
+  ObjectId hero=makeHero(E); if(!hero) return; w.setLocal(hero,Transform{{0,.5f,0},Quat{},{1,1,1}}); E.settle();
+  CHECK(ed.play()); E.run(180);
+  auto feetY=[&]{ return ed.playerJson()["position"].at(1).asFloat(); }; const float H=ed.playerJson()["height"].isNumber()?ed.playerJson()["height"].asFloat():1.8f; (void)H;
+  std::printf("  after falling in: feet y=%.2f swimming=%d\n",feetY(),(int)ed.playerJson()["swimming"].asBool()); CHECK(ed.playerJson()["swimming"].asBool()); CHECK(feetY()>-2.6f&&feetY()<-.4f);   // floats, did not sink to the bed at -3
+  E.run(240); CHECK(feetY()>-2.6f&&ed.playerJson()["swimming"].asBool());                                                     // stays afloat
+  ed.playerMove(0,1); E.run(60); { double sp=ed.playerJson()["speed"].asNumber(); std::printf("  swim speed %.2f m/s\n",sp); CHECK(sp>1.f&&sp<2.6f); }
+  float zA=E.pos(hero).z; E.run(60); CHECK(E.pos(hero).z>zA+1.f);
+  for(int i=0;i<600&&ed.playerJson()["swimming"].asBool();i++) E.run(1);                                                     // keep swimming towards +Z until the shallows
+  E.run(60); std::printf("  at the shore: swimming=%d grounded=%d z=%.1f\n",(int)ed.playerJson()["swimming"].asBool(),(int)ed.playerJson()["grounded"].asBool(),E.pos(hero).z);
+  CHECK(!ed.playerJson()["swimming"].asBool()&&ed.playerJson()["grounded"].asBool()); ed.playerMove(0,0); ed.stop();
+  CHECK(w.setProperty(hero,"Player","canSwim",Json(false))); CHECK(ed.play()); E.run(240); CHECK(!ed.playerJson()["swimming"].asBool()&&feetY()<-2.6f); ed.stop();         // without swimming it walks on the bed
+}
 static void testMoveJumpCameras(){
   std::printf("player: move, jump, cameras, walls\n");
   Env E("pl_move"); Editor& ed=E.ed; World& w=E.world;
@@ -158,4 +174,4 @@ static void testSceneFile(){
   CHECK(near(E.world.getProperty(id,"Player","walkSpeed").asFloat(),2.5f)&&E.world.getProperty(id,"Player","camera").asString()=="first"&&!E.world.getProperty(id,"Player","hideBodyInFirstPerson").asBool());
   CHECK(ed.removeComponent(id,"Player")&&!E.world.hasComponent(id,"Player")); CHECK(ed.undo()&&E.world.hasComponent(id,"Player"));
 }
-int main(){ testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }
+int main(){ testSwim(); testWaterPresetOnCharacter(); testWaterSplash(); testVoidFailsafeAndLoadingScenery(); testPlayOnSlabsWithWater(); testImportedCharacterIsPlayer(); testMoveJumpCameras(); testOriginAtCentre(); testAutoColliders(); testFitCollider(); testNoPlayerAndInput(); testSceneFile(); std::printf(fails?"%d FAILED\n":"all player tests passed\n",fails); return fails?1:0; }

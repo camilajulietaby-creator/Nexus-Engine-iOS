@@ -67,7 +67,7 @@ bool Editor::play(std::string* err){
   playWait_=0; playPending_=0; splashEmitter_=0; bubbleEmitter_=0; havePrevFeet_=false; ensureSplashEmitter(); addPlayColliders();
   sim_=std::make_unique<phys::ScenePhysics>(w_,jobs_); if(terrain_) terrain_->bindPhysics(sim_.get()); std::string first; sim_->start(&first);
   { bool anyB=false; for(ObjectId id:w_.allIds()) if(const Object* o=w_.find(id)) if(o->buoyancy){ anyB=true; break; } if(anyB){ buoy_=std::make_unique<water::BuoyancySystem>(w_,&waterSystem()); buoy_->attach(*sim_); } }   // buoyancy forces run as a physics pre-step (Stage 9.4)
-  { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")"); }
+  { rig_=std::make_unique<PlayerRig>(); std::string pe; if(!rig_->start(w_,*sim_,&pe)){ { bool any=false; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player){ any=true; break; } } if(any) logWarn("player",pe); } rig_.reset(); } else { { bool anyW=false; for(ObjectId wid:w_.allIds()){ const Object* wo=w_.find(wid); if(wo&&wo->water){ anyW=true; break; } } if(anyW) rig_->bindWater(&waterSystem()); } logInfo("player","driving '"+w_.find(rig_->object())->name+"' (camera: "+toString(rig_->mode())+")"); } }
   animationSystem().reset(); anim_->bindPhysics(sim_.get());                                  // animators restart from their start time; characters get root motion + ground parameters
   sim_->onEvent=[this](const phys::PhysicsEvent& e,ObjectId a,ObjectId b){ if(!logPhysicsEvents) return; const Object* oa=w_.find(a); const Object* ob=w_.find(b);
     logInfo("physics",std::string(phys::toString(e.type))+" "+(oa?oa->name:"#"+std::to_string(a))+" / "+(ob?ob->name:"#"+std::to_string(b))); };
@@ -132,7 +132,7 @@ bool Editor::playerSetCamera(const std::string& m){
   return false; }
 Json Editor::playerJson()const{
   Json j=Json::object(); const bool a=rig_&&rig_->active(); j.set("active",a);
-  if(a){ j.set("camera",std::string(toString(rig_->mode()))); j.set("grounded",rig_->grounded()); j.set("speed",(double)rig_->speedNow());
+  if(a){ j.set("camera",std::string(toString(rig_->mode()))); j.set("swimming",rig_->swimming()); j.set("grounded",rig_->grounded()); j.set("speed",(double)rig_->speedNow());
     Vec3 p=rig_->feet(); Json pos=Json::array(); pos.push((double)p.x); pos.push((double)p.y); pos.push((double)p.z); j.set("position",pos); }
   return j; }
 }

@@ -588,6 +588,9 @@ static void testImportCharacters(){
     nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_7"&&h.walk=="Walking"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&h.fall==h.jump); }
   { std::vector<std::string> n={"Running","Walking","Idle_6","Jump_Over_Obstacle_2","Sit_to_Stand_Transition_M","walking_2_inplace"};
     nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_6"&&h.run=="Running"&&h.jump=="Jump_Over_Obstacle_2"&&(h.walk=="walking_2_inplace"||h.walk=="Walking")); }
+  { std::vector<std::string> n={"Idle_7","Walking","Running","Treading_Water"}; nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.swim=="Treading_Water");   // a swim clip in the library gets its own Swim state
+    nx::anim::AnimationController c=nx::anim::makeHumanoidController(h); std::string e; CHECK(c.validate(&e)); { bool f=false; for(auto& q:c.params) if(q.name=="Swimming") f=true; CHECK(f); }
+    std::vector<std::string> m={"Idle_7","Walking","Running"}; nx::anim::HumanoidClipNames h2=nx::anim::matchHumanoidClips(m); CHECK(h2.swim.empty()); nx::anim::AnimationController c2=nx::anim::makeHumanoidController(h2); { bool f=false; for(auto& q:c2.params) if(q.name=="Swimming") f=true; CHECK(c2.validate(&e)&&!f); } }
   { std::vector<std::string> n={"Running","Walking","Idle_12"}; nx::anim::HumanoidClipNames h=nx::anim::matchHumanoidClips(n); CHECK(h.idle=="Idle_12"&&h.walk=="Walking"&&h.run=="Running"&&h.jump=="Idle_12"); }
   { Env B("ed_bundled"); B.ed.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; B.ed.bundledAnimationLibrary=B.ed.bundledAssetsRoot+"/animations";
     Json pj=B.ed.panel("animation"); CHECK(pj["library"].size()>=11); CHECK(pj["bundledCharacters"].size()>=4);   // the panel lists the shared clips and the bundled characters even with nothing selected

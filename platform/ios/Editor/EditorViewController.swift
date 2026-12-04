@@ -399,6 +399,12 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
         }
         if let bb = b as? BoxButton { liveButtons.append((q, bb)) }
       }
+      if id == "animation" {
+        let chars = (p["bundledCharacters"] as? [Any] ?? []).compactMap { $0 as? String }
+        if !chars.isEmpty { form.header("Bundled characters (tap to add to the scene)") }
+        for c in chars { _ = form.button("＋ " + c.replacingOccurrences(of: ".glb", with: "")) { [weak self] in self?.act("anim.importBundled", ["name": c]) } }
+        form.note("Animation library: every clip below plays on any character with a Mixamo skeleton. Select a character with an Animator to see its own clips.")
+      }
       if let n = GenericPanels.note(id) { form.note(n) }
       form.addArrangedSubview(liveRows)
     }

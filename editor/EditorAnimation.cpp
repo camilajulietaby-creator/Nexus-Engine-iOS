@@ -18,6 +18,11 @@ anim::AnimationSystem& Editor::animationSystem(){
   std::vector<std::string> dirs; if(!project_.root().empty()) dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary);
   if(anim_->settings.libraryDirs!=dirs) anim_->settings.libraryDirs=dirs;
   return *anim_; }
+ObjectId Editor::importBundledCharacter(const std::string& name,std::string* err){
+  const std::string clean=fs::path(name).filename().string();         // no path traversal out of assets/models
+  if(bundledAssetsRoot.empty()||clean.empty()||clean!=name){ if(err)*err="no bundled character '"+name+"'"; return 0; }
+  const std::string src=bundledAssetsRoot+"/models/"+clean; std::error_code ec; if(!fs::is_regular_file(src,ec)){ if(err)*err="bundled character not found: "+clean; return 0; }
+  return importCharacter(src,err); }
 bool Editor::addToAnimationLibrary(const std::string& glb,std::string* err){
   if(project_.root().empty()){ if(err)*err="open a project first"; return false; }
   std::error_code ec; fs::create_directories(project_.abs("Assets/Animations"),ec);
@@ -129,6 +134,10 @@ Json Editor::animationJson(){
   anim::AnimationSystem& sys=animationSystem(); const AnimationStats& st=sys.stats; Json s=Json::object(); s.set("animators",st.animators); s.set("evaluated",st.evaluated); s.set("culled",st.culled); s.set("gpuSkinned",st.gpuSkinned);
   s.set("cpuSkinned",st.cpuSkinned); s.set("bones",st.bones); s.set("pending",st.pending); s.set("updateMs",st.lastUpdateMs); j.set("stats",s); j.set("timeScale",sys.settings.timeScale);
   Json is=Json::array(); for(auto& m:sys.issues()) is.push(m); j.set("issues",is);
+  { std::vector<std::string> dirs; if(!project_.root().empty()) dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary);
+    Json lib=Json::array(); for(auto& c:anim::libraryClipInfo(dirs)){ Json o=Json::object(); o.set("name",c.name); o.set("seconds",c.duration); o.set("file",c.file); lib.push(o); } j.set("library",lib);
+    Json bc=Json::array(); std::error_code ec; if(!bundledAssetsRoot.empty()&&fs::is_directory(bundledAssetsRoot+"/models",ec)){ std::vector<std::string> v; for(auto& e:fs::directory_iterator(bundledAssetsRoot+"/models",ec)) if(e.path().extension()==".glb"&&e.path().filename()!="showcase.glb") v.push_back(e.path().filename().string()); std::sort(v.begin(),v.end()); for(auto& n:v) bc.push(n); }
+    j.set("bundledCharacters",bc); }
   Json list=Json::array(); for(ObjectId id:sys.animatedObjects()){ Json o=Json::object(); o.set("id",(uint64_t)id); const Object* ob=w_.find(id); o.set("name",ob?ob->name:""); list.push(o); } j.set("objects",list);
   ObjectId id=primary(); const Object* ob=id?w_.find(id):nullptr; j.set("object",(uint64_t)id); j.set("hasModel",ob&&ob->model.has_value()); j.set("hasAnimator",ob&&ob->animator.has_value());
   Animator* an=id?sys.animator(id):nullptr; const ModelRig* rig=id?sys.rig(id):nullptr; j.set("active",an!=nullptr); if(!an||!rig) return j;

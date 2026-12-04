@@ -190,6 +190,8 @@ public:
   // ---------------------------------------------------------------- animation (Stage 7)
   // Runs in play mode (frame order: animation -> physics -> world.sync -> render) and, with animPreview, in the editor (root motion is never applied outside play mode).
   anim::AnimationSystem& animationSystem();
+  std::string bundledAssetsRoot;                                 // the app bundle's read-only assets/ folder (models/, animations/); empty on hosts without one
+  ObjectId importBundledCharacter(const std::string& name,std::string* err=nullptr);   // import assets/models/<name> from the bundle
   std::string bundledAnimationLibrary;                           // extra read-only library folder (the app bundle's assets/animations); the project's Assets/Animations is always used
   bool addToAnimationLibrary(const std::string& glb,std::string* err=nullptr);   // copies a rigged GLB into Assets/Animations: its clips become available to every Mixamo-skeleton character
   ObjectId importCharacter(const std::string& glb,std::string* err=nullptr);  // import a skinned GLB, map its clips onto the humanoid controller (Idle/Walk/Run/Jump), add Model + Animator

@@ -104,7 +104,7 @@ def _axis_angle(ax, ang):
 
 CHAINS = [['LeftArm', 'LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm', 'RightHand'], ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase'], ['RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase']]
 
-LIMITS = {'Arm': 110, 'ForeArm': 60, 'Hand': 35, 'UpLeg': 40, 'Leg': 35, 'Foot': 40, 'ToeBase': 40}   # max rotation (degrees) the fit may apply to each bone
+LIMITS = {'Arm': 110, 'ForeArm': 60, 'Hand': 20, 'UpLeg': 40, 'Leg': 35, 'Foot': 40, 'ToeBase': 40}   # max rotation (degrees) the fit may apply to each bone
 
 def _angle(R):
     return float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))))
@@ -138,27 +138,40 @@ def pose_reference(ref, rj, rD_J, rD_W, tgt_Pq, passes=3):
         out = np.zeros_like(ref['P']); vh = np.c_[ref['P'], np.ones(len(ref['P']))]
         for k in range(4): out += rD_W[:, k:k + 1] * np.einsum('vij,vj->vi', D[rD_J[:, k]], vh)[:, :3]
         return out
+    Mx = np.diag([-1.0, 1, 1])
+    def fit_bone(nm):
+        """best limited rotation about the bone's joint (not applied yet): (rotation, trimmed error after, S) or None."""
+        if nm not in names: return None
+        b = names.index(nm); S = subtree(b); inS = np.zeros(nb, bool); inS[S] = True; wS = np.zeros(len(ref['P']))
+        for k in range(4): wS += rD_W[:, k] * inS[rD_J[:, k]]
+        sel = wS > 0.5
+        if sel.sum() < 8: return None
+        P0 = posed()[sel]; pv = (D[b] @ np.r_[piv[b], 1])[:3]
+        def trimmed(R):
+            q = (P0 - pv) @ R.T + pv; d, _ = tree.query(q); return np.sqrt(np.mean(np.sort(d)[:int(len(d) * .7)] ** 2))
+        lim = next((v for kk, v in LIMITS.items() if nm.endswith(kk) and (kk != 'Arm' or not nm.endswith('ForeArm'))), 60)
+        starts = [np.eye(3)] + [_axis_angle(ax, np.radians(a)) for ax in ([0, 0, 1], [1, 0, 0], [0, 1, 0]) for a in range(-80, 81, 20) if a]
+        starts = [R_ for R_ in starts if _angle(R_) <= lim]; Rt = min(starts, key=trimmed)
+        for _i in range(15):
+            q = (P0 - pv) @ Rt.T + pv; d, nn = tree.query(q); keep = d <= np.quantile(d, .7)
+            Rt = _clamp(_kabsch(q[keep] - pv, tgt_Pq[nn[keep]] - pv) @ Rt, lim)
+        e0, e1 = trimmed(np.eye(3)), trimmed(Rt)
+        return (Rt, e1, S, pv) if e1 < e0 else (np.eye(3), e0, S, pv)
+    def apply(res, R):
+        _, _, S, pv = res; M = _rot_about(pv, R)
+        for s_ in S: D[s_] = M @ D[s_]
     for _ in range(passes):
-        for chain in CHAINS:
-            for nm in chain:
-                if nm not in names: continue
-                b = names.index(nm); S = subtree(b); inS = np.zeros(nb, bool); inS[S] = True
-                wS = np.zeros(len(ref['P']))
-                for k in range(4): wS += rD_W[:, k] * inS[rD_J[:, k]]
-                sel = wS > 0.5
-                if sel.sum() < 8: continue
-                P0 = posed()[sel]; pv = (D[b] @ np.r_[piv[b], 1])[:3]
-                def trimmed(R):
-                    q = (P0 - pv) @ R.T + pv; d, _ = tree.query(q); return np.sqrt(np.mean(np.sort(d)[:int(len(d) * .7)] ** 2))
-                starts = [np.eye(3)] + [_axis_angle(ax, np.radians(a)) for ax in ([0, 0, 1], [1, 0, 0], [0, 1, 0]) for a in range(-80, 81, 20) if a]
-                lim = next((v for kk, v in LIMITS.items() if nm.endswith(kk) and (kk != 'Arm' or not nm.endswith('ForeArm'))), 60)
-                starts = [R_ for R_ in starts if _angle(R_) <= lim]; R = min(starts, key=trimmed); Rt = R
-                for _i in range(15):
-                    q = (P0 - pv) @ Rt.T + pv; d, nn = tree.query(q); keep = d <= np.quantile(d, .7)
-                    dR = _kabsch(q[keep] - pv, tgt_Pq[nn[keep]] - pv); Rt = _clamp(dR @ Rt, lim)
-                if trimmed(Rt) < trimmed(np.eye(3)):
-                    M = _rot_about(pv, Rt)
-                    for s_ in S: D[s_] = M @ D[s_]
+        for ci in range(0, len(CHAINS), 2):                            # (left, right) chains fitted bone by bone, in step
+            for L, R_ in zip(CHAINS[ci], CHAINS[ci + 1]):
+                fl, fr = fit_bone(L), fit_bone(R_)
+                if fl is None or fr is None:
+                    for f_ in (fl, fr):
+                        if f_ is not None: apply(f_, f_[0])
+                    continue
+                Rl, Rr = fl[0], fr[0]                                  # a body is (nearly) symmetric: when one side fits clearly worse, copy the mirrored rotation of the better side
+                if fr[1] > 1.3 * fl[1] + 1e-4: Rr = Mx @ Rl @ Mx
+                elif fl[1] > 1.3 * fr[1] + 1e-4: Rl = Mx @ Rr @ Mx
+                apply(fl, Rl); apply(fr, Rr)
     return D, posed()
 
 def transfer_weights(ref_P, ref_D, tgt_P, idx, k, off, knn=6, smooth=6, lam=0.5, tau=0.03, fill_iters=300):

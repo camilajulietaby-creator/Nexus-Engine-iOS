@@ -20,6 +20,17 @@ ObjectId Editor::placeHangingSign(int variant,const Vec3& pos,float yawDeg,Objec
   Transform ts; ts.position={0.f,-.04f,.91f}; w_.setLocal(s,ts);
   std::string ce; if(w_.addComponent(s,"WindSway",&ce)) w_.setProperty(s,"WindSway","length",Json(1.0));
   endGroup(); return s; }
+ObjectId Editor::placeProp(const std::string& key,const Vec3& pos,float yawDeg,std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
+  struct P{ const char* key; const char* file; const char* label; };
+  static const P props[]={{"balcony","balcony_blender.glb","Balcony"},{"streetlight","streetlight_blender.glb","Streetlight"},{"window","window_blender.glb","Window"},{"fire_escape","fire_escape_blender.glb","Fire escape"},{"vending","vending_machine_blender.glb","Vending machine"}};
+  const P* pr=nullptr; for(const P& q:props) if(key==q.key) pr=&q; if(!pr) return fail("unknown prop '"+key+"'");
+  if(project_.root().empty()) return fail("open a project first"); if(bundledAssetsRoot.empty()) return fail("no bundled props on this device");
+  std::error_code ec; const std::string src=bundledAssetsRoot+"/models/props/"+pr->file; if(!fs::is_regular_file(src,ec)) return fail(std::string("bundled prop not found: ")+pr->file);
+  fs::create_directories(project_.abs("Assets/Models/Props"),ec); const std::string rel=std::string("Assets/Models/Props/")+pr->file;
+  if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy the prop"); }
+  beginGroup(std::string("Add ")+pr->label); ObjectId n=addModel(rel,0); if(!n){ endGroup(); return fail("could not add the prop"); }
+  rename(n,pr->label); Transform t; t.position=pos; t.rotation=Quat::fromAxisAngle({0,1,0},yawDeg*kPi/180.f); w_.setLocal(n,t); select(n); endGroup(); return n; }
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");

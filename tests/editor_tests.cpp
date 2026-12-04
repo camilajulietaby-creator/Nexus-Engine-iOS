@@ -555,6 +555,8 @@ static void testCityBlocks(){
   { int signsN=0, brackets=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->windSway&&q->parent&&w.find(q->parent)&&w.find(q->parent)->name=="Sign bracket"){ signsN++; if(w.find(q->parent)->parent==b) brackets++; } }
     CHECK(signsN>=1&&signsN<=4&&brackets==signsN); }                                                       // block B comes with a few bracketed Chinese signs that sway
   CHECK(std::filesystem::exists(E.ed.project().abs("Assets/Models/City/block_b.glb")));
+  { const char* keys[]={"balcony","streetlight","window","fire_escape","vending"}; for(const char* k:keys){ Json rp=ed.perform("prop.place",J(std::string("{\"key\":\"")+k+"\"}")); CHECK(rp["ok"].asBool()); const Object* po=w.find((ObjectId)rp["id"].asU64()); CHECK(po&&po->model); }
+    CHECK(!ed.perform("prop.place",J("{\"key\":\"nope\"}"))["ok"].asBool()); CHECK(std::filesystem::exists(E.ed.project().abs("Assets/Models/Props/fire_escape_blender.glb"))); }   // loose Blender props
   CHECK(!ed.perform("city.block",J("{\"variant\":1}"))["ok"].asBool() || true);
   for(int v=0;v<Editor::kCityVariants;v++){ Json rv=ed.perform("city.block",J("{\"variant\":"+std::to_string(v)+",\"x\":"+std::to_string(200+v*45)+",\"z\":300}")); CHECK(rv["ok"].asBool()); ObjectId id=(ObjectId)rv["id"].asU64(); int nl=0; for(ObjectId c:w.allIds()){ const Object* q=w.find(c); if(q&&q->light&&q->parent==id) nl++; } CHECK(nl>=4&&nl<=10); const Object* q=w.find(id); CHECK(q&&q->collider); }
   { E.settle(); const TextureStats ts=E.renderer.textures().stats(); std::printf("  10 city blocks: %u textures, %.0f MB GPU\n",ts.textureCount,ts.gpuBytes/1048576.0); CHECK(ts.gpuBytes<520u*1048576u);

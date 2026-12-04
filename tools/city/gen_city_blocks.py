@@ -71,7 +71,7 @@ def build_block(variant, seed):
         # upper floors: real geometry (window openings with reveals, sills, balconies, slab bands) on relief wall textures with normal maps
         import gen_city_facades as FA
         FA.building(g, r, x0, z0, x1, z1, y0+gh, fl, {'office': 'ribbon', 'apartment': 'brick', 'tile': 'plaster', 'dark': 'curtain'}[st], tint=[(1, 1, 1), (1, .98, .94), (.96, .93, .86), (.55, .6, .66)][styles.index(st)])
-        FA.awnings(g, r, x0, z0, x1, z1, y0, gh)
+        FA.awnings(g, r, x0, z0, x1, z1, y0, gh); FA.hero_shopfront(g, r, x0, z0, x1, z1, y0, gh)
         # ground floor shopfront (4.5 m) on the two street-facing sides, concrete on the other two
         box(g, 'shop', x0, y0, z0, x1, y0+gh, z1, lambda f, a, b: ((a+off_u)/18.0, (b-y0)/gh*.0+ (b-y0)/gh))
         # slab between ground and first floor + parapet on the roof

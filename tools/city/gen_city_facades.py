@@ -42,8 +42,13 @@ def building(g, r, x0, z0, x1, z1, y0, floors, style, fh=3.5, tint=None):
     S = STYLES[style]; tint = tint if tint is not None else S['tint']; key = 'wall_%s_%d' % (S['wall'], abs(hash(tuple(round(t, 2) for t in tint))) % 997)
     ensure_mats(g, S['wall'], tint, key); ou, ov = r.random()*4, r.random()*4; top = floors*fh
     wq = lambda F, ca, cb, ta, tb: g.quad(key, [F.P(ca, ta), F.P(cb, ta), F.P(cb, tb), F.P(ca, tb)], [((ca+ou)/4, (ta+ov)/4), ((cb+ou)/4, (ta+ov)/4), ((cb+ou)/4, (tb+ov)/4), ((ca+ou)/4, (tb+ov)/4)])
+    hero_face = int(r.integers(4))                                                                       # one real balcony per building, on a random face
     for k in range(4):
-        F = Face(k, x0, z0, x1, z1, y0); nb = max(1, int(round(F.L/S['bay']))); bw = F.L/nb; ww, wh, sill, rv = S['ww'], S['wh'], S['sill'], S['rev']; ww = min(ww, bw-.5)
+        F = Face(k, x0, z0, x1, z1, y0); nb = max(1, int(round(F.L/S['bay']))); bw = F.L/nb
+        hero = set()                                                                                       # a couple of real (Meshy) balconies on the lower floors, where the player sees them up close
+        if S['balc'] > 0 and floors >= 3 and k == hero_face:
+            for _ in range(1): hero.add((int(r.integers(1, min(3, floors))), int(r.integers(0, nb))))
+        ww, wh, sill, rv = S['ww'], S['wh'], S['sill'], S['rev']; ww = min(ww, bw-.5)
         # spandrel bands (the strip between window rows, the floor slab line) + base strip + top strip, full width
         wins = [(j*fh+sill, j*fh+sill+wh) for j in range(floors)]
         edges = [0.0]+[v for w in wins for v in w]+[top]
@@ -65,7 +70,10 @@ def building(g, r, x0, z0, x1, z1, y0, floors, style, fh=3.5, tint=None):
                     g.quad(key, [F.P(c0, t1, -rv), F.P(c1, t1, -rv), F.P(c1, t1, 0), F.P(c0, t1, 0)], [ru(c0, rv), ru(c1, rv), ru(c1, 0), ru(c0, 0)])
                 g.quad(gk, [F.P(c0, t0, -rv), F.P(c1, t0, -rv), F.P(c1, t1, -rv), F.P(c0, t1, -rv)], [(0, 0)]*4)
                 if S['sills']: fbox(g, 'trim', F, c0-.12, c1+.12, t0-.1, t0+.02, 0, .2); fbox(g, 'trim', F, c0-.1, c1+.1, t1, t1+.12, 0, .1)   # sill + lintel
-                if S['balc'] > 0 and j >= 1 and r.random() < S['balc'] and ww > 1.2:                                   # balcony: slab, front rail, side rails, sometimes an AC unit
+                if (j, i) in hero:
+                    import modules as MD; cm = (c0+c1)/2; sxz = (ww+.6)/MD.size('balcony')[0]; depth = MD.size('balcony')[2]*sxz
+                    MD.add_module(g, 'balcony', F.P(cm, t0-.55, 0), (-F.n[0], -F.n[2]), (sxz, 1.05, sxz), back=depth/2)
+                elif S['balc'] > 0 and j >= 1 and r.random() < S['balc'] and ww > 1.2:                                   # balcony: slab, front rail, side rails, sometimes an AC unit
                     fbox(g, 'trim', F, c0-.25, c1+.25, t0-.55, t0-.35, 0, 1.15); fbox(g, 'rail', F, c0-.25, c1+.25, t0-.35, t0+.55, 1.07, 1.15)
                     fbox(g, 'rail', F, c0-.25, c0-.17, t0-.35, t0+.55, 0, 1.15); fbox(g, 'rail', F, c1+.17, c1+.25, t0-.35, t0+.55, 0, 1.15)
                     if r.random() < .3: fbox(g, 'ac', F, c0, c0+.8, t0-.35, t0+.25, .15, .75)
@@ -81,3 +89,10 @@ def awnings(g, r, x0, z0, x1, z1, y0, gh):
     for k in range(4):
         F = Face(k, x0, z0, x1, z1, y0); n = max(1, int(round(F.L/4.5))); w = F.L/n
         for i in range(n): fbox(g, 'awn%d' % ((i+k+int(r.integers(4))) % 4), F, i*w+.2, (i+1)*w-.2, gh-1.25, gh-1.1, 0, 1.0)
+
+def hero_shopfront(g, r, x0, z0, x1, z1, y0, gh):
+    """one real (Meshy) shopfront module, 4.5 m wide, in the middle of the +z face of a wide enough building"""
+    import modules as MD; F = Face(0, x0, z0, x1, z1, y0)
+    if F.L < 20: return
+    sx = 4.5/MD.size('shop')[0]; sy = (gh-.05)/MD.size('shop')[1]; sz = sx
+    MD.add_module(g, 'shop', F.P(F.L*(.35+.3*r.random()), 0, 0), (F.n[0], F.n[2]), (sx, sy, sz), back=-MD.size('shop')[2]*sz/2+.15)

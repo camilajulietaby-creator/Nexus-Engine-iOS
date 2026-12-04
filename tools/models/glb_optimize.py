@@ -27,6 +27,12 @@ def simplify(lib, pos, nrm, uv, idx, target_tris):
         attr.ctypes.data_as(P), ctypes.c_size_t(20), w.ctypes.data_as(P), ctypes.c_size_t(5), None, ctypes.c_size_t(target_tris * 3), ctypes.c_float(1.0), ctypes.c_uint(0), ctypes.byref(err))
     return dst[:n], err.value
 
+def simplify_sloppy(lib, pos, idx, target_tris):
+    """fallback for meshes the attribute-aware simplifier cannot reduce (thin railings, disconnected scraps): position-only, ignores topology"""
+    dst = np.zeros(len(idx), np.uint32); err = ctypes.c_float(0); P = ctypes.c_void_p; lib.meshopt_simplifySloppy.restype = ctypes.c_size_t
+    n = lib.meshopt_simplifySloppy(dst.ctypes.data_as(P), idx.ctypes.data_as(P), ctypes.c_size_t(len(idx)), pos.ctypes.data_as(P), ctypes.c_size_t(len(pos)), ctypes.c_size_t(12), None, ctypes.c_size_t(target_tris*3), ctypes.c_float(1.0), ctypes.byref(err))
+    return dst[:n], err.value
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('dst'); ap.add_argument('--triangles', type=int, default=60000); ap.add_argument('--texture', type=int, default=2048)
     ap.add_argument('--lib', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'libmeshopt.so')); ap.add_argument('--quality', type=int, default=90); a = ap.parse_args()
@@ -35,7 +41,9 @@ def main():
     pos = np.ascontiguousarray(accessor(j, bin0, at['POSITION']), np.float32); nrm = np.ascontiguousarray(accessor(j, bin0, at['NORMAL']), np.float32) if 'NORMAL' in at else np.zeros_like(pos)
     uv = np.ascontiguousarray(accessor(j, bin0, at['TEXCOORD_0']), np.float32); idx = np.ascontiguousarray(accessor(j, bin0, prim['indices'])[:, 0], np.uint32)
     t0 = len(idx) // 3; print(f'{os.path.basename(a.src)}: {t0:,} tris, {len(pos):,} verts')
-    if t0 > a.triangles: idx, err = simplify(lib, pos, nrm, uv, idx, a.triangles); print(f'  -> {len(idx)//3:,} tris (relative error {err:.4f})')
+    if t0 > a.triangles:
+        idx, err = simplify(lib, pos, nrm, uv, idx, a.triangles); print(f'  -> {len(idx)//3:,} tris (relative error {err:.4f})')
+        if len(idx)//3 > a.triangles*1.3: idx, err = simplify_sloppy(lib, pos, idx, a.triangles); print(f'  -> sloppy pass: {len(idx)//3:,} tris (relative error {err:.4f})')
     used, inv = np.unique(idx, return_inverse=True); pos, nrm, uv = pos[used], nrm[used], uv[used]; idx = inv.astype(np.uint32)
     nv = np.linalg.norm(nrm, axis=1, keepdims=True); nrm = np.where(nv > 1e-8, nrm / np.maximum(nv, 1e-8), nrm).astype(np.float32)
     # textures

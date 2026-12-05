@@ -290,8 +290,41 @@ def build_q(seed):                                                  # Estadio de
     g.signs = []
     return g
 
+def build_r(seed):                                                  # Mercado Callejero: two rows of awning stalls, lantern strings, food cart, crates
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
+    g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0); g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0)
+    colmat(g, 'wood', [.4, .26, .15], .75); colmat(g, 'pole', [.2, .2, .22], .4, .8); colmat(g, 'cloth', [.85, .8, .7], .9); colmat(g, 'cartc', [.7, .18, .12], .6)
+    AW = [[.75, .12, .1], [.12, .4, .22], [.9, .62, .1], [.15, .28, .55], [.55, .15, .45]]
+    for i, c in enumerate(AW): colmat(g, 'aw%d' % i, c, .85)
+    GD = [[.85, .2, .12], [.9, .7, .15], [.3, .6, .2], [.6, .35, .15], [.8, .8, .75]]
+    for i, c in enumerate(GD): colmat(g, 'gd%d' % i, c, .8)
+    glowmat(g, 'lanternr', [1.0, .5, .25], 5.0); glowmat(g, 'lanterny', [1.0, .85, .4], 5.0)
+    y = H
+    box(g, 'paving', 8.0, y, 8.0, 37.0, y+.04, 37.0, M2, top=('paving', lambda a, b: (a/3, b/3)))
+    def stall(sx, sz, face, k):
+        w, d = 4.0, 2.6; gz = sz                                                                                                     # face=+1: customers on +z side, awning slopes down toward them
+        box(g, 'wood', sx, y, sz, sx+w, y+.95, sz+d, M2, top=('wood', Z0))                                                           # counter block
+        for px in (sx+.1, sx+w-.1):
+            for pz in (sz+.1, sz+d-.1): box(g, 'pole', px-.04, y, pz-.04, px+.04, y+2.7, pz+.04, M2)
+        hi, lo = y+2.9, y+2.35; ya, yb = (lo, hi) if face > 0 else (hi, lo)
+        g.quad('aw%d' % (k % 5), [(sx-.2, ya, sz+d+.4), (sx+w+.2, ya, sz+d+.4), (sx+w+.2, yb, sz-.2), (sx-.2, yb, sz-.2)], [(0, 0), (2, 0), (2, 2), (0, 2)])
+        g.quad('aw%d' % (k % 5), [(sx-.2, yb, sz-.2), (sx+w+.2, yb, sz-.2), (sx+w+.2, ya, sz+d+.4), (sx-.2, ya, sz+d+.4)], [(0, 0), (2, 0), (2, 2), (0, 2)])
+        for j in range(4):                                                                                                           # goods: crates and piles
+            gx = sx+.2+j*.9; box(g, 'gd%d' % ((k+j) % 5), gx, y+.95, sz+.3+(j % 2)*.5, gx+.7, y+1.25, sz+1.0+(j % 2)*.5, M2, top=('gd%d' % ((k+j) % 5), Z0))
+        for j in range(3): box(g, 'wood', sx+.3+j*1.2, y, sz+d+.1, sx+1.0+j*1.2, y+.4, sz+d+.7, M2, top=('gd%d' % ((k+j+2) % 5), Z0))   # crates in front
+    for i in range(4): stall(10.5+i*6.5, 11.0, -1, i); stall(10.5+i*6.5, 27.0, +1, i+2)                                              # north row faces +z? (customers on the aisle side)
+    cx0 = 17.0; box(g, 'cartc', cx0, y+.35, 19.2, cx0+2.4, y+1.1, 20.8, M2, top=('cloth', Z0)); box(g, 'cloth', cx0, y+1.1, 19.2, cx0+2.4, y+1.9, 19.3, M2)       # food cart in the aisle
+    for wx in (cx0+.3, cx0+2.1): cyl(g, 'pole', wx, 19.2, .35, y, y+.7, 8); cyl(g, 'pole', wx, 20.8, .35, y, y+.7, 8)
+    for k in range(10):                                                                                                              # lantern string over the aisle (glow only)
+        lx = 10.5+k*2.6; ly = y+3.5-.35*np.sin(k/9*np.pi); box(g, 'lanternr' if k % 2 else 'lanterny', lx, ly-.3, 22.2, lx+.35, ly, 22.55, Z2)
+    beam_y = y+3.6; box(g, 'pole', 9.0, beam_y, 22.3, 36.0, beam_y+.05, 22.35, M2)
+    for lx in (14.0, 22.0, 30.0): g.lights.append(dict(pos=[lx, y+3.2, 22.4], color=[1.0, .65, .35], intensity=42.0, range=12.0, kind='lamp'))
+    g.lights.append(dict(pos=[22.5, y+3.5, 37.5], color=[1.0, .6, .3], intensity=30.0, range=11.0, kind='neon'))
+    g.signs = []
+    return g
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212), ('m', build_m, 1313), ('n', build_n, 1414), ('o', build_o, 1515), ('p', build_p, 1616), ('q', build_q, 1717)):
+    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212), ('m', build_m, 1313), ('n', build_n, 1414), ('o', build_o, 1515), ('p', build_p, 1616), ('q', build_q, 1717), ('r', build_r, 1818)):
         g = fn(seed); g.signs = getattr(g, 'signs', []); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+f'block_{v}.signs.json', 'w'))
         print(v, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

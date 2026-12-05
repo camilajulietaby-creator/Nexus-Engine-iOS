@@ -68,3 +68,7 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 - CCG weapons use the same two stages ("Evo 1" / "Evo 2").
 - Yen (both sides): ghoul buys kagunes and masks; CCG buys Quinques and masks. The shop UI is not built yet.
 - Actions: ken.set {stage}, hud.setrc {value}. Visual: tools/fx/gen_weapon_fx.py kagune(n) -> fx_ken1/fx_ken2.glb, shown on the hero's back while equipped.
+
+## Starter Quinque (CCG)
+- "Quinque Sable Curvo" (id `sable`) is the first investigator weapon: the curved saber supplied by the project owner (Meshy AI model), optimised by tools/weapons/opt_saber.py (30 MB -> 3 MB: textures 1024/512, 63k tris, grip centre at the origin, blade +Y, 1.25 m).
+- In Play it is attached to the right hand bone every frame (object "Arma sable", hidden for ghouls). The grip orientation/offset is a first guess: NOT verified on device.

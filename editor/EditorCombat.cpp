@@ -26,6 +26,7 @@ static const WeaponDef kWeapons[]={
   {"garras","Bikaku","ghoul","claws",2.2f,80.f,7.f,.30f,2,-1,false,"kagune de cola: barridas rápidas, cuerpo a cuerpo"},
   {"escudo","Koukaku","ghoul","shield",1.8f,90.f,6.f,1.0f,1,-1,true,"kagune de coraza: cada golpe te cubre 1,5 s (-70% daño)"},
   {"puas","Ukaku","ghoul","spikes",12.f,8.f,14.f,1.10f,1,-1,false,"kagune de esquirlas: disparo a distancia"},
+  {"sable","Quinque Sable Curvo","investigator","blade",2.8f,60.f,12.f,.50f,2,-1,false,"Quinque inicial: sable curvo equilibrado"},
   {"hoja","Quinque Hoja","investigator","blade",2.6f,60.f,11.f,.50f,2,-1,false,"espada equilibrada"},
   {"lanza","Quinque Lanza","investigator","lance",3.8f,25.f,13.f,.80f,2,-1,false,"largo alcance, estrecha"},
   {"pistola","Quinque Pistola","investigator","tracer",18.f,5.f,8.f,.35f,1,12,false,"12 balas, recarga 1,5 s"},
@@ -63,14 +64,17 @@ bool Editor::addFxModels(std::string* err){
     const std::string file=std::string("fx_")+k+".glb", src=bundledAssetsRoot+"/models/fx/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled effect not found: "+file);
     const std::string rel="Assets/Models/Fx/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
     ObjectId n=addModel(rel,0); if(!n) return fail("could not add effect "+file); rename(n,std::string("FX ")+k); if(Object* o=w_.find(n)) o->visible=false; }
+  { const std::string file="Quinque_Sable.glb", src=bundledAssetsRoot+"/models/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled weapon model not found: "+file);   // starter Quinque, held in the right hand
+    fs::create_directories(project_.abs("Assets/Models/Weapons"),ec); const std::string rel="Assets/Models/Weapons/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
+    ObjectId n=addModel(rel,0); if(!n) return fail("could not add the weapon model"); rename(n,"Arma sable"); if(Object* o=w_.find(n)) o->visible=false; }
   return true; }
 static void showFx(Editor& ed,World& w,std::map<std::string,ObjectId>& ids,ObjectId& shown,float& t,const char* key,const Vec3& at,float heading,float scale,float secs){
   auto it=ids.find(key); if(it==ids.end()) return; if(shown&&shown!=it->second){ if(Object* o=w.find(shown)) o->visible=false; }
   Object* o=w.find(it->second); if(!o) return; o->visible=true; Transform tr; tr.position={at.x,at.y+1.0f,at.z}; tr.rotation=Quat::fromAxisAngle({0,1,0},heading); tr.scale={scale,scale,scale}; w.setLocal(it->second,tr); w.touch(); shown=it->second; t=secs; (void)ed; }
 
 void Editor::combatStart(){
-  foes_.clear(); attackCd_=0.f; guardT_=dodgeT_=0.f; for(float& c:abCd_) c=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear();
-  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; if(o->name.rfind("FX ",0)==0){ fxIds_[o->name.substr(3)]=id; continue; }
+  foes_.clear(); attackCd_=0.f; guardT_=dodgeT_=0.f; for(float& c:abCd_) c=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear(); armIds_.clear();
+  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; if(o->name.rfind("FX ",0)==0){ fxIds_[o->name.substr(3)]=id; continue; } if(o->name.rfind("Arma ",0)==0){ armIds_[o->name.substr(5)]=id; continue; }
     const bool civ=o->name.rfind("Civil",0)==0, foe=o->name.rfind("Enemigo",0)==0; if(!civ&&!foe) continue;
     Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); }
   if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
@@ -127,6 +131,9 @@ void Editor::combatTick(float dt){
   if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
   for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0'); if(want){ Transform kt; kt.position={p.x,p.y+1.0f,p.z}; kt.rotation=Quat::fromAxisAngle({0,1,0},rig_->heading()); w_.setLocal(it->second,kt); } if(ko->visible!=want){ ko->visible=want; w_.touch(); } }   // the unlocked kagune stays out on the hero's back
+  for(auto& kv:armIds_){ Object* ao=w_.find(kv.second); if(!ao) continue; const WeaponDef* cw=current(hud_); const bool want=hud_.faction=="investigator"&&cw&&kv.first==cw->id; Mat4 hm;
+    if(want&&animationSystem().boneWorld(rig_->objectId(),"mixamorig:RightHand",hm)){ Vec3 t,s; Quat r; if(decomposeTRS(hm,t,r,s)){ Transform at; at.rotation=r*Quat::fromAxisAngle({1,0,0},1.5707963f); at.position=t+r.rotate({0,.05f,0}); w_.setLocal(kv.second,at); } }   // blade along the hand's local z, grip centre in the fist
+    if(ao->visible!=want){ ao->visible=want; w_.touch(); } }   // the starter Quinque follows the right hand (sockets not yet verified on device)
   for(Foe& f:foes_){ if(f.dead) continue; Object* o=w_.find(f.id); if(!o) continue; Transform t=w_.local(f.id); const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{p.x-q.x,0.f,p.z-q.z}; const float l=length(d); if(l<1e-4f) continue; const Vec3 u=d*(1.f/l);
     if(f.atkCd>0.f) f.atkCd-=dt;
     if(!f.civilian){

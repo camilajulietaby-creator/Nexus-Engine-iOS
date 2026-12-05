@@ -30,3 +30,18 @@ Purple round touch buttons: MENU, EQUIP/UNEQUIP, "+"; right side BLOCK, dash, po
 * Parking structure: concrete pillars, ramps, long orange strip lights, painted bays, a hanging banner.
 * Diner-like room: pink tile walls, black-and-white checker floor, yellow stools along a counter.
 * Dark flat-roof building seen from above; extra HUD buttons for the selected power set.
+
+## Batch 3 (20 screenshots: menus, night city, industrial hall)
+### Menus / systems to design with our own look and names
+* Main menu with tabs: Stats, Focus (spend points on stats), Stages (weapon info per stage), Settings (body type, hair colour, scroll mode), Tasks, Players (ally list), Objectives (tutorial checklist with rewards).
+* Stats screen: level (cap), EXP (shows MAX), RC-style essence number, yen, reputation.
+* Weapon storage: 2 slots to swap the current weapon, buy extra slot with a rarer currency; first slots are used by matchmaking.
+* Weapon shop: list with name, price (yen or premium currency), type, rating, number of stages, playstyle text; buying/changing weapon resets essence.
+* Armor shop: armour tiers with damage up, damage reduction, health drain, price; buying replaces the current armour.
+* Colour menu: randomizer packs with credit costs (standard / choice x4 / x8), colour palette (premium).
+* Objectives: tutorial tasks (use mask, toggle sprint, toggle camera lock, visit lab, visit trainer, visit heart exchange).
+* HUD extras: expandable "+" menu with Sprint, Camera lock, Mask, Decor, Leaderboard, Codes; loading screen "loading data, please wait"; progress bar on top.
+### World
+* Night variant of the city: starry sky with moon, orange autumn trees under ornate lantern-style street lamps, stone-wall planters, blue glass tower.
+* NPC types seen: athlete, rank-tagged investigators; players with big weapons (greatsword-like) and armour.
+* Industrial hall interior: dark concrete, steel beams, high strip windows, workbench with a red glow, bags / crates.

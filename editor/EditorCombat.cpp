@@ -63,17 +63,17 @@ static void showFx(Editor& ed,World& w,std::map<std::string,ObjectId>& ids,Objec
   Object* o=w.find(it->second); if(!o) return; o->visible=true; Transform tr; tr.position={at.x,at.y+1.0f,at.z}; tr.rotation=Quat::fromAxisAngle({0,1,0},heading); tr.scale={scale,scale,scale}; w.setLocal(it->second,tr); w.touch(); shown=it->second; t=secs; (void)ed; }
 
 void Editor::combatStart(){
-  foes_.clear(); attackCd_=0.f; guardT_=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear();
+  foes_.clear(); attackCd_=0.f; guardT_=dodgeT_=0.f; for(float& c:abCd_) c=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear();
   for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; if(o->name.rfind("FX ",0)==0){ fxIds_[o->name.substr(3)]=id; continue; }
     const bool civ=o->name.rfind("Civil",0)==0, foe=o->name.rfind("Enemigo",0)==0; if(!civ&&!foe) continue;
     Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); }
   if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
 
 // one attack: hits up to maxTargets foes inside reach and the cone, nearest first. `burst` = special: all around, x3 damage, uses the whole essence gauge.
-static Json strike(Editor& ed,std::vector<Editor::Foe>& foes,World& w,Editor::HudStats& h,const WeaponDef& wd,int stage,bool burst,const Vec3& p,float heading,float dmgMult,float* outDmg,bool* anyKilled){
-  const float reach=wd.baseReach*kStageReach[stage-1]*(burst?1.4f:1.f), cosA=std::cos(wd.halfArcDeg*kPi/180.f); const Vec3 fw=fwd(heading);
+static Json strike(Editor& ed,std::vector<Editor::Foe>& foes,World& w,Editor::HudStats& h,const WeaponDef& wd,int stage,bool burst,const Vec3& p,float heading,float dmgMult,float* outDmg,bool* anyKilled,float arcOverride=-1.f,int maxOverride=0){
+  const float reach=wd.baseReach*kStageReach[stage-1]*(burst?1.4f:1.f), cosA=std::cos((arcOverride>=0.f?arcOverride:wd.halfArcDeg)*kPi/180.f); const Vec3 fw=fwd(heading);
   std::vector<std::pair<float,Editor::Foe*>> cand; for(auto& f:foes){ if(f.dead) continue; const Vec3 q=w.worldTransform(f.id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=length(d); if(l>reach||l<1e-4f) continue; if(!burst&&dot(d*(1.f/l),fw)<cosA) continue; cand.push_back({l,&f}); }
-  std::sort(cand.begin(),cand.end(),[](auto& a,auto& b){ return a.first<b.first; }); const int maxT=burst?6:wd.maxTargets; int hits=0; float total=0.f;
+  std::sort(cand.begin(),cand.end(),[](auto& a,auto& b){ return a.first<b.first; }); const int maxT=burst?6:(maxOverride>0?maxOverride:wd.maxTargets); int hits=0; float total=0.f;
   for(auto& c:cand){ if(hits>=maxT) break; Editor::Foe* f=c.second; const float dmg=wd.dmg*kStageDmg[stage-1]*dmgMult*(burst?3.f:1.f); f->hp-=dmg; total+=dmg; hits++;
     if(auto* an=ed.animationSystem().animator(f->id)) an->setTrigger("Hit");
     const Vec3 q=w.worldTransform(f->id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=std::max(length(d),1e-3f); Transform t=w.local(f->id); t.position=t.position+d*((burst?1.2f:.4f)/l); w.setLocal(f->id,t);
@@ -90,6 +90,20 @@ Json Editor::combatAttack(){
   const int st=weaponStage(); const Vec3 p=rig_->feet(); showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),wd->baseReach>0?(wd->baseReach*kStageReach[st-1])/wd->baseReach:1.f,.25f);
   float dmg=0.f; bool killed=false; Json j=strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult(),&dmg,&killed); j.set("damage",dmg); if(killed) j.set("killed",true); j.set("weapon",wd->id); return j; }
 
+Json Editor::combatAbility(int slot){
+  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(slot<1||slot>5) return cfail("ability slot 1..5"); if(abCd_[slot-1]>0.f) return cfail("cooldown");
+  static const struct{ const char* name; float cd, stam; } kAb[]={{"fuerte",3.5f,20.f},{"barrida",5.f,25.f},{"furia",14.f,0.f},{"esquiva",2.5f,25.f},{"bloqueo",4.f,0.f}};
+  if(hud_.stamina<kAb[slot-1].stam) return cfail("sin aguante"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
+  hud_.stamina-=kAb[slot-1].stam; abCd_[slot-1]=kAb[slot-1].cd; Json j=cok(); j.set("ability",kAb[slot-1].name); const int st=weaponStage(); const Vec3 p=rig_->feet(); float dmg=0.f; bool killed=false;
+  if(slot==1||slot==2){ hud_.combatT=0.f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
+    showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),slot==1?1.2f:1.5f,.3f);
+    Json r=slot==1?strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult()*2.2f,&dmg,&killed):strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult()*1.3f,&dmg,&killed,180.f,6);
+    j.set("hits",r["hits"].asInt()); j.set("damage",dmg); if(killed) j.set("killed",true); }
+  else if(slot==3){ hud_.furyT=6.f; }
+  else if(slot==4){ dodgeT_=.6f; }
+  else { guardT_=2.f; }
+  return j; }
+
 Json Editor::combatSpecial(){
   if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(hud_.essence<100.f) return cfail("the gauge must be full"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
   const int st=weaponStage(); const Vec3 p=rig_->feet(); hud_.combatT=0.f; hud_.essence=0.f; attackCd_=.8f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
@@ -104,7 +118,7 @@ Json Editor::combatEat(){
   return cfail("no corpse within reach"); }
 
 void Editor::combatTick(float dt){
-  if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
+  if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
   for(Foe& f:foes_){ if(f.dead) continue; Object* o=w_.find(f.id); if(!o) continue; Transform t=w_.local(f.id); const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{p.x-q.x,0.f,p.z-q.z}; const float l=length(d); if(l<1e-4f) continue; const Vec3 u=d*(1.f/l);
     if(f.atkCd>0.f) f.atkCd-=dt;

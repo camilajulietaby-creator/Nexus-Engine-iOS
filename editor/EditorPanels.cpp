@@ -270,6 +270,7 @@ void Editor::registerBuiltinActions(){
   reg("hud.widget","HUD: show/hide a widget","HUD","",[this](const Json& a){ hudLoadLayout(); bool f=false; for(size_t i=0;i<hudScreens_.size();i++){ Json& sc=const_cast<Json&>(hudScreens_.at(i)); if(sc["id"].asString()!=a["screen"].asString()) continue; Json& ws=const_cast<Json&>(sc["widgets"]); for(size_t k=0;k<ws.size();k++){ Json& w=const_cast<Json&>(ws.at(k)); if(w["id"].asString()==a["id"].asString()){ w.set("visible",a["value"].isBool()?a["value"].asBool():!w["visible"].asBool()); f=true; } } } if(!f) return fail("unknown HUD widget"); std::string e; return res(hudSaveLayout(&e),e); },hasProject);
   reg("hud.preset","HUD: restore default HUDs","HUD","",[this](const Json&){ hudDefaultLayout(); hudLoaded_=true; std::string e; return res(hudSaveLayout(&e),e); },hasProject);
   reg("combat.attack","Combat: attack","Combat","",[this](const Json&){ return combatAttack(); });
+  reg("combat.ability","Combat: ability","Combat","",[this](const Json& a){ return combatAbility(a["slot"].asInt(0)); });
   reg("combat.special","Combat: special burst","Combat","",[this](const Json&){ return combatSpecial(); });
   reg("weapon.set","Weapon: equip","Combat","",[this](const Json& a){ return weaponSet(a["id"].asString()); });
   reg("weapon.next","Weapon: next","Combat","",[this](const Json&){ return weaponNext(); });

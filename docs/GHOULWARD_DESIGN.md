@@ -49,3 +49,9 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 * Effects: 8 glowing meshes `assets/models/fx/fx_*.glb` shown ~0.25 s per attack as hidden scene objects "FX ..." (created by the Ghoul Ward template).
 * HUD: weapon name/stage/ammo text, "🔁 Arma" and "✨ Especial" buttons. HUD tab: equip buttons for all 8.
 * Not done: weapons are effects only (no model in the hand), no shop/unlock by yen, no per-stage visuals, no dodge/block for investigators, no organ-specific skills beyond the burst.
+
+## Implemented: bigger map + reference-style HUD
+* Ghoul Ward template is now **6 x 6 blocks (270 x 270 m)**: glass towers + investigator HQ north, market / fountain plaza / stadium centre, cafe + car park, warehouses + radio tower + shrine south. Hero spawns on the plaza; 3 enemies + 3 civilians around it. (The 2400 x 2400 m map still needs streaming: see BRIEF_PLAN.md.)
+* HUD restyled to the reference layout (own art): name tag, bars top-left, round purple buttons: MENU / EQUIP left, BLOQ. / ESQ. right, bottom row FUERTE / BARRIDA / FURIA / ESPECIAL / COMER + big ATK; cooldown overlay on abilities.
+* Abilities (`combat.ability {slot}`): 1 heavy hit (x2.2, 3.5 s, 20 stamina), 2 sweep (all around, 5 s), 3 fury (+30 % damage 6 s, 14 s cd), 4 dodge (0.6 s invulnerable), 5 block (2 s, -70 %).
+* box() now draws undersides of elevated boxes (ceilings, roofs, awnings): fixes missing ceilings.

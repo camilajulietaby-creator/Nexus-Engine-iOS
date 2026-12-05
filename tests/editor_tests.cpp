@@ -564,7 +564,7 @@ static void testCityBlocks(){
   { Env G("ed_ghoul"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
     Json rg=g.perform("template.ghoulward",J("{}")); CHECK(rg["ok"].asBool()); if(!rg["ok"].asBool()) std::printf("  ghoulward: %s\n",rg["error"].asString().c_str());
     int blocks=0, marks=0; bool hero=false; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(q->name.rfind("City Block",0)==0) blocks++; if(q->name.rfind("Distrito",0)==0||q->name.rfind("Base",0)==0||q->name.rfind("Cafe",0)==0||q->name.rfind("Mercado",0)==0||q->name.rfind("Spawn",0)==0) marks++; if(q->player.has_value()) hero=true; }
-    CHECK(blocks==9&&marks==5&&hero); CHECK(std::filesystem::exists(g.project().abs("Scenes/GhoulWard.nxscene")));
+    CHECK(blocks==36&&marks==5&&hero); CHECK(std::filesystem::exists(g.project().abs("Scenes/GhoulWard.nxscene")));
     G.settle(); const TextureStats gs=G.renderer.textures().stats(); std::printf("  ghoul ward: %u textures, %.0f MB GPU\n",gs.textureCount,gs.gpuBytes/1048576.0); CHECK(gs.gpuBytes<520u*1048576u);
     CHECK(g.play()&&g.playerActive()); for(int i=0;i<90;i++) g.simulate(1.f/60.f); CHECK(g.playerJson()["grounded"].asBool()); g.stop();
     { std::printf("editor: HUD + hunger rules\n"); CHECK(g.perform("environment.time",J("{\"hours\":22}"))["ok"].asBool());  g.perform("hud.reset",J("{}")); const Editor::HudStats& h=g.hudStats();
@@ -615,6 +615,18 @@ static void testCityBlocks(){
       CHECK(g.play()&&g.playerActive()); for(int i=0;i<60;i++) g.simulate(1.f/60.f); CHECK(g.perform("weapon.set",J("{\"id\":\"pistola\"}"))["ok"].asBool()&&h.ammo==12);
       place(4,10.f); wait(.05f); CHECK(g.perform("combat.attack",J("{}"))["hit"].asBool()&&h.ammo==11); wait(.5f);                                        // pistol hits at 10 m
       for(int i=0;i<11;i++){ place(4,10.f); g.perform("combat.attack",J("{}")); wait(.4f); } CHECK(h.ammo==0); CHECK(!g.perform("combat.attack",J("{}"))["ok"].asBool()); wait(1.6f); CHECK(h.ammo==12);   // 12 shots then a reload
+      g.stop(); }
+
+    { std::printf("editor: abilities\n"); g.perform("hud.faction",J("{\"value\":\"ghoul\"}")); CHECK(g.play()&&g.playerActive()); for(int i=0;i<60;i++) g.simulate(1.f/60.f); const Editor::HudStats& h=g.hudStats();
+      auto place=[&](size_t idx,float dist){ Vec3 p=g.playerFeet(); Vec3 fw{-std::sin(g.playerHeading()),0.f,-std::cos(g.playerHeading())}; Transform t; t.position={p.x+fw.x*dist,p.y,p.z+fw.z*dist}; gw.setLocal(g.foes()[idx].id,t); };
+      for(size_t k=1;k<6;k++){ Transform t; t.position={500.f+(float)k*5.f,0.f,500.f}; gw.setLocal(g.foes()[k].id,t); }
+      place(0,1.5f); g.simulate(1.f/60.f); const float hp0=g.foes()[0].hp; Json a1=g.perform("combat.ability",J("{\"slot\":1}")); CHECK(a1["ok"].asBool()&&a1["hits"].asInt()==1&&hp0-g.foes()[0].hp>20.f);   // heavy hit = 2.2 x
+      CHECK(!g.perform("combat.ability",J("{\"slot\":1}"))["ok"].asBool()&&g.abilityCd(0)>3.f&&h.stamina<85.f);                                                                 // cooldown + stamina cost
+      CHECK(g.perform("combat.ability",J("{\"slot\":3}"))["ok"].asBool()&&h.furyT>5.f&&g.hudDamageMult()>1.29f);                                                                 // fury +30 % damage
+      const float hpBefore=h.hp; CHECK(g.perform("combat.ability",J("{\"slot\":4}"))["ok"].asBool()); g.hudDamage(50.f); CHECK(h.hp==hpBefore);                                  // dodge: invulnerable 0.6 s
+      for(int i=0;i<60;i++) g.simulate(1.f/60.f); g.hudDamage(50.f); CHECK(h.hp<hpBefore);
+      CHECK(!g.perform("combat.ability",J("{\"slot\":9}"))["ok"].asBool()); for(int i=0;i<60*4;i++) g.simulate(1.f/60.f); CHECK(g.abilityCd(0)<.01f);
+      Json lay=g.panel("hudLayout"); bool round=false; for(auto& w:lay["screens"].at(0)["widgets"].items()) if(w["style"].asString()=="round") round=true; CHECK(round&&lay["values"]["cd3"].isNumber());
       g.stop(); }
 
 

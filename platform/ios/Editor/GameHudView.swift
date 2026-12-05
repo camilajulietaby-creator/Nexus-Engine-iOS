@@ -32,6 +32,10 @@ final class GameHudView: UIView {
         it.fill?.frame.size.width = max(0, min(1, cur / mx)) * it.view.bounds.width
         it.label?.text = "\(fill(it.spec.str("label"), vals))  \(Int(cur.rounded()))/\(Int(mx))"
       } else if t == "text" { it.label?.text = fill(it.spec.str("text"), vals) }
+      else if t == "button", let b = it.view.viewWithTag(9) {
+        if let o = b.viewWithTag(11) as? UILabel { let key = it.spec.str("cd"); let rem = key.isEmpty ? 0 : vals.num(key); o.isHidden = rem <= 0.05; o.text = String(format: "%.0f", ceil(rem)); o.frame = b.bounds }
+        let nk = it.spec.str("needKey"); if !nk.isEmpty { b.alpha = vals.num(nk) >= it.spec.num("needMin") ? 1 : 0.45 }
+      }
     }
     updateTargets(layout.arr("targets"))
     setNeedsLayout()
@@ -58,8 +62,14 @@ final class GameHudView: UIView {
         let l = UILabel(); l.font = .systemFont(ofSize: 13, weight: .semibold); l.textColor = col; l.numberOfLines = 2; l.layer.shadowColor = UIColor.black.cgColor; l.layer.shadowRadius = 2; l.layer.shadowOpacity = 1; l.layer.shadowOffset = .zero
         l.textAlignment = sp.str("anchor").hasSuffix("Right") ? .right : (sp.str("anchor") == "center" ? .center : .left); v.addSubview(l); lab = l
       } else if t == "button" {
-        let b = UIButton(type: .system); b.setTitle(sp.str("text"), for: .normal); b.setTitleColor(.white, for: .normal); b.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
-        b.backgroundColor = UIColor.black.withAlphaComponent(0.65); b.layer.cornerRadius = 8; b.tag = 9
+        let b = UIButton(type: .system); b.setTitleColor(.white, for: .normal); b.titleLabel?.numberOfLines = 2; b.titleLabel?.textAlignment = .center; b.tag = 9
+        if sp.str("style") == "round" {   // purple round touch button (icon + small caption), optional cooldown overlay / "needs value" dimming
+          let icon = sp.str("text"), cap = sp.str("caption"); let t = NSMutableAttributedString(string: icon, attributes: [.font: UIFont.systemFont(ofSize: 18), .foregroundColor: UIColor.white])
+          if !cap.isEmpty { t.append(NSAttributedString(string: "\n" + cap, attributes: [.font: UIFont.systemFont(ofSize: 7, weight: .heavy), .foregroundColor: UIColor.white])) }
+          b.setAttributedTitle(t, for: .normal); b.backgroundColor = GameHudView.color(sp.str("color").isEmpty ? "#7a3cff" : sp.str("color")).withAlphaComponent(0.88)
+          b.layer.borderColor = UIColor.white.withAlphaComponent(0.7).cgColor; b.layer.borderWidth = 1.5; b.layer.cornerRadius = CGFloat(min(sp.num("w"), sp.num("h"))) / 2; b.clipsToBounds = true
+          let o = UILabel(); o.tag = 11; o.backgroundColor = UIColor.black.withAlphaComponent(0.6); o.textColor = .white; o.textAlignment = .center; o.font = .monospacedDigitSystemFont(ofSize: 15, weight: .bold); o.isHidden = true; o.isUserInteractionEnabled = false; b.addSubview(o)
+        } else { b.setTitle(sp.str("text"), for: .normal); b.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold); b.backgroundColor = UIColor.black.withAlphaComponent(0.65); b.layer.cornerRadius = 8 }
         let action = sp.str("action"), args = sp["args"] as? JSONObject ?? [:]
         b.addAction(UIAction { [weak self] _ in self?.onAction?(action, args) }, for: .touchUpInside); v.addSubview(b)
       }
@@ -81,7 +91,7 @@ final class GameHudView: UIView {
       }
       it.view.frame = CGRect(x: o.x, y: o.y, width: w, height: h)
       if let l = it.label { l.frame = it.view.bounds.insetBy(dx: sp.str("type") == "bar" ? 6 : 0, dy: 0) }
-      if let b = it.view.viewWithTag(9) { b.frame = it.view.bounds }
+      if let b = it.view.viewWithTag(9) { b.frame = it.view.bounds; b.viewWithTag(11)?.frame = b.bounds }
       if sp.str("type") == "bar", let f = it.fill { let vals = lastValues; let mx = max(vals.num(sp.str("max")), 1); f.frame = CGRect(x: 0, y: 0, width: CGFloat(max(0, min(1, vals.num(sp.str("bind")) / mx))) * w, height: h) }
     }
   }

@@ -34,7 +34,7 @@ ObjectId Editor::placeProp(const std::string& key,const Vec3& pos,float yawDeg,s
 bool Editor::buildGhoulWard(std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(project_.root().empty()) return fail("open a project first");
-  newScene(); static const int layout[3][3]={{6,11,5},{0,12,3},{10,2,4}};   // konbini, towers, shrine plaza in the middle, car park, industrial ... a varied ward
+  newScene(); static const int layout[3][3]={{6,11,13},{0,12,3},{10,2,4}};   // konbini, towers, shrine plaza in the middle, car park, industrial ... a varied ward
   beginGroup("Ghoul Ward starter"); std::string e;
   for(int r=0;r<3;r++) for(int c=0;c<3;c++){ if(!placeCityBlock(layout[r][c],{c*45.f,0.f,r*45.f},&e)){ endGroup(); return fail("city block: "+e); } }
   struct M{ const char* name; float x,z; }; static const M marks[]={{"Distrito 20 - Zona de caza (ghouls)",22.5f,22.5f},{"Base de investigadores (CCG-like)",112.f,22.5f},{"Cafe refugio (zona segura)",22.5f,112.f},{"Mercado negro",112.f,112.f},{"Spawn de civiles",67.5f,-10.f}};
@@ -45,7 +45,7 @@ bool Editor::buildGhoulWard(std::string* err){
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");
-  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l","m"}; static const char* labels[kCityVariants]={"Manzana Centro A","Manzana Centro B","Manzana Centro C","Manzana Centro D","Torre de Vidrio Escalonada","Casas en Hilera","Konbini y Departamentos","Patio Industrial","Santuario Torii","Estacionamiento con Rampa","Cafe Refugio","Torres Gemelas de Vidrio","Plaza de la Fuente"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
+  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l","m","n"}; static const char* labels[kCityVariants]={"Manzana Centro A","Manzana Centro B","Manzana Centro C","Manzana Centro D","Torre de Vidrio Escalonada","Casas en Hilera","Konbini y Departamentos","Patio Industrial","Santuario Torii","Estacionamiento con Rampa","Cafe Refugio","Torres Gemelas de Vidrio","Plaza de la Fuente","Cuartel de Investigadores"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
   if(bundledAssetsRoot.empty()) return fail("no bundled city blocks on this device");
   const std::string srcDir=bundledAssetsRoot+"/models/city/"; std::error_code ec; if(!fs::is_regular_file(srcDir+file,ec)) return fail("bundled city block not found: "+file);
   fs::create_directories(project_.abs("Assets/Models/City"),ec);

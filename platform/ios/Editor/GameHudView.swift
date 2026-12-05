@@ -30,7 +30,7 @@ final class GameHudView: UIView {
       if t == "bar" {
         let cur = vals.num(it.spec.str("bind")), mx = max(vals.num(it.spec.str("max")), 1)
         it.fill?.frame.size.width = max(0, min(1, cur / mx)) * it.view.bounds.width
-        it.label?.text = "\(it.spec.str("label"))  \(Int(cur.rounded()))/\(Int(mx))"
+        it.label?.text = "\(fill(it.spec.str("label"), vals))  \(Int(cur.rounded()))/\(Int(mx))"
       } else if t == "text" { it.label?.text = fill(it.spec.str("text"), vals) }
     }
     updateTargets(layout.arr("targets"))

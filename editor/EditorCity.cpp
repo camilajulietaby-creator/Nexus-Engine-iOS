@@ -43,6 +43,7 @@ bool Editor::buildGhoulWard(std::string* err){
   ObjectId hero=importBundledCharacter("Ixa.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
   for(const Vec3& fp:{Vec3{58.f,.25f,92.f},Vec3{77.f,.25f,95.f},Vec3{66.f,.25f,100.f}}){ if(!spawnFoe(false,fp,&e)){ endGroup(); return fail("enemy: "+e); } }   // investigators that hunt you
   for(const Vec3& fp:{Vec3{60.f,.25f,58.f},Vec3{76.f,.25f,62.f},Vec3{86.f,.25f,76.f}}){ if(!spawnFoe(true,fp,&e)){ endGroup(); return fail("civilian: "+e); } }   // civilians (food, yen)
+  { std::string fe; if(!addFxModels(&fe)){ endGroup(); return fail("effects: "+fe); } }   // hidden weapon-effect objects ("FX ...")
   Transform th; th.position={67.5f,.5f,78.f}; w_.setLocal(hero,th); rename(hero,"Heroe");
   endGroup(); return saveScene("Scenes/GhoulWard.nxscene",err); }
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){

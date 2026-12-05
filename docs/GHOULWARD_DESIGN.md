@@ -41,3 +41,11 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 * Eat (`combat.eat`, "🍖 Comer"): ghoul only, corpse within 2.5 m, +35 hunger (+45 civilian), corpse disappears. Hunger/focus now scale the player's speed (PlayerRig::setSpeedScale).
 * Health bars over foes come from panel `hudLayout`.targets (projected by the core), drawn by GameHudView (UNVERIFIED on device).
 * Still missing: real ranged/organ weapons (Whip/Claws/...), dodge/block, enemy variety/levels, respawn of foes, boss, nav-mesh pathing (foes walk straight), kill/death animations quality on the real mesh.
+
+## Implemented: weapons (editor/EditorCombat.cpp, tools/fx/gen_weapon_fx.py)
+* **Ghoul kagune** (own names/designs, genre-style): Látigo (reach 4.5, up to 3 targets), Garras (fast, 2.2 m), Escudo (each hit gives 1.5 s of -70 % damage), Púas (ranged 12 m).
+* **Investigator gear**: Hoja de Tungsteno, Lanza de Choque (3.8 m, narrow), Pistola Supresora (18 m, 12 rounds, 1.5 s reload), Martillo Pesado (slow, 20 dmg, up to 3).
+* **Stages** 1/2/3 at level 1/5/10: damage x1/1.35/1.8, reach x1/1.1/1.25. **Special burst** when the essence/energy gauge is 100: hits up to 6 foes all around, x3 damage, empties the gauge. Changing kagune resets essence.
+* Effects: 8 glowing meshes `assets/models/fx/fx_*.glb` shown ~0.25 s per attack as hidden scene objects "FX ..." (created by the Ghoul Ward template).
+* HUD: weapon name/stage/ammo text, "🔁 Arma" and "✨ Especial" buttons. HUD tab: equip buttons for all 8.
+* Not done: weapons are effects only (no model in the hand), no shop/unlock by yen, no per-stage visuals, no dodge/block for investigators, no organ-specific skills beyond the burst.

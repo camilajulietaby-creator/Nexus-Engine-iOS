@@ -6,6 +6,8 @@
 #include "../engine/core/Log.h"
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <map>
 namespace nx::editor {
 static Json cfail(const std::string& m){ Json j=Json::object(); j.set("ok",false); j.set("error",m); return j; }
 static Json cok(){ Json j=Json::object(); j.set("ok",true); return j; }
@@ -15,24 +17,84 @@ ObjectId Editor::spawnFoe(bool civilian,const Vec3& pos,std::string* err){
   std::string e; ObjectId id=importBundledCharacter("Ixa.glb",&e); if(!id){ if(err)*err=e; return 0; }
   rename(id,(civilian?"Civil ":"Enemigo Investigador ")+std::to_string(++foeCounter_)); Transform t; t.position=pos; w_.setLocal(id,t); return id; }
 
-void Editor::combatStart(){
-  foes_.clear(); attackCd_=0.f;
-  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; const bool civ=o->name.rfind("Civil",0)==0, foe=o->name.rfind("Enemigo",0)==0; if(!civ&&!foe) continue;
-    Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); } }
-
 static Vec3 fwd(float h){ return {-std::sin(h),0.f,-std::cos(h)}; }
+
+// ---- weapons ---------------------------------------------------------------------------------------------------------------------------------
+struct WeaponDef { const char* id; const char* name; const char* faction; const char* fx; float baseReach, halfArcDeg, dmg, cd; int maxTargets; int ammo; bool guard; const char* info; };
+static const WeaponDef kWeapons[]={
+  {"latigo","Kagune Látigo","ghoul","whip",4.5f,40.f,10.f,.70f,3,-1,false,"alcance medio, golpea hasta 3"},
+  {"garras","Kagune Garras","ghoul","claws",2.2f,80.f,7.f,.30f,2,-1,false,"rápidas, cuerpo a cuerpo"},
+  {"escudo","Kagune Escudo","ghoul","shield",1.8f,90.f,6.f,1.0f,1,-1,true,"cada golpe te cubre 1,5 s (-70% daño)"},
+  {"puas","Kagune Púas","ghoul","spikes",12.f,8.f,14.f,1.10f,1,-1,false,"disparo a distancia"},
+  {"hoja","Hoja de Tungsteno","investigator","blade",2.6f,60.f,11.f,.50f,2,-1,false,"espada equilibrada"},
+  {"lanza","Lanza de Choque","investigator","lance",3.8f,25.f,13.f,.80f,2,-1,false,"largo alcance, estrecha"},
+  {"pistola","Pistola Supresora","investigator","tracer",18.f,5.f,8.f,.35f,1,12,false,"12 balas, recarga 1,5 s"},
+  {"martillo","Martillo Pesado","investigator","hammer",2.4f,70.f,20.f,1.30f,3,-1,false,"lento, golpea hasta 3"}};
+static const WeaponDef* defOf(const std::string& id){ for(const WeaponDef& w:kWeapons) if(id==w.id) return &w; return nullptr; }
+static const WeaponDef* firstOf(const std::string& f){ for(const WeaponDef& w:kWeapons) if(f==w.faction) return &w; return nullptr; }
+static const WeaponDef* current(const Editor::HudStats& h){ const WeaponDef* w=defOf(h.weapon); if(w&&h.faction==w->faction) return w; return firstOf(h.faction); }
+std::string Editor::weaponsLabel()const{ const WeaponDef* w=current(hud_); return w?w->name:"-"; }
+int Editor::weaponStage()const{ return hud_.level>=10?3:hud_.level>=5?2:1; }
+static const float kStageDmg[3]={1.f,1.35f,1.8f}, kStageReach[3]={1.f,1.1f,1.25f};
+
+Json Editor::weaponSet(const std::string& id){
+  const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side");
+  if(hud_.weapon!=id){ hud_.weapon=id; hud_.ammo=w->ammo; if(hud_.faction=="ghoul") hud_.essence=0.f; }   // changing kagune rebuilds the essence from zero
+  Json j=cok(); j.set("weapon",id); return j; }
+Json Editor::weaponNext(){
+  const WeaponDef* c=current(hud_); bool take=false; const WeaponDef* pick=nullptr; for(int pass=0;pass<2&&!pick;pass++) for(const WeaponDef& w:kWeapons){ if(hud_.faction!=w.faction) continue; if(pass==0){ if(take){ pick=&w; break; } if(&w==c) take=true; } else { pick=&w; break; } }
+  return pick?weaponSet(pick->id):cfail("no weapons"); }
+Json Editor::weaponsJson(){
+  Json j=Json::object(); Json a=Json::array(); const int st=weaponStage(); const WeaponDef* c=current(hud_);
+  for(const WeaponDef& w:kWeapons){ Json o=Json::object(); o.set("id",w.id); o.set("name",w.name); o.set("faction",w.faction); o.set("selected",&w==c); o.set("damage",w.dmg*kStageDmg[st-1]); o.set("reach",w.baseReach*kStageReach[st-1]); o.set("cooldown",w.cd); o.set("info",w.info); a.push(o); }
+  j.set("weapons",a); j.set("stage",st); j.set("stageRule","etapa 2 al nivel 5, etapa 3 al nivel 10"); j.set("current",c?c->id:""); return j; }
+
+bool Editor::addFxModels(std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
+  if(project_.root().empty()) return fail("open a project first"); if(bundledAssetsRoot.empty()) return fail("no bundled effects on this device");
+  namespace fs=std::filesystem; std::error_code ec; fs::create_directories(project_.abs("Assets/Models/Fx"),ec);
+  for(const char* k:{"whip","claws","spikes","shield","blade","lance","tracer","hammer"}){
+    const std::string file=std::string("fx_")+k+".glb", src=bundledAssetsRoot+"/models/fx/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled effect not found: "+file);
+    const std::string rel="Assets/Models/Fx/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
+    ObjectId n=addModel(rel,0); if(!n) return fail("could not add effect "+file); rename(n,std::string("FX ")+k); if(Object* o=w_.find(n)) o->visible=false; }
+  return true; }
+static void showFx(Editor& ed,World& w,std::map<std::string,ObjectId>& ids,ObjectId& shown,float& t,const char* key,const Vec3& at,float heading,float scale,float secs){
+  auto it=ids.find(key); if(it==ids.end()) return; if(shown&&shown!=it->second){ if(Object* o=w.find(shown)) o->visible=false; }
+  Object* o=w.find(it->second); if(!o) return; o->visible=true; Transform tr; tr.position={at.x,at.y+1.0f,at.z}; tr.rotation=Quat::fromAxisAngle({0,1,0},heading); tr.scale={scale,scale,scale}; w.setLocal(it->second,tr); w.touch(); shown=it->second; t=secs; (void)ed; }
+
+void Editor::combatStart(){
+  foes_.clear(); attackCd_=0.f; guardT_=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear();
+  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; if(o->name.rfind("FX ",0)==0){ fxIds_[o->name.substr(3)]=id; continue; }
+    const bool civ=o->name.rfind("Civil",0)==0, foe=o->name.rfind("Enemigo",0)==0; if(!civ&&!foe) continue;
+    Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); }
+  if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
+
+// one attack: hits up to maxTargets foes inside reach and the cone, nearest first. `burst` = special: all around, x3 damage, uses the whole essence gauge.
+static Json strike(Editor& ed,std::vector<Editor::Foe>& foes,World& w,Editor::HudStats& h,const WeaponDef& wd,int stage,bool burst,const Vec3& p,float heading,float dmgMult,float* outDmg,bool* anyKilled){
+  const float reach=wd.baseReach*kStageReach[stage-1]*(burst?1.4f:1.f), cosA=std::cos(wd.halfArcDeg*kPi/180.f); const Vec3 fw=fwd(heading);
+  std::vector<std::pair<float,Editor::Foe*>> cand; for(auto& f:foes){ if(f.dead) continue; const Vec3 q=w.worldTransform(f.id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=length(d); if(l>reach||l<1e-4f) continue; if(!burst&&dot(d*(1.f/l),fw)<cosA) continue; cand.push_back({l,&f}); }
+  std::sort(cand.begin(),cand.end(),[](auto& a,auto& b){ return a.first<b.first; }); const int maxT=burst?6:wd.maxTargets; int hits=0; float total=0.f;
+  for(auto& c:cand){ if(hits>=maxT) break; Editor::Foe* f=c.second; const float dmg=wd.dmg*kStageDmg[stage-1]*dmgMult*(burst?3.f:1.f); f->hp-=dmg; total+=dmg; hits++;
+    if(auto* an=ed.animationSystem().animator(f->id)) an->setTrigger("Hit");
+    const Vec3 q=w.worldTransform(f->id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=std::max(length(d),1e-3f); Transform t=w.local(f->id); t.position=t.position+d*((burst?1.2f:.4f)/l); w.setLocal(f->id,t);
+    if(!burst) h.essence=std::min(100.f,h.essence+4.f);
+    if(f->hp<=0.f){ f->hp=0.f; f->dead=true; *anyKilled=true; if(auto* an=ed.animationSystem().animator(f->id)) an->setTrigger("Death");
+      ed.hudAddExp(f->civilian?10.f:30.f); h.yen+=f->civilian?15.f:40.f; if(f->civilian) h.rep-=2; else if(h.faction=="ghoul") h.rep+=1; } }
+  Json j=cok(); j.set("hit",hits>0); j.set("hits",hits); *outDmg=total; return j; }
+
 Json Editor::combatAttack(){
   if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(attackCd_>0.f) return cfail("cooldown");
-  attackCd_=.55f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
-  const Vec3 p=rig_->feet(), fw=fwd(rig_->heading()); Foe* best=nullptr; float bd=1e9f;
-  for(Foe& f:foes_){ if(f.dead) continue; const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=length(d); if(l>kMelee||l<1e-4f) continue; if(dot(d*(1.f/l),fw)<.26f) continue; if(l<bd){ bd=l; best=&f; } }
-  hud_.combatT=0.f; Json j=cok(); j.set("hit",best!=nullptr); if(!best) return j;
-  const float dmg=kBase*hudDamageMult(); best->hp-=dmg; hud_.essence=std::min(100.f,hud_.essence+4.f); j.set("damage",dmg);
-  if(auto* an=animationSystem().animator(best->id)) an->setTrigger("Hit");
-  Transform t=w_.local(best->id); const Vec3 q=w_.worldTransform(best->id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=std::max(length(d),1e-3f); t.position=t.position+d*(.4f/l); w_.setLocal(best->id,t);   // small knock-back
-  if(best->hp<=0.f){ best->hp=0.f; best->dead=true; if(auto* an=animationSystem().animator(best->id)) an->setTrigger("Death");
-    hudAddExp(best->civilian?10.f:30.f); hud_.yen+=best->civilian?15.f:40.f; if(best->civilian) hud_.rep-=2; else if(hud_.faction=="ghoul") hud_.rep+=1; j.set("killed",true); }
-  return j; }
+  const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon"); if(hud_.weapon!=wd->id){ hud_.weapon=wd->id; hud_.ammo=wd->ammo; }
+  if(wd->ammo>0){ if(hud_.ammo<=0){ hud_.ammo=wd->ammo; attackCd_=1.5f; return cfail("recargando"); } hud_.ammo--; }
+  attackCd_=wd->cd; hud_.combatT=0.f; if(wd->guard) guardT_=1.5f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
+  const int st=weaponStage(); const Vec3 p=rig_->feet(); showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),wd->baseReach>0?(wd->baseReach*kStageReach[st-1])/wd->baseReach:1.f,.25f);
+  float dmg=0.f; bool killed=false; Json j=strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult(),&dmg,&killed); j.set("damage",dmg); if(killed) j.set("killed",true); j.set("weapon",wd->id); return j; }
+
+Json Editor::combatSpecial(){
+  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(hud_.essence<100.f) return cfail("the gauge must be full"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
+  const int st=weaponStage(); const Vec3 p=rig_->feet(); hud_.combatT=0.f; hud_.essence=0.f; attackCd_=.8f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
+  showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),1.6f,.45f);
+  float dmg=0.f; bool killed=false; Json j=strike(*this,foes_,w_,hud_,*wd,st,true,p,rig_->heading(),hudDamageMult(),&dmg,&killed); j.set("damage",dmg); j.set("special",true); if(killed) j.set("killed",true); return j; }
 
 Json Editor::combatEat(){
   if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(hud_.faction!="ghoul") return cfail("only ghouls eat");
@@ -42,7 +104,7 @@ Json Editor::combatEat(){
   return cfail("no corpse within reach"); }
 
 void Editor::combatTick(float dt){
-  if(attackCd_>0.f) attackCd_-=dt; if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
+  if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
   for(Foe& f:foes_){ if(f.dead) continue; Object* o=w_.find(f.id); if(!o) continue; Transform t=w_.local(f.id); const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{p.x-q.x,0.f,p.z-q.z}; const float l=length(d); if(l<1e-4f) continue; const Vec3 u=d*(1.f/l);
     if(f.atkCd>0.f) f.atkCd-=dt;

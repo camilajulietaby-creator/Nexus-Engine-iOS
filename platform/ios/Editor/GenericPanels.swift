@@ -14,6 +14,7 @@ enum GenericPanels {
     switch id {
     case "scripting": return "C# scripts build in the editor core, but there is no .NET runtime on iOS: scripts do not execute on the device."
     case "modeler": return "Nexus Modeler (beta): create a primitive, turn on face select and tap a face, then extrude / inset / move. Edits are rewritten to Assets/Models/Modeler and have their own undo here."
+    case "hud": return "HUD: todos los HUDs del juego se guardan en el proyecto (Hud/hud.json) y se ven en Play. Reglas: el Ghoul pierde hambre con el tiempo (más si corre o pelea, menos en zona segura); con hambre baja pega y corre menos; a hambre < 10 pierde vida. Pegar sube la esencia (+daño). Los botones de prueba aplican al personaje."
     case "navigation", "audio", "particles": return "Play (Physics tab) is required for runtime-only actions; selection-based actions use the selected object."
     case "optimization": return "Antialiasing: FXAA only (MSAA/TAA are not implemented)."
     default: return nil
@@ -76,6 +77,16 @@ enum GenericPanels {
               q("Material: Metal (selected faces)", "modeler.op", ["op": "material", "index": 7]),
               q("↶ Undo (modeler)", "modeler.op", ["op": "undo"]),
               q("↷ Redo (modeler)", "modeler.op", ["op": "redo"])]
+    case "hud":
+      return [q("👹 Facción: Ghoul (tiene hambre)", "hud.faction", ["value": "ghoul"]), q("🕶 Facción: Investigador", "hud.faction", ["value": "investigator"]),
+              q("🍖 Comer (+35 hambre)", "hud.eat", ["amount": 35]), q("🍖 Comer mucho (+100)", "hud.eat", ["amount": 100]), q("☕ Café del refugio (+10)", "hud.eat", ["amount": 10]),
+              q("🥊 Pegar un golpe (+esencia)", "hud.hit"), q("💥 Recibir 20 de daño", "hud.damage", ["amount": 20]), q("¥ +100 yen", "hud.yen", ["amount": 100]), q("⭐ +100 EXP", "hud.exp", ["amount": 100]),
+              q("➕ Focus: Vida", "hud.spend", ["stat": 0]), q("➕ Focus: Velocidad", "hud.spend", ["stat": 1]), q("➕ Focus: Daño", "hud.spend", ["stat": 2]), q("➕ Focus: Resistencia", "hud.spend", ["stat": 3]),
+              q("📋 HUD principal: mostrar / ocultar", "hud.screen", ["id": "main"]), q("☰ Menú Stats/Focus: mostrar / ocultar", "hud.screen", ["id": "menu"]),
+              q("Ocultar barra de Hambre", "hud.widget", ["screen": "main", "id": "hunger", "value": false]), q("Mostrar barra de Hambre", "hud.widget", ["screen": "main", "id": "hunger", "value": true]),
+              q("Ocultar yenes", "hud.widget", ["screen": "main", "id": "yen", "value": false]), q("Mostrar yenes", "hud.widget", ["screen": "main", "id": "yen", "value": true]),
+              q("🌙 Hora: noche 22:00", "environment.time", ["hours": 22.0]), q("🌆 Hora: atardecer 18:30", "environment.time", ["hours": 18.5]), q("☀️ Hora: día 12:00", "environment.time", ["hours": 12.0]),
+              q("♻️ Reponer HUDs originales", "hud.preset"), q("🔄 Reiniciar personaje", "hud.reset")]
     case "navigation": return [q("Bake navmesh (check)", "nav.bake")]
     case "audio":
       return [q("Master volume 0", "audio.master", ["value": 0.0]), q("Master volume 0.5", "audio.master", ["value": 0.5]), q("Master volume 1", "audio.master", ["value": 1.0]),

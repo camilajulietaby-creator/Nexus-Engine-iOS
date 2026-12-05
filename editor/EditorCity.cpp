@@ -39,6 +39,7 @@ bool Editor::buildGhoulWard(std::string* err){
   for(int r=0;r<3;r++) for(int c=0;c<3;c++){ if(!placeCityBlock(layout[r][c],{c*45.f,0.f,r*45.f},&e)){ endGroup(); return fail("city block: "+e); } }
   struct M{ const char* name; float x,z; }; static const M marks[]={{"Distrito 20 - Zona de caza (ghouls)",22.5f,22.5f},{"Base de investigadores (CCG-like)",112.f,22.5f},{"Cafe refugio (zona segura)",22.5f,112.f},{"Mercado negro",112.f,112.f},{"Spawn de civiles",67.5f,-10.f}};
   for(const M& m:marks){ ObjectId o=w_.create(m.name); Transform t; t.position={m.x,1.f,m.z}; w_.setLocal(o,t); }
+  { ObjectId env=w_.create("Ambiente (hora del dia)"); std::string ee; if(addEnvironment(env,&ee)){ setProperty(env,"Environment","timeOfDay",Json(21.5f),&ee); setProperty(env,"Environment","dayLengthMinutes",Json(0.f),&ee); } }   // the ward starts at night (change it in the HUD tab)
   ObjectId hero=importBundledCharacter("Ixa.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
   Transform th; th.position={67.5f,.5f,78.f}; w_.setLocal(hero,th); rename(hero,"Heroe");
   endGroup(); return saveScene("Scenes/GhoulWard.nxscene",err); }

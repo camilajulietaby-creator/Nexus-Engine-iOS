@@ -1,0 +1,92 @@
+// Game HUD + character rules for Ghoul Ward (own design, genre-inspired): hunger, stamina, health, essence, yen, level / focus points.
+// The HUD layouts ("screens" of widgets) are plain JSON saved in <project>/Hud/hud.json so every HUD we add later lives in the HUD tab.
+#include "Editor.h"
+#include "../engine/core/Json.h"
+#include "../engine/core/Log.h"
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+namespace nx::editor {
+namespace fs=std::filesystem;
+
+
+// ---- rules ------------------------------------------------------------------------------------------------------------------------------------
+// Hunger (ghouls only): 100 = full, drains ~100 per 12 min; sprint x1.5, fighting x2, inside a safe zone (refuge cafe) x0.25.
+//   >60 Saciado: no penalty | 30-60 Normal | 10-30 Hambriento: damage x0.85, speed x0.92, stamina regen x0.7 | <10 Famelico: damage x0.6, speed x0.78, no stamina regen, health drains to 10 %.
+// Essence: +4 per landed hit (max 100), decays after 10 s without fighting, adds up to +50 % damage.
+const char* Editor::hudHungerState()const{ if(hud_.faction!="ghoul") return "Entrenado"; return hud_.hunger>60.f?"Saciado":hud_.hunger>30.f?"Normal":hud_.hunger>10.f?"Hambriento":"Famelico"; }
+static float hungerDmg(const Editor::HudStats& h){ if(h.faction!="ghoul") return 1.f; return h.hunger>30.f?1.f:h.hunger>10.f?.85f:.6f; }
+static float hungerSpd(const Editor::HudStats& h){ if(h.faction!="ghoul") return 1.f; return h.hunger>30.f?1.f:h.hunger>10.f?.92f:.78f; }
+float Editor::hudDamageMult()const{ return (1.f+.05f*hud_.focus[2]+.5f*hud_.essence/100.f)*hungerDmg(hud_); }
+float Editor::hudSpeedMult()const{ return (1.f+.03f*hud_.focus[1])*hungerSpd(hud_); }
+float Editor::hudDefense()const{ return 1.f/(1.f+.04f*hud_.focus[3]); }
+int Editor::hudExpNext()const{ return (int)(100.0*std::pow((double)hud_.level,1.35)); }
+
+void Editor::hudTick(float dt){
+  HudStats& h=hud_; if(dt<=0.f) return; h.hpMax=100.f+10.f*(h.level-1)+15.f*h.focus[0]; h.hp=std::min(h.hp,h.hpMax);
+  h.combatT+=dt; const bool fighting=h.combatT<8.f;
+  h.sprint=rig_&&rig_->active()&&rig_->speedNow()>5.5f;
+  h.safe=false; if(rig_&&rig_->active()){ const Vec3 p=rig_->feet(); for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||o->name.find("zona segura")==std::string::npos) continue; const Vec3 q=w_.worldTransform(id).position; const float dx=q.x-p.x, dz=q.z-p.z; if(dx*dx+dz*dz<22.f*22.f){ h.safe=true; break; } } }
+  if(h.faction=="ghoul"){ float d=100.f/720.f; if(h.sprint) d*=1.5f; if(fighting) d*=2.f; if(h.safe) d*=.25f; h.hunger=std::max(0.f,h.hunger-d*dt); }
+  const float sreg=(h.faction!="ghoul"||h.hunger>30.f)?18.f:(h.hunger>10.f?12.6f:0.f);
+  if(h.sprint) h.stamina=std::max(0.f,h.stamina-12.f*dt); else h.stamina=std::min(h.staminaMax,h.stamina+sreg*dt);
+  const bool starving=h.faction=="ghoul"&&h.hunger<10.f;
+  if(starving){ if(h.hp>h.hpMax*.1f) h.hp=std::max(h.hpMax*.1f,h.hp-h.hpMax*.004f*dt); }
+  else if(h.hp<h.hpMax&&(h.faction!="ghoul"||h.hunger>=30.f)) h.hp=std::min(h.hpMax,h.hp+h.hpMax*(h.safe?.02f:.005f)*dt);
+  if(h.combatT>10.f) h.essence=std::max(0.f,h.essence-1.5f*dt);
+}
+
+// ---- layout (screens of widgets) --------------------------------------------------------------------------------------------------------------
+static Json W(const char* id,const char* type,const char* label,const char* bind,const char* maxBind,const char* color,const char* anchor,int x,int y,int w,int h){
+  Json j=Json::object(); j.set("id",id); j.set("type",type); j.set("label",label); j.set("bind",bind); j.set("max",maxBind); j.set("color",color); j.set("anchor",anchor);
+  j.set("x",x); j.set("y",y); j.set("w",w); j.set("h",h); j.set("visible",true); return j; }
+static Json T(const char* id,const char* text,const char* anchor,int x,int y,int w,int h,const char* color="#ffffff"){
+  Json j=Json::object(); j.set("id",id); j.set("type","text"); j.set("text",text); j.set("color",color); j.set("anchor",anchor); j.set("x",x); j.set("y",y); j.set("w",w); j.set("h",h); j.set("visible",true); return j; }
+static Json Bt(const char* id,const char* text,const char* action,int stat,int x,int y){
+  Json j=Json::object(); j.set("id",id); j.set("type","button"); j.set("text",text); j.set("action",action); Json a=Json::object(); a.set("stat",stat); j.set("args",a);
+  j.set("anchor","center"); j.set("x",x); j.set("y",y); j.set("w",190); j.set("h",34); j.set("visible",true); return j; }
+void Editor::hudDefaultLayout(){
+  hudScreens_=Json::array();
+  Json main=Json::object(); main.set("id","main"); main.set("name","HUD principal"); main.set("visible",true); Json mw=Json::array();
+  mw.push(W("hp","bar","Vida","hp","hpMax","#35c759","topLeft",12,58,210,16)); mw.push(W("hunger","bar","Hambre","hunger","hungerMax","#ff9f0a","topLeft",12,80,210,16));
+  mw.push(W("stamina","bar","Aguante","stamina","staminaMax","#ffd60a","topLeft",12,102,210,12)); mw.push(W("essence","bar","Esencia","essence","essenceMax","#bf5af2","topLeft",12,120,210,12));
+  mw.push(T("level","Nv {level}   EXP {exp}/{expNext}","topLeft",12,138,210,16)); mw.push(T("yen","¥ {yen}","topRight",-12,100,120,20,"#ffd60a")); mw.push(T("state","{hungerState}","topLeft",12,158,210,16,"#ff9f0a"));
+  mw.push(T("zone","{safeText}","topRight",-12,124,160,16,"#64d2ff"));
+  mw.push(Bt("btnMenu","☰ Menú","hud.screen",0,-70,-30)); { Json& b=const_cast<Json&>(mw.at(mw.size()-1)); b.set("anchor","bottomRight"); b.set("w",90); Json a=Json::object(); a.set("id","menu"); a.set("value",true); b.set("args",a); }
+  main.set("widgets",mw); hudScreens_.push(main);
+  Json menu=Json::object(); menu.set("id","menu"); menu.set("name","Menú (Stats / Focus)"); menu.set("visible",false); Json w=Json::array();
+  w.push(T("title","STATS  ·  Nv {level}  ·  Puntos de focus: {points}","center",0,-150,340,24)); w.push(T("l1","Vida  {hpMax}   (focus {f0})","center",0,-112,340,20)); w.push(T("l2","Velocidad  x{speedMult}   (focus {f1})","center",0,-84,340,20));
+  w.push(T("l3","Dano  x{damageMult}   (focus {f2})","center",0,-56,340,20)); w.push(T("l4","Resistencia  -{defensePct}%   (focus {f3})","center",0,-28,340,20));
+  w.push(T("l5","Esencia {essence}/100 · Yen {yen} · Reputacion {rep}","center",0,0,340,20,"#bf5af2")); w.push(Bt("sp0","+ Vida","hud.spend",0,-100,40)); w.push(Bt("sp1","+ Velocidad","hud.spend",1,100,40));
+  w.push(Bt("sp2","+ Dano","hud.spend",2,-100,80)); w.push(Bt("sp3","+ Resistencia","hud.spend",3,100,80));
+  { Json b=Bt("close","Cerrar","hud.screen",0,0,130); Json a=Json::object(); a.set("id","menu"); a.set("value",false); b.set("args",a); w.push(b); }
+  menu.set("widgets",w); hudScreens_.push(menu);
+}
+bool Editor::hudLoadLayout(std::string* err){
+  if(hudLoaded_) return true; hudLoaded_=true; hudDefaultLayout();
+  if(project_.root().empty()) return true;
+  std::ifstream in(project_.abs("Hud/hud.json")); if(!in) return true;
+  std::stringstream ss; ss<<in.rdbuf(); Json j; std::string pe; if(!Json::parse(ss.str(),j,&pe)||!j["screens"].isArray()||j["screens"].size()==0){ if(err)*err="Hud/hud.json is not valid: "+pe; return false; }
+  hudScreens_=j["screens"]; return true; }
+bool Editor::hudSaveLayout(std::string* err){
+  if(project_.root().empty()){ if(err)*err="open a project first"; return false; }
+  std::error_code ec; fs::create_directories(project_.abs("Hud"),ec); Json j=Json::object(); j.set("version",1); j.set("screens",hudScreens_);
+  std::ofstream out(project_.abs("Hud/hud.json")); if(!out){ if(err)*err="could not write Hud/hud.json"; return false; } out<<j.dump(1); return true; }
+
+static std::string num(double v,int d=0){ char b[32]; std::snprintf(b,sizeof b,d?"%.*f":"%.*f",d,v); return b; }
+Json Editor::hudLayoutJson(){
+  hudLoadLayout(); const HudStats& h=hud_; Json j=Json::object(); j.set("screens",hudScreens_);
+  Json v=Json::object(); v.set("hp",h.hp); v.set("hpMax",h.hpMax); v.set("hunger",h.hunger); v.set("hungerMax",100.0); v.set("stamina",h.stamina); v.set("staminaMax",h.staminaMax); v.set("essence",h.essence); v.set("essenceMax",100.0);
+  v.set("level",h.level); v.set("exp",(int)h.exp); v.set("expNext",hudExpNext()); v.set("yen",(int)h.yen); v.set("rep",h.rep); v.set("points",h.points); v.set("hungerState",std::string(hudHungerState()));
+  v.set("safeText",std::string(h.safe?"Zona segura":"")); for(int i=0;i<4;i++) v.set("f"+std::to_string(i),h.focus[i]);
+  v.set("speedMult",num(hudSpeedMult(),2)); v.set("damageMult",num(hudDamageMult(),2)); v.set("defensePct",(int)std::lround((1.f-hudDefense())*100.f)); j.set("values",v); return j; }
+Json Editor::hudJson(){
+  hudLoadLayout(); const HudStats& h=hud_; Json j=Json::object(); j.set("faction",h.faction);
+  Json s=Json::object(); s.set("level",h.level); s.set("exp",(int)h.exp); s.set("expNext",hudExpNext()); s.set("focusPoints",h.points); s.set("hp",std::round(h.hp)); s.set("hpMax",h.hpMax); s.set("stamina",std::round(h.stamina));
+  s.set("hunger",std::round(h.hunger*10.f)/10.f); s.set("hungerState",std::string(hudHungerState())); s.set("essence",std::round(h.essence*10.f)/10.f); s.set("yen",(int)h.yen); s.set("reputation",h.rep); s.set("safeZone",h.safe); s.set("deaths",h.deaths);
+  s.set("damageMult",hudDamageMult()); s.set("speedMult",hudSpeedMult()); s.set("defense",hudDefense()); j.set("stats",s);
+  Json sc=Json::array(); for(auto& x:hudScreens_.items()){ Json o=Json::object(); o.set("id",x["id"].asString()); o.set("name",x["name"].asString()); o.set("visible",x["visible"].asBool()); o.set("widgets",x["widgets"].size()); sc.push(o); } j.set("screens",sc);
+  j.set("saved",!project_.root().empty()&&fs::exists(project_.abs("Hud/hud.json"))); return j; }
+}

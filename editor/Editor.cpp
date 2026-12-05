@@ -239,7 +239,7 @@ std::string Editor::materialFromImported(ObjectId id,int mi){
 bool Editor::openProject(const std::string& root,std::string* err){
   stop();
   if(!project_.open(root,err)) return false;
-  w_.setAssetRoot(project_.root()); scriptProject_.setRoot(project_.root()); lastScan_=scriptProject_.scan(); lastBuild_=script::BuildResult{}; newScene(); logInfo("editor","project: "+project_.root()); return true; }
+  hudLoaded_=false; w_.setAssetRoot(project_.root()); scriptProject_.setRoot(project_.root()); lastScan_=scriptProject_.scan(); lastBuild_=script::BuildResult{}; newScene(); logInfo("editor","project: "+project_.root()); return true; }
 void Editor::newScene(){
   stop();
   if(terrain_) terrain_->reset(); if(veg_) veg_->reset(); if(water_) water_->reset(); if(env_) env_->reset(); envPreview_=false; w_.clear(); w_.assets().collectGarbage(); sel_.clear(); undo_.clear(); redo_.clear(); group_=Group{}; scenePath_.clear(); dirty_=false; camera=EditorCamera{}; lastLoad_=SceneLoadResult{}; w_.touch(); }

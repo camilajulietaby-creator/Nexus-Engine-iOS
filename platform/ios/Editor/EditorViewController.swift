@@ -12,7 +12,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     ("hierarchy", "Hierarchy"), ("inspector", "Inspector"), ("assets", "Assets"), ("materials", "Materials"), ("scene", "Scene"), ("physics", "Physics"),
     ("animation", "Animation"), ("scripting", "Scripting"), ("navigation", "Navigation"), ("audio", "Audio"), ("particles", "Particles"),
     ("terrain", "Terrain"), ("vegetation", "Vegetation"), ("water", "Water"), ("environment", "Environment"),
-    ("modeler", "Modeler"), ("optimization", "Optimization"), ("performance", "Performance"), ("profiler", "Profiler"), ("console", "Console")]
+    ("hud", "HUD"), ("modeler", "Modeler"), ("optimization", "Optimization"), ("performance", "Performance"), ("profiler", "Profiler"), ("console", "Console")]
   private let tabIds = EditorViewController.allTabs.map { $0.id }
   private let scroll = UIScrollView(); private let form = PropertyForm()
   private let status = UILabel()
@@ -70,7 +70,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private static let symbols: [String: String] = [
     "hierarchy": "list.bullet.indent", "inspector": "slider.horizontal.3", "assets": "folder", "materials": "paintpalette", "scene": "cube.transparent",
     "physics": "arrow.down.to.line", "animation": "figure.walk", "scripting": "chevron.left.forwardslash.chevron.right", "navigation": "map",
-    "audio": "speaker.wave.2", "particles": "sparkles", "terrain": "mountain.2", "vegetation": "leaf", "water": "drop", "environment": "cloud.sun", "modeler": "cube",
+    "audio": "speaker.wave.2", "particles": "sparkles", "terrain": "mountain.2", "vegetation": "leaf", "water": "drop", "environment": "cloud.sun", "modeler": "cube", "hud": "heart.text.square",
     "optimization": "bolt", "performance": "speedometer", "profiler": "chart.xyaxis.line", "console": "terminal"]
   private let dock = UIView(); private let rail = UIScrollView(); private let railStack = UIStackView()
   private let trashButton = UIButton(type: .system)   // delete the selected object right from a Water / Terrain / ... tab
@@ -84,7 +84,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private var portraitC: [NSLayoutConstraint] = [], landscapeC: [NSLayoutConstraint] = []
   private var dockHeight: NSLayoutConstraint!, viewportInset: NSLayoutConstraint!
   // Stage 11 play mode: the dock / pills hide, the viewport takes the whole screen and the joystick overlay appears.
-  private let overlay = PlayOverlay()
+  private let overlay = PlayOverlay(); private let gameHud = GameHudView()   // gameHud: the saved HUD screens (HUD tab) drawn over the game
   private var playMode = false, hudOn = false, fps = 60.0, lookLast = CGPoint.zero
   private var mtkTrailingL: NSLayoutConstraint!, mtkTrailingPlay: NSLayoutConstraint!
 
@@ -145,6 +145,10 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     overlay.translatesAutoresizingMaskIntoConstraints = false; overlay.isHidden = true; view.addSubview(overlay)
     NSLayoutConstraint.activate([overlay.topAnchor.constraint(equalTo: view.topAnchor), overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
                                  overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor), overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor)])
+    gameHud.translatesAutoresizingMaskIntoConstraints = false; gameHud.isHidden = true; view.addSubview(gameHud)
+    NSLayoutConstraint.activate([gameHud.topAnchor.constraint(equalTo: view.topAnchor), gameHud.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                                 gameHud.leadingAnchor.constraint(equalTo: view.leadingAnchor), gameHud.trailingAnchor.constraint(equalTo: view.trailingAnchor)])
+    gameHud.onAction = { [weak self] a, args in self?.act(a, args) }
     overlay.onMove = { [weak self] x, y in self?.bridge.playerMoveX(x, y: y) }
     overlay.onJump = { [weak self] in self?.bridge.playerJump() }
     overlay.onCamera = { [weak self] in self?.act("player.camera", ["mode": "next"]) }
@@ -172,7 +176,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private func setPlayMode(_ on: Bool) {
     if playMode == on { return }
     playMode = on; mtk.preferredFramesPerSecond = on ? 60 : 30   // editing at 30 fps halves GPU load / heat; Play runs at 60
-    dock.isHidden = on; toolsPill.isHidden = on; actionsPill.isHidden = on; status.isHidden = on; overlay.isHidden = !on
+    dock.isHidden = on; toolsPill.isHidden = on; actionsPill.isHidden = on; status.isHidden = on; overlay.isHidden = !on; gameHud.isHidden = !on
     if on { view.endEditing(true) } else { bridge.playerMoveX(0, y: 0); if hudOn { hudOn = false; _ = bridge.perform("profiler.configure", args: toJSON(["enabled": false])); overlay.setHUD(nil) } }
     applyPlayLayout(); view.layoutIfNeeded(); lastPanel = ""
   }
@@ -385,6 +389,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     if playMode {
       overlay.configure(hasPlayer: st.bool("player"), camera: st.str("playerCamera"))
       if hudOn { overlay.setHUD(hudText(st)) }
+      gameHud.setValues(parseJSON(bridge.panelJSON("hudLayout")))
       return
     }
     let id = tabIds[selectedTab]; let json = bridge.panelJSON(id) ?? ""

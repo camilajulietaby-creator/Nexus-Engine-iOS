@@ -26,3 +26,11 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 4. Factions and two bases; quests board.
 5. Save/load of the character; shop; bosses; PvP later.
 6. Bigger map (2400 x 2400 m with streaming, see BRIEF_PLAN.md).
+
+## Implemented: HUD tab + character rules (editor/EditorHud.cpp)
+* **HUD tab** (editor): stats read-out + test buttons (eat, hit, damage, yen, exp, focus, faction, time of day) + show/hide screens and widgets. Every HUD we build lives here.
+* **Saved in the project**: `Hud/hud.json` = list of *screens* (`main` HUD principal, `menu` Stats/Focus) each with widgets (`bar`, `text` with `{placeholders}`, `button` calling an editor action). Drawn in Play by `GameHudView.swift` (UNVERIFIED on device).
+* **Rules** (host-tested): Hunger (ghoul only) 100 -> 0 in ~12 min, x1.5 sprinting, x2 fighting, x0.25 inside a "zona segura" marker (refuge cafe, 22 m). Tiers: >60 Saciado, 30-60 Normal, 10-30 Hambriento (dmg x0.85, speed x0.92, stamina regen x0.7), <10 Famelico (dmg x0.6, speed x0.78, no stamina regen, health drains to 10 %).
+  Essence +4 per hit, decays after 10 s out of combat, up to +50 % damage. Level/EXP (100*level^1.35), 3 focus points per level (Vida, Velocidad, Dano, Resistencia). Death: half health, essence lost, -10 % yen. Investigators never starve.
+* Not wired yet: real combat events (hits/kills should call hud.hit / hud.damage / hud.exp), eating civilians, yen jobs, applying speed/damage multipliers to the PlayerRig, save/load of the character, shops.
+* Ghoul Ward starts at night (Environment object "Ambiente (hora del dia)", time 21.5, frozen); change it in the HUD tab.

@@ -566,7 +566,27 @@ static void testCityBlocks(){
     int blocks=0, marks=0; bool hero=false; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(q->name.rfind("City Block",0)==0) blocks++; if(q->name.rfind("Distrito",0)==0||q->name.rfind("Base",0)==0||q->name.rfind("Cafe",0)==0||q->name.rfind("Mercado",0)==0||q->name.rfind("Spawn",0)==0) marks++; if(q->player.has_value()) hero=true; }
     CHECK(blocks==9&&marks==5&&hero); CHECK(std::filesystem::exists(g.project().abs("Scenes/GhoulWard.nxscene")));
     G.settle(); const TextureStats gs=G.renderer.textures().stats(); std::printf("  ghoul ward: %u textures, %.0f MB GPU\n",gs.textureCount,gs.gpuBytes/1048576.0); CHECK(gs.gpuBytes<520u*1048576u);
-    CHECK(g.play()&&g.playerActive()); for(int i=0;i<90;i++) g.simulate(1.f/60.f); CHECK(g.playerJson()["grounded"].asBool()); g.stop(); }   // starter project: 3x3 ward + playable hero
+    CHECK(g.play()&&g.playerActive()); for(int i=0;i<90;i++) g.simulate(1.f/60.f); CHECK(g.playerJson()["grounded"].asBool()); g.stop();
+    { std::printf("editor: HUD + hunger rules\n"); CHECK(g.perform("environment.time",J("{\"hours\":22}"))["ok"].asBool());  g.perform("hud.reset",J("{}")); const Editor::HudStats& h=g.hudStats();
+      CHECK(h.hunger==100.f&&h.level==1&&std::string(g.hudHungerState())=="Saciado");
+      for(int i=0;i<60*60;i++) g.hudTick(1.f/60.f);                                                    // 60 s idle: ~8.3 hunger
+      CHECK(h.hunger<93.f&&h.hunger>90.f);
+      for(int i=0;i<60*540;i++) g.hudTick(1.f/60.f);                                                   // 9 more minutes: Hambriento
+      CHECK(h.hunger<30.f&&h.hunger>10.f&&std::string(g.hudHungerState())=="Hambriento"); CHECK(g.hudDamageMult()<.9f&&g.hudSpeedMult()<1.f);
+      for(int i=0;i<60*600;i++) g.hudTick(1.f/60.f); CHECK(h.hunger<10.f&&std::string(g.hudHungerState())=="Famelico"&&g.hudDamageMult()<.7f); CHECK(h.hp>=h.hpMax*.1f-.01f&&h.hp<h.hpMax);   // starving: slow health drain, never below 10 %
+      CHECK(g.perform("hud.eat",J("{\"amount\":50}"))["ok"].asBool()); CHECK(h.hunger>=49.f&&std::string(g.hudHungerState())=="Normal");
+      for(int i=0;i<5;i++) g.perform("hud.hit",J("{}")); CHECK(h.essence>19.f&&h.essence<21.f); CHECK(g.hudDamageMult()>1.05f);
+      g.perform("hud.reset",J("{}")); g.perform("hud.damage",J("{\"amount\":30}")); CHECK(h.hp<h.hpMax); g.perform("hud.damage",J("{\"amount\":9999}")); CHECK(h.deaths==1&&h.hp>0.f&&h.essence==0.f);   // death: half health, essence lost
+      g.perform("hud.reset",J("{}")); g.perform("hud.exp",J("{\"amount\":100}")); CHECK(h.level==2&&h.points==3); CHECK(g.perform("hud.spend",J("{\"stat\":0}"))["ok"].asBool()&&h.focus[0]==1&&h.hpMax>=125.f);
+      g.perform("hud.spend",J("{\"stat\":2}")); g.perform("hud.spend",J("{\"stat\":3}")); CHECK(!g.perform("hud.spend",J("{\"stat\":1}"))["ok"].asBool());                // no points left
+      g.perform("hud.yen",J("{\"amount\":250}")); CHECK(h.yen==250.f); g.perform("hud.faction",J("{\"value\":\"investigator\"}")); for(int i=0;i<60*300;i++) g.hudTick(1.f/60.f); CHECK(h.hunger==100.f);   // investigators do not starve
+      g.perform("hud.faction",J("{\"value\":\"ghoul\"}")); CHECK(!g.perform("hud.faction",J("{\"value\":\"x\"}"))["ok"].asBool());
+      Json hp=g.panel("hud"); CHECK(hp["screens"].size()==2&&hp["stats"]["level"].asInt()==2); Json lay=g.panel("hudLayout"); CHECK(lay["screens"].size()==2&&lay["values"]["yen"].asInt()==250);
+      CHECK(g.perform("hud.screen",J("{\"id\":\"menu\",\"value\":true}"))["ok"].asBool()); CHECK(std::filesystem::exists(g.project().abs("Hud/hud.json")));
+      CHECK(g.perform("hud.widget",J("{\"screen\":\"main\",\"id\":\"yen\",\"value\":false}"))["ok"].asBool()); CHECK(!g.perform("hud.widget",J("{\"screen\":\"main\",\"id\":\"nope\"}"))["ok"].asBool());
+      { std::ifstream in(g.project().abs("Hud/hud.json")); std::stringstream ss; ss<<in.rdbuf(); CHECK(ss.str().find("\"visible\": false")!=std::string::npos||ss.str().find("\"visible\":false")!=std::string::npos); }
+      CHECK(g.perform("hud.preset",J("{}"))["ok"].asBool()); CHECK(g.panel("hudLayout")["screens"].at(0)["widgets"].size()>=8); }
+  }   // starter project: 3x3 ward + playable hero
   // grow a city: 3 x 3, one block per step, Stop works
   Env E2("ed_city2"); Editor& e2=E2.ed; e2.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";
   CHECK(e2.perform("terrain.autoBuild",J("{\"kind\":\"city\",\"cols\":3,\"rows\":3,\"interval\":0.2}"))["ok"].asBool());

@@ -98,3 +98,6 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 - `tools/city/opt_landmark.py <site|garage> <src.glb>`: metres, origin at footprint centre / ground, UV-aware decimation (~140k / ~100k tris), textures 2048/1024/1024, cuts a doorway (removes the triangles in a box) and builds a real room behind it (floor, ceiling, walls and a tunnel with a lintel, two tiling textures, double-sided) + `.lights.json` with interior lamps. Ray test from outside through the door reaches the far wall of the room (garage door +x, site door -z).
 - Block variants `x` (Obra entrable) and `y` (Garaje entrable) = road + sidewalk tile; `placeCityBlock` adds the landmark as a child at (22.5, .12, 22.5) with a mesh collider and the interior lights. Auto-build only uses a..w (`kCityRandomVariants`). Ghoul Ward uses `x` at (col 5,row 0) and `y` at (col 5,row 4).
 - Unverified on device: door edges are ragged (cut by triangle centroids), upper floors/fire escape are not walkable, interior is generic. The site's door position was estimated from the model.
+
+## Planned for Sunday night (owner's idea)
+- A small table with a transparent square neon aura. Tapping it opens a menu with the kagunes available to use (Ken1/Ken2 now, later Ken3+/KenK/PKKen). Not started.

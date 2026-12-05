@@ -45,7 +45,7 @@ bool Editor::buildGhoulWard(std::string* err){
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");
-  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
+  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
   if(bundledAssetsRoot.empty()) return fail("no bundled city blocks on this device");
   const std::string srcDir=bundledAssetsRoot+"/models/city/"; std::error_code ec; if(!fs::is_regular_file(srcDir+file,ec)) return fail("bundled city block not found: "+file);
   fs::create_directories(project_.abs("Assets/Models/City"),ec);

@@ -102,7 +102,28 @@ def build_k(seed):
     g.signs = []                                                                                                                     # hanging signs come from the editor's sign tables, none needed here
     return g
 
+def build_l(seed):                                                  # twin glass skyscrapers on a shared podium, joined by a sky bridge
+    from gen_city_blocks2 import shopmat, rooftop
+    import gen_city_facades as FA
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g); shopmat(g); g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0)
+    colmat(g, 'metal', [.18, .19, .21], .45, .8); colmat(g, 'bridge', [.5, .62, .7], .2, .6)
+    gh = 5.0; y = H
+    box(g, 'shop', 9, y, 9, 36, y+gh, 36, lambda f, a, b: (a/18.0, (b-y)/gh)); box(g, 'concrete', 8.85, y+gh-.25, 8.85, 36.15, y+gh+.05, 36.15, T4)
+    y += gh
+    towers = [(11, 11, 21, 21, 22, (.45, .55, .68)), (25, 22, 34, 33, 31, (.5, .62, .62))]                       # (x0,z0,x1,z1,floors,tint)
+    tops = []
+    for (x0, z0, x1, z1, fl, tint) in towers:
+        top = FA.building(g, r, x0, z0, x1, z1, y, fl, 'curtain', tint=tint); tops.append(top)
+        for (px0, pz0, px1, pz1) in ((x0, z0, x1, z0+.25), (x0, z1-.25, x1, z1), (x0, z0, x0+.25, z1), (x1-.25, z0, x1, z1)): box(g, 'concrete', px0, top, pz0, px1, top+1.0, pz1, T4)
+        rooftop(g, r, x0, z0, x1, z1, top+1.0, 2, True)
+    yb = y+12*3.5                                                                                                   # sky bridge between the towers at storey 12 (x 21..25, z ~ 21..22 region)
+    box(g, 'bridge', 21.0, yb, 21.0, 25.0, yb+3.0, 22.5, M2, top=('metal', Z0)); box(g, 'metal', 21.0, yb-.4, 21.0, 25.0, yb, 22.5, M2)
+    g.lights.append(dict(pos=[22.5, yb+1.5, 21.8], color=[.6, .85, 1.0], intensity=20.0, range=10.0, kind='neon'))
+    g.lights.append(dict(pos=[22.5, H+4.0, 38.0], color=[.8, .9, 1.0], intensity=50.0, range=13.0, kind='lamp'))    # lobby glow on the street
+    return g
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    g = build_k(1111); write_glb(g, OUT+'block_k.glb'); json.dump(g.lights, open(OUT+'block_k.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+'block_k.signs.json', 'w'))
-    print('k', sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+'block_k.glb')//1024, 'KB')
+    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212)):
+        g = fn(seed); g.signs = getattr(g, 'signs', []); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+f'block_{v}.signs.json', 'w'))
+        print(v, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

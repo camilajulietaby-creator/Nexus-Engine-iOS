@@ -101,3 +101,6 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 
 ## Planned for Sunday night (owner's idea)
 - A small table with a transparent square neon aura. Tapping it opens a menu with the kagunes available to use (Ken1/Ken2 now, later Ken3+/KenK/PKKen). Not started.
+
+## Device feedback on the walk-in landmarks
+- Owner confirmed on device: interiors look good; the exteriors show some holes (ragged doorway edges from the centroid cut). Fix tomorrow night (clip triangles against the door box instead of dropping them, or patch the rim), then continue with the main buildings and polish.

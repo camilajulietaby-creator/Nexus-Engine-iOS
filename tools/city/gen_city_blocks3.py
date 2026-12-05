@@ -261,8 +261,37 @@ def build_p(seed):                                                  # Torre de R
     g.signs = []
     return g
 
+def build_q(seed):                                                  # Estadio del Distrito: walkable stepped stands around a pitch, outer wall with gates, floodlight towers
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
+    g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0); g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0)
+    colmat(g, 'turf', [.16, .42, .17], .95); colmat(g, 'turf2', [.2, .48, .2], .95); colmat(g, 'line', [.9, .92, .9], .8); colmat(g, 'seat', [.12, .25, .55], .7); colmat(g, 'seat2', [.6, .1, .1], .7)
+    colmat(g, 'stand', [.62, .62, .64], .85); colmat(g, 'metal', [.22, .23, .26], .4, .8); colmat(g, 'board', [.05, .06, .08], .5); glowmat(g, 'flood', [1.0, .97, .85], 8.0); glowmat(g, 'score', [1.0, .6, .15], 4.0)
+    y = H; fx0, fx1, fz0, fz1 = 14.5, 30.5, 10.5, 34.5
+    for k in range(6):                                                                                                               # mown stripes
+        box(g, 'turf' if k % 2 else 'turf2', fx0, y, fz0+k*4.0, fx1, y+.05, fz0+(k+1)*4.0, M2, top=('turf' if k % 2 else 'turf2', Z0))
+    ly = y+.06; lw = .08
+    for (a, b, c, d) in ((fx0+.5, fz0+.5, fx1-.5, fz0+.5+lw), (fx0+.5, fz1-.5-lw, fx1-.5, fz1-.5), (fx0+.5, fz0+.5, fx0+.5+lw, fz1-.5), (fx1-.5-lw, fz0+.5, fx1-.5, fz1-.5), (fx0+.5, 22.5-lw/2, fx1-.5, 22.5+lw/2)): box(g, 'line', a, y+.05, b, c, ly, d, M2)
+    cyl(g, 'line', 22.5, 22.5, 2.6, y+.05, y+.06, 20); cyl(g, 'turf', 22.5, 22.5, 2.5, y+.05, y+.07, 20, top='turf')                    # centre circle (ring)
+    for gz in (fz0, fz1):                                                                                                            # goals
+        sg = -1 if gz == fz0 else 1; box(g, 'line', 20.5, y, gz-.05, 20.6, y+2.2, gz+.05, M2); box(g, 'line', 24.4, y, gz-.05, 24.5, y+2.2, gz+.05, M2); box(g, 'line', 20.5, y+2.2, gz-.05, 24.5, y+2.3, gz+.05, M2)
+    n = 6; step = .75; hs = .6                                                                                                       # stands: n steps rising outward on all four sides
+    for k in range(n):
+        d0, d1 = k*step, (k+1)*step; h = (k+1)*hs; xa, xb, za, zb = fx0-d1, fx1+d1, fz0-d1, fz1+d1; xa0, xb0, za0, zb0 = fx0-d0, fx1+d0, fz0-d0, fz1+d0
+        sk = 'seat' if k % 2 else 'seat2'
+        box(g, 'stand', xa, y, za, xb, y+h, za0, M2, top=(sk, Z0)); box(g, 'stand', xa, y, zb0, xb, y+h, zb, M2, top=(sk, Z0))
+        box(g, 'stand', xa, y, za0, xa0, y+h, zb0, M2, top=(sk, Z0)); box(g, 'stand', xb0, y, za0, xb, y+h, zb0, M2, top=(sk, Z0))
+    ox0, ox1, oz0, oz1 = fx0-n*step-.4, fx1+n*step+.4, fz0-n*step-.4, fz1+n*step+.4; ht = 5.6; t = .4
+    wall(g, 'stand', 'x', oz0, t, ox0, ox1, y, y+ht, [(20.0, 25.0, y, y+3.4)]); wall(g, 'stand', 'x', oz1-t, t, ox0, ox1, y, y+ht, [(20.0, 25.0, y, y+3.4)])      # north & south gates
+    wall(g, 'stand', 'z', ox0, t, oz0, oz1, y, y+ht, [(20.0, 25.0, y, y+3.0)]); wall(g, 'stand', 'z', ox1-t, t, oz0, oz1, y, y+ht, [(20.0, 25.0, y, y+3.0)])
+    box(g, 'board', 17.0, y+ht, oz1-.2, 28.0, y+ht+1.8, oz1, M2, top=('board', Z0)); box(g, 'score', 18.0, y+ht+.4, oz1, 27.0, y+ht+1.4, oz1+.06, Z2)                        # scoreboard over the south gate
+    for (px, pz) in ((ox0+.6, oz0+.6), (ox1-.6, oz0+.6), (ox0+.6, oz1-.6), (ox1-.6, oz1-.6)):                                       # floodlight towers
+        cyl(g, 'metal', px, pz, .18, y, y+14.0, 6); box(g, 'flood', px-1.0, y+14.0, pz-.3, px+1.0, y+15.2, pz+.3, Z2)
+        g.lights.append(dict(pos=[px*0.9+22.5*.1, y+13.5, pz*0.9+22.5*.1], color=[1.0, .97, .88], intensity=70.0, range=26.0, kind='lamp'))
+    g.signs = []
+    return g
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212), ('m', build_m, 1313), ('n', build_n, 1414), ('o', build_o, 1515), ('p', build_p, 1616)):
+    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212), ('m', build_m, 1313), ('n', build_n, 1414), ('o', build_o, 1515), ('p', build_p, 1616), ('q', build_q, 1717)):
         g = fn(seed); g.signs = getattr(g, 'signs', []); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+f'block_{v}.signs.json', 'w'))
         print(v, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

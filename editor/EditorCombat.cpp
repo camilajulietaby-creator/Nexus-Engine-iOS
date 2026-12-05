@@ -34,17 +34,18 @@ static const WeaponDef* defOf(const std::string& id){ for(const WeaponDef& w:kWe
 static const WeaponDef* firstOf(const std::string& f){ for(const WeaponDef& w:kWeapons) if(f==w.faction) return &w; return nullptr; }
 static const WeaponDef* current(const Editor::HudStats& h){ const WeaponDef* w=defOf(h.weapon); if(w&&h.faction==w->faction) return w; return firstOf(h.faction); }
 std::string Editor::weaponsLabel()const{ const WeaponDef* w=current(hud_); return w?w->name:"-"; }
-int Editor::weaponStage()const{ return hud_.form<0?1:hud_.form>2?3:hud_.form+1; }
+int Editor::weaponStage()const{ return hud_.form<=1?1:2; }
 static const float kStageDmg[3]={1.f,1.35f,1.8f}, kStageReach[3]={1.f,1.1f,1.25f};
 
 Json Editor::weaponSet(const std::string& id){
   const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side");
-  if(hud_.weapon!=id){ hud_.weapon=id; hud_.form=0; hud_.ammo=w->ammo; if(hud_.faction=="ghoul") hud_.essence=0.f; }   // changing kagune rebuilds the essence from zero
+  if(hud_.weapon!=id){ hud_.weapon=id; hud_.form=1; hud_.ammo=w->ammo; if(hud_.faction=="ghoul") hud_.essence=0.f; }   // changing kagune rebuilds the essence from zero
   Json j=cok(); j.set("weapon",id); return j; }
 Json Editor::kenSet(int stage){
-  if(stage<1||stage>2) return cfail("stage must be 1 (Ken1) or 2 (Ken2)"); const WeaponDef* w=current(hud_); if(!w) return cfail("no weapon"); int& mask=hud_.unlocked[w->id]; const int bit=1<<stage; bool fresh=false;
+  if(stage<1||stage>2) return cfail("stage must be 1 (Ken1) or 2 (Ken2)"); const WeaponDef* w=current(hud_); if(!w) return cfail("no weapon"); int& mask=hud_.unlocked[w->id]; mask|=2; const int bit=1<<stage;   // Ken1 is the base form: always unlocked
+  bool fresh=false;
   if(!(mask&bit)){ const int cost=kenCost(stage); if(hud_.rc<cost) return cfail("needs "+std::to_string(cost)+" RC (you have "+std::to_string(hud_.rc)+")"); hud_.rc-=cost; mask|=bit; fresh=true; hud_.form=stage; }
-  else hud_.form=(hud_.form==stage)?0:stage;                                                // already unlocked: toggle that form on / off
+  else hud_.form=stage;                                                                      // already unlocked: switch to it, free
   Json j=cok(); j.set("form",hud_.form); j.set("unlocked",fresh); j.set("rc",hud_.rc); return j; }
 Json Editor::weaponNext(){
   const WeaponDef* c=current(hud_); bool take=false; const WeaponDef* pick=nullptr; for(int pass=0;pass<2&&!pick;pass++) for(const WeaponDef& w:kWeapons){ if(hud_.faction!=w.faction) continue; if(pass==0){ if(take){ pick=&w; break; } if(&w==c) take=true; } else { pick=&w; break; } }
@@ -52,7 +53,7 @@ Json Editor::weaponNext(){
 Json Editor::weaponsJson(){
   Json j=Json::object(); Json a=Json::array(); const int st=weaponStage(); const WeaponDef* c=current(hud_);
   for(const WeaponDef& w:kWeapons){ Json o=Json::object(); o.set("id",w.id); o.set("name",w.name); o.set("faction",w.faction); o.set("selected",&w==c); o.set("damage",w.dmg*kStageDmg[st-1]); o.set("reach",w.baseReach*kStageReach[st-1]); o.set("cooldown",w.cd); o.set("info",w.info); a.push(o); }
-  j.set("weapons",a); j.set("stage",st); j.set("stageRule","Ken1 cuesta 2000 RC, Ken2 5000 RC (se desbloquean por separado)"); j.set("rc",hud_.rc); { const auto it=hud_.unlocked.find(c?c->id:""); const int m=it==hud_.unlocked.end()?0:it->second; j.set("ken1",(m&2)!=0); j.set("ken2",(m&4)!=0); } j.set("current",c?c->id:""); return j; }
+  j.set("weapons",a); j.set("stage",st); j.set("stageRule","Ken1 es el kagune base (gratis); Ken2 cuesta 30000 RC"); j.set("rc",hud_.rc); { const auto it=hud_.unlocked.find(c?c->id:""); const int m=it==hud_.unlocked.end()?0:it->second; j.set("ken1",true); j.set("ken2",(m&4)!=0); } j.set("current",c?c->id:""); return j; }
 
 bool Editor::addFxModels(std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
@@ -125,7 +126,7 @@ Json Editor::combatEat(){
 void Editor::combatTick(float dt){
   if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
-  for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&!hud_.dead&&hud_.form==(k[3]-'0'); if(want){ Transform kt; kt.position={p.x,p.y+1.0f,p.z}; kt.rotation=Quat::fromAxisAngle({0,1,0},rig_->heading()); w_.setLocal(it->second,kt); } if(ko->visible!=want){ ko->visible=want; w_.touch(); } }   // the unlocked kagune stays out on the hero's back
+  for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0'); if(want){ Transform kt; kt.position={p.x,p.y+1.0f,p.z}; kt.rotation=Quat::fromAxisAngle({0,1,0},rig_->heading()); w_.setLocal(it->second,kt); } if(ko->visible!=want){ ko->visible=want; w_.touch(); } }   // the unlocked kagune stays out on the hero's back
   for(Foe& f:foes_){ if(f.dead) continue; Object* o=w_.find(f.id); if(!o) continue; Transform t=w_.local(f.id); const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{p.x-q.x,0.f,p.z-q.z}; const float l=length(d); if(l<1e-4f) continue; const Vec3 u=d*(1.f/l);
     if(f.atkCd>0.f) f.atkCd-=dt;
     if(!f.civilian){

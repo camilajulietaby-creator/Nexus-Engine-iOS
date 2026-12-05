@@ -45,3 +45,8 @@ Purple round touch buttons: MENU, EQUIP/UNEQUIP, "+"; right side BLOCK, dash, po
 * Night variant of the city: starry sky with moon, orange autumn trees under ornate lantern-style street lamps, stone-wall planters, blue glass tower.
 * NPC types seen: athlete, rank-tagged investigators; players with big weapons (greatsword-like) and armour.
 * Industrial hall interior: dark concrete, steel beams, high strip windows, workbench with a red glow, bags / crates.
+
+## Batch 4 (20 screenshots + 3 phone-screen videos)
+* Night park: brick promenade, long fountain with light jets, stone planters with benches, ornate lantern lamps, boss NPC with "CEO Boss (50+)" tag in a suit, boss with a big orange wing-like effect, pink streak effect in the sky.
+* Combat (videos, ~20-30 s each): third-person behind-the-back camera, hero swings a long glowing sword, blue energy trail and wing-like blue effect, red blood-mist aura around a hit character, green health bar over each fighter and in the top-right, a special-move bar with cooldown segments at the bottom, a stats panel opened mid-fight, friend-request popup.
+* Takeaways for our combat: health bars over heads + one on the HUD, melee swing with a coloured trail, hit aura / blood-mist particles, per-skill cooldown segments, boss tags with level.

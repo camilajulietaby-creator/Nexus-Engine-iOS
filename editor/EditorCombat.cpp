@@ -14,8 +14,9 @@ static Json cok(){ Json j=Json::object(); j.set("ok",true); return j; }
 static const float kAggro=14.f, kReach=1.9f, kChase=3.2f, kFlee=2.4f, kFoeHit=8.f, kFoeCd=1.6f, kMelee=2.4f, kBase=12.f;
 
 ObjectId Editor::spawnFoe(bool civilian,const Vec3& pos,std::string* err){
+  ObjectId prevPlayer=0; for(ObjectId pid:w_.allIds()){ const Object* po=w_.find(pid); if(po&&po->player.has_value()){ prevPlayer=pid; break; } }   // importing a character makes it the player: give it back to the hero
   std::string e; ObjectId id=importBundledCharacter(civilian?((foeCounter_%2)?"Block_Civil.glb":"Block_Civil2.glb"):"Block_CCG.glb",&e); if(!id){ if(err)*err=e; return 0; }
-  rename(id,(civilian?"Civil ":"Enemigo Investigador ")+std::to_string(++foeCounter_)); Transform t; t.position=pos; w_.setLocal(id,t); return id; }
+  rename(id,(civilian?"Civil ":"Enemigo Investigador ")+std::to_string(++foeCounter_)); Transform t; t.position=pos; w_.setLocal(id,t); if(prevPlayer) setPlayer(prevPlayer); return id; }
 
 static Vec3 fwd(float h){ return {-std::sin(h),0.f,-std::cos(h)}; }
 

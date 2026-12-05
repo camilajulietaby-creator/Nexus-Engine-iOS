@@ -55,7 +55,7 @@ def hammer():
 
 def kagune(n):
     """Persistent kagune (own design): n black tentacles with pointed tips and thin white crack bands, fanning out from the back (+Z). Origin = hero chest."""
-    g = Glb(); g.mat('k', color=[.02, .02, .03], emissive=[.22, .22, .28], estrength=.8, rough=.4); g.mat('c', color=[0, 0, 0], emissive=[1, 1, 1], estrength=2.0, rough=.5)
+    g = Glb(); g.mat('k', color=[.015, .015, .02], emissive=[.03, .03, .05], estrength=1.0, rough=.5); g.mat('c', color=[0, 0, 0], emissive=[1, 1, 1], estrength=2.0, rough=.5)
     S = 7
     for t in range(n):
         a = -1.25 + 2.5*t/max(1, n-1) if n > 1 else 0.0                  # fan angle around the back

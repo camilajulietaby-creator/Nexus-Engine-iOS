@@ -82,3 +82,8 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 - Investigators carry a briefcase (Meshy model optimised to ~50k tris, tools/weapons/opt_quinque.py `case`) in the left hand and start with the Quinque stowed. EQUIPAR (`weapon.equip`) plays a grey aura rising from the case (0.9 s), then the Quinque appears in the right hand (0.45 s); pressing again stows it. Ghouls start with the kagune out. Attacks/abilities need the weapon drawn. CAMBIAR (`weapon.next`) cycles owned weapons. Hand/briefcase grips are guesses, NOT verified on device.
 - Every NPC kill (enemy or civilian) drops 6500 or 9000 yen; ghouls/investigators also drop RC. At ~7750 yen per kill the 300M-500M Quinque prices need ~40-65k kills: prices or drops must be rebalanced.
 - NPCs and the hero spawned too high (0.25 / 0.5 m) and NPCs have no gravity, so they floated. Spawn height is now 0.06 and NPCs snap to the surface under them every frame.
+
+## Bug found on device (screenshots): the player was the last NPC
+- `importCharacter` makes every imported character the Player. buildGhoulWard imported the hero first and the NPCs after, so the controlled character was the last civilian (blue shirt, brown hair). `spawnFoe` now gives the Player component back, and a test checks that the only Player is "Jugador".
+## Animation polish (first pass)
+- tools/anim/tune_library.py abducts both upper arms by 11 deg (idle), 7 deg (walks), 5 deg (run) in the shared Mixamo clips (pristine copy in tools/anim/Mixamo_Library.orig.glb), because the blocky torso is wider than a Mixamo body. Planned next: carry poses (briefcase hand, sword hand), better walk with items, physics / skeleton for the Quinques. HUD polish waits for the GitHub release.

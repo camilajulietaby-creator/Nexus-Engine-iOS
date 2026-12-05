@@ -190,8 +190,79 @@ def build_n(seed):                                                  # Cuartel de
     g.signs = []
     return g
 
+def beam(g, key, p0, p1, w=.12):
+    """square-section beam between two points (4 side quads, outward normals)"""
+    p0 = np.array(p0, float); p1 = np.array(p1, float); d = p1-p0; d /= np.linalg.norm(d)
+    ref = np.array([0, 1, 0.]) if abs(d[1]) < .9 else np.array([1, 0, 0.]); u = np.cross(d, ref); u /= np.linalg.norm(u); v = np.cross(d, u)
+    C = [(u*w+v*w), (-u*w+v*w), (-u*w-v*w), (u*w-v*w)]
+    for k in range(4):
+        a, b = C[k], C[(k+1) % 4]; pts = [p0+a, p0+b, p1+b, p1+a]; n = np.cross(pts[1]-pts[0], pts[3]-pts[0]); mid = (a+b)/2
+        if np.dot(n, mid) < 0: pts = pts[::-1]
+        g.quad(key, pts, [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+def build_o(seed):                                                  # Almacen y Contenedores: walk-in warehouse + container yard
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
+    g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0); g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0)
+    colmat(g, 'sheet', [.45, .48, .5], .5, .6); colmat(g, 'wfloor', [.3, .3, .32], .8); colmat(g, 'rack', [.1, .3, .55], .5, .4); colmat(g, 'rackb', [.85, .45, .08], .5, .4)
+    colmat(g, 'pallet', [.5, .36, .2], .8); colmat(g, 'crate', [.55, .4, .22], .8); colmat(g, 'crate2', [.2, .3, .25], .7); colmat(g, 'metal', [.2, .2, .22], .4, .8); colmat(g, 'fork', [.9, .7, .1], .5, .3)
+    colmat(g, 'roofw', [.3, .32, .34], .6, .4); colmat(g, 'fence', [.25, .27, .3], .5, .7); glowmat(g, 'lampw', [1.0, .95, .8], 5.0)
+    [colmat(g, 'cont%d' % i, c, .55, .3) for i, c in enumerate(([.55, .2, .12], [.1, .28, .45], [.72, .62, .12], [.25, .45, .25], [.6, .6, .62]))]
+    y = H; x0, z0, x1, z1, hh, t = 9.0, 9.0, 29.0, 31.0, 7.0, .3
+    box(g, 'wfloor', x0, y, z0, x1, y+.08, z1, M2, top=('wfloor', lambda a, b: (a/3, b/3)))
+    wall(g, 'sheet', 'x', z1-t, t, x0, x1, y, y+hh, [(13.0, 20.0, y, y+4.6), (23.0, 25.0, y, y+2.6), (11.0, 12.5, y+5.0, y+6.2), (26.0, 27.5, y+5.0, y+6.2)])      # front: roller door + side door + clerestory
+    wall(g, 'sheet', 'x', z0, t, x0, x1, y, y+hh, [(12.0, 14.0, y+5.0, y+6.2), (22.0, 24.0, y+5.0, y+6.2)]); wall(g, 'sheet', 'z', x0, t, z0, z1, y, y+hh, [(12.0, 14.0, y+5.0, y+6.2), (22.0, 24.0, y+5.0, y+6.2)]); wall(g, 'sheet', 'z', x1-t, t, z0, z1, y, y+hh, [(14.0, 17.0, y, y+3.0)])
+    box(g, 'roofw', x0-.3, y+hh, z0-.3, x1+.3, y+hh+.35, z1+.3, M2, top=('roofw', lambda a, b: (a/3, b/3)))
+    for rx in (11.5, 16.0, 21.5):                                                                                                    # shelving racks (3 aisles)
+        for rz in (12.0, 19.0):
+            for px in (rx, rx+3.0): box(g, 'rack', px, y+.08, rz, px+.12, y+5.0, rz+.12, M2); box(g, 'rack', px, y+.08, rz+5.0, px+.12, y+5.0, rz+5.12, M2)
+            for lv in (.9, 2.4, 3.9):
+                box(g, 'rackb', rx, y+lv, rz, rx+3.12, y+lv+.1, rz+5.12, M2, top=('rackb', Z0))
+                for k in range(3): bx = rx+.2+k*.95; (box(g, 'crate' if (k+int(lv*10)) % 2 else 'crate2', bx, y+lv+.1, rz+.4, bx+.8, y+lv+.8, rz+1.4, M2, top=('crate', Z0)), box(g, 'crate2' if k % 2 else 'crate', bx, y+lv+.1, rz+3.4, bx+.8, y+lv+.7, rz+4.5, M2, top=('crate', Z0)))
+    for (px, pz) in ((25.0, 12.0), (25.0, 14.2), (26.6, 12.0)):                                                                      # pallet stacks near the east door
+        box(g, 'pallet', px, y+.08, pz, px+1.4, y+.22, pz+1.2, M2); box(g, 'crate', px+.1, y+.22, pz+.1, px+1.3, y+1.3, pz+1.1, M2, top=('crate', Z0))
+    fx, fz = 18.0, 27.0; box(g, 'fork', fx, y+.2, fz, fx+1.2, y+.9, fz+2.2, M2, top=('fork', Z0)); box(g, 'fork', fx+.1, y+.9, fz+1.3, fx+1.1, y+2.0, fz+2.2, M2); box(g, 'metal', fx+.2, y+.08, fz-1.2, fx+.35, y+1.4, fz, M2); box(g, 'metal', fx+.85, y+.08, fz-1.2, fx+1.0, y+1.4, fz, M2)   # forklift
+    for (lx, lz) in ((15.0, 15.0), (23.0, 22.0)):
+        cyl(g, 'metal', lx, lz, .02, y+hh-1.6, y+hh, 4); cyl(g, 'lampw', lx, lz, .45, y+hh-2.0, y+hh-1.6, 10, top='lampw'); g.lights.append(dict(pos=[lx, y+hh-2.3, lz], color=[1.0, .95, .8], intensity=44.0, range=13.0, kind='lamp'))
+    ci = 0                                                                                                                           # container yard east of the hall: stacks 2 high
+    for zi, zc in enumerate((12.0, 20.0, 28.0, 36.0)):
+        for lvl in range(2 if zi != 3 else 1):
+            if zi == 0 and lvl == 1 and r.random() < .5: continue
+            k = 'cont%d' % ((zi*2+lvl) % 5); box(g, k, 31.5, y+lvl*2.6, zc-3.0, 34.2, y+lvl*2.6+2.5, zc+3.0, M2, top=(k, Z0))
+            for ribz in np.arange(zc-2.7, zc+3.0, .6): box(g, 'metal', 31.45, y+lvl*2.6+.1, ribz, 31.5, y+lvl*2.6+2.4, ribz+.08, M2)
+    box(g, 'cont4', 36.2, y, 14.0, 38.8, y+2.5, 20.0, M2, top=('cont4', Z0)); box(g, 'cont2', 36.2, y, 24.0, 38.8, y+2.5, 30.0, M2, top=('cont2', Z0))
+    for fz_ in np.arange(8.0, 38.0, 2.0): box(g, 'fence', 39.4, y, fz_, 39.5, y+2.2, fz_+.08, M2)
+    box(g, 'fence', 39.4, y+2.0, 8.0, 39.5, y+2.1, 38.0, M2)
+    g.lights.append(dict(pos=[35.0, y+7.0, 22.0], color=[.9, .95, 1.0], intensity=60.0, range=18.0, kind='lamp')); cyl(g, 'metal', 35.0, 22.0, .1, y, y+7.0, 6)   # flood light mast
+    g.signs = []
+    return g
+
+def build_p(seed):                                                  # Torre de Radio: 62 m steel lattice mast, equipment shed, dish, fence
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
+    g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0); g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0)
+    colmat(g, 'steel', [.7, .72, .75], .4, .8); colmat(g, 'steelr', [.8, .15, .1], .4, .7); colmat(g, 'shed', [.55, .56, .58], .7); colmat(g, 'fence', [.25, .27, .3], .5, .7); colmat(g, 'dish', [.88, .9, .92], .3, .4); colmat(g, 'grass', [.22, .34, .16], .95)
+    y = H; cx, cz = 22.5, 22.5
+    box(g, 'grass', 8.0, y, 8.0, 37.0, y+.05, 37.0, M2, top=('grass', lambda a, b: (a/3, b/3))); box(g, 'concrete', cx-6.0, y+.05, cz-6.0, cx+6.0, y+.6, cz+6.0, T4, top=('concrete', lambda a, b: (a/4, b/4)))
+    y += .6; Hh = 48.0; b0, b1 = 4.2, 1.0; nb = 8
+    def leg(i, h): s = [(-1, -1), (1, -1), (1, 1), (-1, 1)][i]; t = h/Hh; w = b0+(b1-b0)*t; return np.array([cx+s[0]*w, y+h, cz+s[1]*w])
+    for i in range(4): beam(g, 'steelr' if i % 2 else 'steel', leg(i, 0), leg(i, Hh), .22)
+    for k in range(nb+1):
+        h = Hh*k/nb
+        for i in range(4):
+            if k % 2 == 0 or k == nb: beam(g, 'steel', leg(i, h), leg((i+1) % 4, h), .07)
+            if k < nb: beam(g, 'steel', leg(i, h), leg((i+1) % 4, Hh*(k+1)/nb), .05); beam(g, 'steel', leg((i+1) % 4, h), leg(i, Hh*(k+1)/nb), .05)
+    beam(g, 'steelr', (cx, y+Hh, cz), (cx, y+Hh+14.0, cz), .15)                                                                      # mast above the lattice
+    for k, h in enumerate((14.0, 28.0)): box(g, 'steel', cx-2.4+k*0, y+h, cz-2.4, cx+2.4, y+h+.12, cz+2.4, M2, top=('steel', Z0))   # service platforms
+    for (dx, dz, hh_) in ((1.6, 0, 33.0), (-1.6, 0, 33.0), (0, 1.6, 38.0)): cyl(g, 'dish', cx+dx*1.8, cz+dz*1.8, .8, y+hh_, y+hh_+.25, 12, top='dish')   # dishes on the upper section
+    g.lights.append(dict(pos=[cx, y+Hh+14.4, cz], color=[1.0, .1, .1], intensity=18.0, range=9.0, kind='beacon')); g.lights.append(dict(pos=[cx, y+Hh*.55, cz], color=[1.0, .15, .1], intensity=10.0, range=7.0, kind='beacon'))
+    box(g, 'shed', 28.5, y, 12.0, 34.5, y+2.8, 17.0, M2, top=('shed', Z0)); box(g, 'steel', 33.0, y, 13.0, 33.1, y+2.0, 14.2, M2)                                    # equipment shed
+    for fx in np.arange(10.0, 36.0, 2.0):
+        for (px, pz, ax) in ((fx, 10.0, 0), (fx, 35.0, 0), (10.0, fx, 1), (35.0, fx, 1)): box(g, 'fence', px, y-.6, pz, px+.08, y+1.8, pz+.08, M2)
+    for (a_, b_, c_, d_) in ((10.0, 10.0, 35.0, 10.08), (10.0, 35.0, 35.0, 35.08), (10.0, 10.0, 10.08, 35.0), (34.92, 10.0, 35.0, 35.0)): box(g, 'fence', a_, y+1.5, b_, c_, y+1.58, d_, M2)
+    g.signs = []
+    return g
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212), ('m', build_m, 1313), ('n', build_n, 1414)):
+    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212), ('m', build_m, 1313), ('n', build_n, 1414), ('o', build_o, 1515), ('p', build_p, 1616)):
         g = fn(seed); g.signs = getattr(g, 'signs', []); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+f'block_{v}.signs.json', 'w'))
         print(v, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

@@ -25,13 +25,35 @@ def P(name): return WORLD[JOINTS[JIDX[name]]][:3, 3].copy()
 
 # ---- textures -------------------------------------------------------------------------------------------------------------------------------
 S = 4
+from PIL import ImageFont
+def font(sz, bold=True):
+    for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'):
+        if os.path.exists(p): return ImageFont.truetype(p, sz)
+    return ImageFont.load_default()
+def vignette(im, edge=.22):
+    """multiply the image by an edge-darkening mask (cheap ambient occlusion at the block borders) + a soft top-to-bottom light"""
+    w, h = im.size; yy, xx = np.mgrid[0:h, 0:w]; dx = np.minimum(xx, w-1-xx)/(w/2.0); dy = np.minimum(yy, h-1-yy)/(h/2.0); d = np.minimum(dx, dy)
+    m = 1.0-edge*np.clip(1.0-d*6.0, 0, 1)**2; m = m*(1.04-.08*yy/h); a = np.asarray(im.convert('RGB'), np.float32)*m[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+def shaded_png(col, w=32, h=64, edge=.22, band=None, seed=1, noise=2.5, folds=0):
+    rng = np.random.default_rng(seed); a = np.ones((h, w, 3), np.float32)*np.array(col, np.float32)+rng.normal(0, noise, (h, w, 1))
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+    for k in range(folds): y = int(h*(.3+.15*k)); d.line([(2, y), (w-3, y+3)], fill=tuple(max(0, int(c*.8)) for c in col), width=1)
+    if band: y0, y1, bc = band; d.rectangle([0, int(h*y0), w, int(h*y1)], fill=bc)
+    im = vignette(im, edge); b = io.BytesIO(); im.save(b, 'PNG'); return b.getvalue()
 def canvas(w, h, col): im = Image.new('RGB', (w*S, h*S), col); return im, ImageDraw.Draw(im)
 def done(im, w, h): im = im.resize((w, h), Image.LANCZOS); b = io.BytesIO(); im.save(b, 'PNG'); return b.getvalue()
 def face_png(kind, skin):
     w = h = 128; im, d = canvas(w, h, skin); k = S
     def ell(x0, y0, x1, y1, col): d.ellipse([x0*k, y0*k, x1*k, y1*k], fill=col)
     def rect(x0, y0, x1, y1, col, r=0): d.rounded_rectangle([x0*k, y0*k, x1*k, y1*k], radius=r*k, fill=col)
-    if kind == 'ghoul':                                                         # white half mask with stitched grin + one red eye
+    if kind == 'player':                                                         # player look: one eye visible, the other hidden by the fringe
+        ell(22, 54, 54, 84, (250, 250, 250)); ell(32, 58, 48, 82, (28, 24, 26)); ell(36, 62, 42, 69, (255, 255, 255)); d.arc([20*k, 40*k, 58*k, 60*k], 190, 350, fill=(35, 28, 30), width=3*k)
+        d.line([(50*k, 112*k), (80*k, 114*k)], fill=(150, 90, 85), width=3*k)
+        hair = (18, 16, 20); d.polygon([(0, 0), (128*k, 0), (128*k, 40*k), (110*k, 52*k), (96*k, 34*k), (84*k, 66*k), (70*k, 44*k), (62*k, 90*k), (74*k, 128*k), (128*k, 128*k), (128*k, 40*k), (0, 40*k)], fill=hair)
+        d.polygon([(0, 0), (128*k, 0), (128*k, 30*k), (96*k, 24*k), (60*k, 36*k), (30*k, 22*k), (0, 34*k)], fill=hair)
+        for x in range(8, 128, 14): d.line([(x*k, 2*k), (x*k+5*k, 30*k)], fill=(44, 40, 48), width=k)
+    elif kind == 'ghoul':                                                       # white half mask with stitched grin + one red eye
         rect(14, 62, 114, 124, (238, 238, 236), 10); rect(14, 62, 114, 70, (205, 205, 200))
         d.line([(24*k, 96*k), (104*k, 96*k)], fill=(40, 40, 40), width=3*k)
         for x in range(28, 104, 10): d.line([(x*k, 84*k), (x*k, 110*k)], fill=(40, 40, 40), width=2*k)
@@ -45,18 +67,23 @@ def face_png(kind, skin):
         d.arc([34*k, 70*k, 94*k, 108*k], 20, 160, fill=(120, 40, 40), width=4*k); ell(22, 74, 36, 86, (240, 150, 140)); ell(92, 74, 106, 86, (240, 150, 140))
     return done(im, w, h)
 def torso_png(kind, shirt):
-    w, h = 128, 192; im, d = canvas(w, h, shirt); k = S
+    w, h = 128, 160; im, d = canvas(w, h, shirt); k = S
     if kind == 'ccg':                                                           # dark suit, white shirt V, red tie, lapels
         d.polygon([(34*k, 0), (94*k, 0), (64*k, 74*k)], fill=(240, 240, 240)); d.polygon([(34*k, 0), (14*k, 0), (62*k, 96*k), (64*k, 74*k)], fill=(20, 22, 30)); d.polygon([(94*k, 0), (114*k, 0), (66*k, 96*k), (64*k, 74*k)], fill=(20, 22, 30))
         d.polygon([(58*k, 14*k), (70*k, 14*k), (72*k, 30*k), (64*k, 34*k), (56*k, 30*k)], fill=(170, 20, 30)); d.polygon([(56*k, 30*k), (72*k, 30*k), (76*k, 120*k), (64*k, 130*k), (52*k, 120*k)], fill=(170, 20, 30))
         for y in (110, 140): d.ellipse([60*k, y*k, 68*k, (y+8)*k], fill=(200, 180, 60))
+    elif kind == 'player':                                                      # black tee, own print: red eye emblem + words (the torso block is ~0.46 x 0.55, texture is 128 x 160)
+        d.text((64*k, 20*k), 'NIGHT', font=font(15*k), fill=(225, 225, 230), anchor='mm'); d.text((64*k, 122*k), 'HUNTER', font=font(15*k), fill=(225, 225, 230), anchor='mm')
+        d.ellipse([34*k, 36*k, 94*k, 100*k], fill=(18, 18, 22), outline=(200, 30, 40), width=3*k); d.ellipse([46*k, 50*k, 82*k, 86*k], fill=(200, 25, 35)); d.ellipse([58*k, 52*k, 70*k, 84*k], fill=(10, 10, 12)); d.ellipse([52*k, 56*k, 59*k, 63*k], fill=(255, 150, 150))
+        for x in (30, 50, 78, 98): d.line([(x*k, 100*k), ((x+3)*k, 112*k)], fill=(160, 20, 28), width=2*k)
+        d.rectangle([0, 148*k, 128*k, 160*k], fill=(14, 14, 18)); d.rectangle([54*k, 150*k, 74*k, 158*k], outline=(150, 150, 156), width=k)   # belt + buckle
     elif kind == 'ghoul':                                                       # black hoodie: pocket + hood strings + small red emblem (own design)
         d.rounded_rectangle([20*k, 118*k, 108*k, 170*k], radius=6*k, outline=(60, 60, 66), width=3*k)
         for x in (50, 78): d.line([(x*k, 0), (x*k, 60*k)], fill=(200, 200, 205), width=3*k)
         d.polygon([(64*k, 74*k), (76*k, 90*k), (64*k, 106*k), (52*k, 90*k)], outline=(210, 30, 40), width=3*k); d.line([(64*k, 70*k), (64*k, 110*k)], fill=(210, 30, 40), width=3*k)
     else:
         d.rectangle([0, 80*k, w*k, 96*k], fill=tuple(max(0, c-35) for c in shirt)); d.rounded_rectangle([40*k, 0, 88*k, 16*k], radius=8*k, fill=(235, 220, 200))
-    return done(im, w, h)
+    out = Image.open(io.BytesIO(done(im, w, h))); out = vignette(out, .16); b = io.BytesIO(); out.save(b, 'PNG'); return b.getvalue()
 
 # ---- geometry -------------------------------------------------------------------------------------------------------------------------------
 class Mesh:
@@ -67,7 +94,7 @@ class Mesh:
     def quad(s, key, pts, uvs, joint):
         Pm = s.prims[key]; p = np.array(pts, np.float32); n = np.cross(p[1]-p[0], p[3]-p[0]); n /= max(np.linalg.norm(n), 1e-9); b = len(Pm['p'])
         Pm['p'] += [list(x) for x in p]; Pm['n'] += [list(n)]*4; Pm['uv'] += [list(u) for u in uvs]; Pm['j'] += [joint]*4; Pm['i'] += [b, b+1, b+2, b, b+2, b+3]
-def obox(m, center, yax, size, joint, mats, zhint=(0, 0, 1)):
+def obox(m, center, yax, size, joint, mats, zhint=(0, 0, 1), uv=None):
     """oriented box: local y along `yax`; size (sx, sy, sz); mats = dict face->key for faces '+z','-z','+x','-x','+y','-y' (default 'skin')"""
     y = np.array(yax, float); y /= np.linalg.norm(y); z = np.array(zhint, float); x = np.cross(y, z)
     if np.linalg.norm(x) < 1e-6: x = np.cross(y, (1, 0, 0))
@@ -77,32 +104,42 @@ def obox(m, center, yax, size, joint, mats, zhint=(0, 0, 1)):
          '+x': ([v(1, -1, 1), v(1, -1, -1), v(1, 1, -1), v(1, 1, 1)]), '-x': ([v(-1, -1, -1), v(-1, -1, 1), v(-1, 1, 1), v(-1, 1, -1)]),
          '+y': ([v(-1, 1, 1), v(1, 1, 1), v(1, 1, -1), v(-1, 1, -1)]), '-y': ([v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1)])}
     for f, pts in F.items():
-        key = mats.get(f, mats.get('*', 'skin')); m.quad(key, pts, [(0, 0), (1, 0), (1, 1), (0, 1)], joint)
+        key = mats.get(f, mats.get('*', 'skin')); m.quad(key, pts, (uv or {}).get(f, [(0, 0), (1, 0), (1, 1), (0, 1)]), joint)
 def limb(m, a, b, w, d, joint, key, overlap=.01):
     a = P(a); b = P(b); ax = b-a; L = np.linalg.norm(ax); obox(m, (a+b)/2, ax, (w, L+overlap*2, d), JIDX[joint], {'*': key})
 
 def build(var):
-    skin = var['skin']; m = Mesh()
-    m.mat('skin', skin); m.mat('shirt', var['shirt']); m.mat('sleeve', var['sleeve']); m.mat('pants', var['pants']); m.mat('shoes', var['shoes']); m.mat('hair', var['hair'])
-    m.mat('face', (1, 1, 1), 'face.png'); m.mat('torsofront', (1, 1, 1), 'torso.png'); m.png['face.png'] = face_png(var['face'], tuple(int(c*255) for c in skin)); m.png['torso.png'] = torso_png(var['torso'], tuple(int(c*255) for c in var['shirt']))
+    m = Mesh(); c255 = lambda c: tuple(int(x*255) for x in c)
+    def tmat(key, col, w=32, h=64, **kw):                                    # every body part gets a small shaded texture (edge occlusion, grain) instead of a flat colour
+        m.mat(key, (1, 1, 1), key+'.png'); m.png[key+'.png'] = shaded_png(c255(col), w, h, **kw)
+    skin = var['skin']; tmat('skin', skin, edge=.18, seed=2); tmat('shirt', var['shirt'], 64, 64, seed=3, folds=2); tmat('sleeve', var['sleeve'], 32, 64, seed=4, band=(.86, 1.0, tuple(int(c*255*.8) for c in var['sleeve'])))
+    tmat('pants', var['pants'], 32, 64, seed=5, folds=2); tmat('shoes', var['shoes'], 32, 32, seed=6, band=(.78, 1.0, (235, 235, 238))); tmat('hair', var['hair'], 32, 64, seed=7, edge=.1, noise=5)
+    m.mat('face', (1, 1, 1), 'face.png'); m.mat('torsofront', (1, 1, 1), 'torso.png'); m.png['face.png'] = face_png(var['face'], c255(skin)); m.png['torso.png'] = torso_png(var['torso'], c255(var['shirt']))
     hip = P('Hips'); neck = P('Neck'); sp = P('Spine'); head = P('Head')
-    # torso (pelvis + chest); the chest's front face carries the torso texture
-    obox(m, (0, (hip[1]-.05+sp[1])/2, hip[2]), (0, 1, 0), (.38, sp[1]-hip[1]+.05, .22), JIDX['Hips'], {'*': 'pants' if var.get('pelvis_pants', True) else 'shirt'})
-    top = neck[1]+.02; cy = (sp[1]+top)/2; ch = top-sp[1]
-    obox(m, (0, cy, hip[2]), (0, 1, 0), (.46, ch, .25), JIDX['Spine2'], {'*': 'shirt', '+z': 'torsofront'})
+    # torso: one printed front across two blocks (pelvis block below, chest block above) so the waist can still twist; texture split at v = .6
+    low = hip[1]-.05; top = neck[1]+.02; mid = sp[1]; split = (top-mid)/(top-low)
+    fv = lambda t0, t1: [(0, 1-t1), (1, 1-t1), (1, 1-t0), (0, 1-t0)]    # image rows t0 (top) .. t1 (bottom) -> uvs (flipped again when written)
+    obox(m, (0, (low+mid)/2, hip[2]), (0, 1, 0), (.46, mid-low, .25), JIDX['Hips'], {'*': 'shirt', '+z': 'torsofront'}, uv={'+z': fv(split, 1.0)})
+    obox(m, (0, (mid+top)/2, hip[2]), (0, 1, 0), (.46, top-mid, .25), JIDX['Spine2'], {'*': 'shirt', '+z': 'torsofront'}, uv={'+z': fv(0.0, split)})
     # head: cube + face texture quad on the front + hair
     hs = .32; hc = head+np.array([0, .125, 0]); obox(m, hc, (0, 1, 0), (hs, hs, hs), JIDX['Head'], {'*': 'skin'})
-    f = hs*.5+.0015; fs = hs*.5*.98; m.quad('face', [hc+(-fs, -fs, f), hc+(fs, -fs, f), hc+(fs, fs, f), hc+(-fs, fs, f)] if False else [(hc[0]-fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]+fs, hc[2]+f), (hc[0]-fs, hc[1]+fs, hc[2]+f)], [(0, 0), (1, 0), (1, 1), (0, 1)], JIDX['Head'])
-    hh = var.get('hair_style', 'short'); obox(m, hc+np.array([0, hs/2+.02, -.01]), (0, 1, 0), (hs+.02, .07, hs+.03), JIDX['Head'], {'*': 'hair'})
-    obox(m, hc+np.array([0, .03, -hs/2-.012]), (0, 1, 0), (hs+.02, hs*.75, .03), JIDX['Head'], {'*': 'hair'})
-    if hh == 'long': obox(m, hc+np.array([0, -.1, -hs/2-.02]), (0, 1, 0), (hs+.04, hs*1.3, .045), JIDX['Head'], {'*': 'hair'})
-    if hh == 'tuft': obox(m, hc+np.array([.03, hs/2+.09, .02]), (0, 1, 0), (.1, .1, .1), JIDX['Head'], {'*': 'hair'})
-    # arms
+    f = hs*.5+.0015; fs = hs*.5*.98; m.quad('face', [(hc[0]-fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]+fs, hc[2]+f), (hc[0]-fs, hc[1]+fs, hc[2]+f)], [(0, 0), (1, 0), (1, 1), (0, 1)], JIDX['Head'])
+    hh = var.get('hair_style', 'short'); H = JIDX['Head']; hz = hc[2]; X = lambda dx, dy, dz: hc+np.array([dx, dy, dz])
+    obox(m, X(0, hs/2+.02, -.01), (0, 1, 0), (hs+.03, .075, hs+.04), H, {'*': 'hair'})                       # cap
+    obox(m, X(0, .03, -hs/2-.012), (0, 1, 0), (hs+.03, hs*.8, .035), H, {'*': 'hair'})                         # back of the head
+    if hh == 'long': obox(m, X(0, -.1, -hs/2-.02), (0, 1, 0), (hs+.04, hs*1.3, .045), H, {'*': 'hair'})
+    if hh == 'tuft': obox(m, X(.03, hs/2+.09, .02), (0, 1, 0), (.1, .1, .1), H, {'*': 'hair'})
+    if hh == 'long_fringe':                                                                                     # the player's look: long black hair, curtains, fringe over one eye
+        obox(m, X(0, -.13, -hs/2-.03), (0, 1, 0), (hs+.07, hs*1.55, .06), H, {'*': 'hair'}); obox(m, X(0, -.19, -hs/2-.07), (0, 1, 0), (hs+.02, hs*1.1, .05), H, {'*': 'hair'})   # layered back
+        for sx in (-1, 1): obox(m, X(sx*(hs/2+.026), -.05, -.02), (0, 1, 0), (.05, .30, hs*.85), H, {'*': 'hair'})                                              # side curtains
+        obox(m, X(0, hs/2-.03, hs/2+.02), (0, 1, 0), (hs+.03, .07, .04), H, {'*': 'hair'})                                                                         # forehead band
+        obox(m, X(-.075, .045, hs/2+.02), (.22, 1, 0), (.12, .17, .03), H, {'*': 'hair'}); obox(m, X(-.015, .06, hs/2+.026), (-.2, 1, 0), (.09, .15, .03), H, {'*': 'hair'}); obox(m, X(.075, .095, hs/2+.02), (.3, 1, 0), (.07, .1, .03), H, {'*': 'hair'})   # fringe
+    # arms / legs: thicker than before, closer to Roblox's R15 proportions
     for side in ('Left', 'Right'):
-        limb(m, side+'Arm', side+'ForeArm', .14, .14, side+'Arm', 'sleeve'); limb(m, side+'ForeArm', side+'Hand', .125, .125, side+'ForeArm', var.get('forearm', 'sleeve'))
-        h = P(side+'Hand'); d = h-P(side+'ForeArm'); d /= np.linalg.norm(d); obox(m, h+d*.04, d, (.1, .11, .11), JIDX[side+'Hand'], {'*': 'skin'})
-        limb(m, side+'UpLeg', side+'Leg', .19, .19, side+'UpLeg', 'pants'); limb(m, side+'Leg', side+'Foot', .165, .165, side+'Leg', 'pants')
-        ft = P(side+'Foot'); tb = P(side+'ToeBase'); obox(m, (ft[0], ft[1]-.045, ft[2]+.05), (0, 1, 0), (.16, .1, .3), JIDX[side+'Foot'], {'*': 'shoes'})
+        limb(m, side+'Arm', side+'ForeArm', .17, .17, side+'Arm', 'sleeve'); limb(m, side+'ForeArm', side+'Hand', .15, .15, side+'ForeArm', var.get('forearm', 'sleeve'))
+        h = P(side+'Hand'); d = h-P(side+'ForeArm'); d /= np.linalg.norm(d); obox(m, h+d*.045, d, (.12, .13, .13), JIDX[side+'Hand'], {'*': 'skin'})
+        limb(m, side+'UpLeg', side+'Leg', .21, .21, side+'UpLeg', 'pants'); limb(m, side+'Leg', side+'Foot', .185, .185, side+'Leg', 'pants')
+        ft = P(side+'Foot'); obox(m, (ft[0], ft[1]-.045, ft[2]+.05), (0, 1, 0), (.185, .11, .32), JIDX[side+'Foot'], {'*': 'shoes'})
     return m
 
 def write(m, path):
@@ -141,7 +178,7 @@ def write(m, path):
 
 C = lambda r, g, b: (r/255, g/255, b/255)
 VARS = {
- 'Block_Ghoul': dict(skin=C(240, 205, 175), shirt=C(26, 26, 30), sleeve=C(26, 26, 30), pants=C(34, 34, 44), shoes=C(15, 15, 18), hair=C(210, 210, 220), face='ghoul', torso='ghoul', hair_style='tuft'),
+ 'Block_Ghoul': dict(skin=C(236, 222, 190), shirt=C(22, 22, 26), sleeve=C(22, 22, 26), pants=C(16, 16, 20), shoes=C(20, 20, 24), hair=C(18, 16, 20), face='player', torso='player', hair_style='long_fringe', forearm='skin'),
  'Block_CCG': dict(skin=C(235, 200, 170), shirt=C(26, 30, 44), sleeve=C(26, 30, 44), pants=C(26, 30, 44), shoes=C(14, 14, 16), hair=C(20, 18, 22), face='ccg', torso='ccg', hair_style='short'),
  'Block_Civil': dict(skin=C(245, 210, 180), shirt=C(52, 110, 190), sleeve=C(52, 110, 190), pants=C(190, 170, 130), shoes=C(70, 50, 40), hair=C(90, 55, 30), face='civil', torso='civil', hair_style='short', forearm='skin'),
  'Block_Civil2': dict(skin=C(210, 160, 125), shirt=C(200, 70, 80), sleeve=C(200, 70, 80), pants=C(60, 60, 80), shoes=C(240, 240, 240), hair=C(30, 20, 18), face='civil', torso='civil', hair_style='long', forearm='skin'),

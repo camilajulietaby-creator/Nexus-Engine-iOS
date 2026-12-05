@@ -14,7 +14,7 @@ static Json cok(){ Json j=Json::object(); j.set("ok",true); return j; }
 static const float kAggro=14.f, kReach=1.9f, kChase=3.2f, kFlee=2.4f, kFoeHit=8.f, kFoeCd=1.6f, kMelee=2.4f, kBase=12.f;
 
 ObjectId Editor::spawnFoe(bool civilian,const Vec3& pos,std::string* err){
-  std::string e; ObjectId id=importBundledCharacter("Ixa.glb",&e); if(!id){ if(err)*err=e; return 0; }
+  std::string e; ObjectId id=importBundledCharacter(civilian?((foeCounter_%2)?"Block_Civil.glb":"Block_Civil2.glb"):"Block_CCG.glb",&e); if(!id){ if(err)*err=e; return 0; }
   rename(id,(civilian?"Civil ":"Enemigo Investigador ")+std::to_string(++foeCounter_)); Transform t; t.position=pos; w_.setLocal(id,t); return id; }
 
 static Vec3 fwd(float h){ return {-std::sin(h),0.f,-std::cos(h)}; }

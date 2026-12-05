@@ -618,6 +618,7 @@ static void testCityBlocks(){
       g.stop(); }
 
     { std::printf("editor: abilities\n"); g.perform("hud.faction",J("{\"value\":\"ghoul\"}")); CHECK(g.play()&&g.playerActive()); for(int i=0;i<60;i++) g.simulate(1.f/60.f); const Editor::HudStats& h=g.hudStats();
+      { ObjectId pj=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->name=="Jugador") pj=i; } CHECK(pj!=0&&g.animationSystem().animator(pj)!=nullptr&&g.foes().size()==6&&g.animationSystem().animator(g.foes()[0].id)!=nullptr); }   // blocky characters on the Mixamo skeleton animate
       auto place=[&](size_t idx,float dist){ Vec3 p=g.playerFeet(); Vec3 fw{-std::sin(g.playerHeading()),0.f,-std::cos(g.playerHeading())}; Transform t; t.position={p.x+fw.x*dist,p.y,p.z+fw.z*dist}; gw.setLocal(g.foes()[idx].id,t); };
       for(size_t k=1;k<6;k++){ Transform t; t.position={500.f+(float)k*5.f,0.f,500.f}; gw.setLocal(g.foes()[k].id,t); }
       place(0,1.5f); g.simulate(1.f/60.f); const float hp0=g.foes()[0].hp; Json a1=g.perform("combat.ability",J("{\"slot\":1}")); CHECK(a1["ok"].asBool()&&a1["hits"].asInt()==1&&hp0-g.foes()[0].hp>20.f);   // heavy hit = 2.2 x

@@ -40,11 +40,11 @@ bool Editor::buildGhoulWard(std::string* err){
   struct M{ const char* name; float x,z; }; static const M marks[]={{"Distrito 20 - Zona de caza (ghouls)",67.5f,112.5f},{"Base de investigadores (CCG-like)",157.5f,22.5f},{"Cafe refugio (zona segura)",67.5f,157.5f},{"Mercado negro",67.5f,202.5f},{"Spawn de civiles",112.5f,112.5f}};
   for(const M& m:marks){ ObjectId o=w_.create(m.name); Transform t; t.position={m.x,1.f,m.z}; w_.setLocal(o,t); }
   { ObjectId env=w_.create("Ambiente (hora del dia)"); std::string ee; if(addEnvironment(env,&ee)){ setProperty(env,"Environment","timeOfDay",Json(21.5f),&ee); setProperty(env,"Environment","dayLengthMinutes",Json(0.f),&ee); } }   // the ward starts at night (change it in the HUD tab)
-  ObjectId hero=importBundledCharacter("Ixa.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
+  ObjectId hero=importBundledCharacter("Block_Ghoul.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
   for(const Vec3& fp:{Vec3{112.5f,.25f,96.f},Vec3{96.f,.25f,112.5f},Vec3{129.f,.25f,112.5f}}){ if(!spawnFoe(false,fp,&e)){ endGroup(); return fail("enemy: "+e); } }   // investigators that hunt you
   for(const Vec3& fp:{Vec3{100.f,.25f,126.f},Vec3{126.f,.25f,126.f},Vec3{112.5f,.25f,132.f}}){ if(!spawnFoe(true,fp,&e)){ endGroup(); return fail("civilian: "+e); } }   // civilians (food, yen)
   { std::string fe; if(!addFxModels(&fe)){ endGroup(); return fail("effects: "+fe); } }   // hidden weapon-effect objects ("FX ...")
-  Transform th; th.position={112.5f,.5f,126.f}; w_.setLocal(hero,th); rename(hero,"Heroe");
+  Transform th; th.position={112.5f,.5f,126.f}; w_.setLocal(hero,th); rename(hero,"Jugador");
   endGroup(); return saveScene("Scenes/GhoulWard.nxscene",err); }
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };

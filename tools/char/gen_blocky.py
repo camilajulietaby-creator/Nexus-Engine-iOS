@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Blocky (Roblox-style, own design) characters on the Mixamo skeleton of assets/models/Ixa.glb, so every animation of the library retargets unchanged.
+   Each body part is a box rigidly skinned to one bone. Eyes / mouth / mask / tie are TEXTURES (PNG drawn with PIL), never geometry.
+   Output: assets/models/Block_{Ghoul,CCG,Civil,Civil2}.glb. Needs numpy + PIL. The skeleton nodes are copied from Ixa.glb (rest pose included)."""
+import json, os, struct, io, math
+import numpy as np
+from PIL import Image, ImageDraw
+HERE = os.path.dirname(os.path.abspath(__file__)); MODELS = os.path.join(HERE, '..', '..', 'assets', 'models') + os.sep
+
+def read_glb(path):
+    d = open(path, 'rb').read(); l = struct.unpack('<I', d[12:16])[0]; return json.loads(d[20:20+l])
+SRC = read_glb(MODELS+'Ixa.glb'); NODES = SRC['nodes']; JOINTS = SRC['skins'][0]['joints']; NAME = {i: n['name'] for i, n in enumerate(NODES)}
+JIDX = {NODES[j]['name'].replace('mixamorig:', ''): k for k, j in enumerate(JOINTS)}
+
+def qmat(q):
+    x, y, z, w = q; return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+def local(n):
+    M = np.eye(4); s = n.get('scale', [1, 1, 1]); M[:3, :3] = qmat(n.get('rotation', [0, 0, 0, 1])) @ np.diag(s); M[:3, 3] = n.get('translation', [0, 0, 0]); return M
+WORLD = {}
+def walk(i, P):
+    WORLD[i] = P @ local(NODES[i])
+    for c in NODES[i].get('children', []): walk(c, WORLD[i])
+ROOT = SRC['scenes'][0]['nodes'][0]; walk(ROOT, np.eye(4))
+def P(name): return WORLD[JOINTS[JIDX[name]]][:3, 3].copy()
+
+# ---- textures -------------------------------------------------------------------------------------------------------------------------------
+S = 4
+def canvas(w, h, col): im = Image.new('RGB', (w*S, h*S), col); return im, ImageDraw.Draw(im)
+def done(im, w, h): im = im.resize((w, h), Image.LANCZOS); b = io.BytesIO(); im.save(b, 'PNG'); return b.getvalue()
+def face_png(kind, skin):
+    w = h = 128; im, d = canvas(w, h, skin); k = S
+    def ell(x0, y0, x1, y1, col): d.ellipse([x0*k, y0*k, x1*k, y1*k], fill=col)
+    def rect(x0, y0, x1, y1, col, r=0): d.rounded_rectangle([x0*k, y0*k, x1*k, y1*k], radius=r*k, fill=col)
+    if kind == 'ghoul':                                                         # white half mask with stitched grin + one red eye
+        rect(14, 62, 114, 124, (238, 238, 236), 10); rect(14, 62, 114, 70, (205, 205, 200))
+        d.line([(24*k, 96*k), (104*k, 96*k)], fill=(40, 40, 40), width=3*k)
+        for x in range(28, 104, 10): d.line([(x*k, 84*k), (x*k, 110*k)], fill=(40, 40, 40), width=2*k)
+        ell(26, 34, 52, 58, (255, 255, 255)); ell(34, 38, 46, 56, (20, 20, 22)); ell(76, 34, 102, 58, (20, 8, 8)); ell(84, 38, 96, 56, (220, 20, 30)); ell(88, 42, 93, 49, (255, 120, 120))
+        rect(24, 26, 54, 31, (35, 25, 30), 2); rect(74, 24, 104, 29, (35, 25, 30), 2)
+    elif kind == 'ccg':                                                         # serious investigator
+        ell(26, 40, 52, 64, (255, 255, 255)); ell(76, 40, 102, 64, (255, 255, 255)); ell(34, 44, 48, 62, (40, 55, 80)); ell(84, 44, 98, 62, (40, 55, 80)); ell(38, 48, 44, 56, (10, 10, 14)); ell(88, 48, 94, 56, (10, 10, 14))
+        rect(22, 30, 56, 36, (30, 25, 25), 2); rect(72, 30, 106, 36, (30, 25, 25), 2); rect(44, 94, 84, 99, (150, 80, 75), 2)
+    else:                                                                       # civilian: friendly
+        ell(30, 44, 50, 66, (255, 255, 255)); ell(78, 44, 98, 66, (255, 255, 255)); ell(36, 48, 48, 64, (25, 20, 20)); ell(84, 48, 96, 64, (25, 20, 20)); ell(40, 51, 45, 56, (255, 255, 255)); ell(88, 51, 93, 56, (255, 255, 255))
+        d.arc([34*k, 70*k, 94*k, 108*k], 20, 160, fill=(120, 40, 40), width=4*k); ell(22, 74, 36, 86, (240, 150, 140)); ell(92, 74, 106, 86, (240, 150, 140))
+    return done(im, w, h)
+def torso_png(kind, shirt):
+    w, h = 128, 192; im, d = canvas(w, h, shirt); k = S
+    if kind == 'ccg':                                                           # dark suit, white shirt V, red tie, lapels
+        d.polygon([(34*k, 0), (94*k, 0), (64*k, 74*k)], fill=(240, 240, 240)); d.polygon([(34*k, 0), (14*k, 0), (62*k, 96*k), (64*k, 74*k)], fill=(20, 22, 30)); d.polygon([(94*k, 0), (114*k, 0), (66*k, 96*k), (64*k, 74*k)], fill=(20, 22, 30))
+        d.polygon([(58*k, 14*k), (70*k, 14*k), (72*k, 30*k), (64*k, 34*k), (56*k, 30*k)], fill=(170, 20, 30)); d.polygon([(56*k, 30*k), (72*k, 30*k), (76*k, 120*k), (64*k, 130*k), (52*k, 120*k)], fill=(170, 20, 30))
+        for y in (110, 140): d.ellipse([60*k, y*k, 68*k, (y+8)*k], fill=(200, 180, 60))
+    elif kind == 'ghoul':                                                       # black hoodie: pocket + hood strings + small red emblem (own design)
+        d.rounded_rectangle([20*k, 118*k, 108*k, 170*k], radius=6*k, outline=(60, 60, 66), width=3*k)
+        for x in (50, 78): d.line([(x*k, 0), (x*k, 60*k)], fill=(200, 200, 205), width=3*k)
+        d.polygon([(64*k, 74*k), (76*k, 90*k), (64*k, 106*k), (52*k, 90*k)], outline=(210, 30, 40), width=3*k); d.line([(64*k, 70*k), (64*k, 110*k)], fill=(210, 30, 40), width=3*k)
+    else:
+        d.rectangle([0, 80*k, w*k, 96*k], fill=tuple(max(0, c-35) for c in shirt)); d.rounded_rectangle([40*k, 0, 88*k, 16*k], radius=8*k, fill=(235, 220, 200))
+    return done(im, w, h)
+
+# ---- geometry -------------------------------------------------------------------------------------------------------------------------------
+class Mesh:
+    def __init__(s): s.mats = []; s.prims = {}; s.png = {}
+    def mat(s, key, color, tex=None): 
+        if key not in s.prims: s.mats.append((key, color, tex)); s.prims[key] = dict(p=[], n=[], uv=[], j=[], i=[])
+        return s.prims[key]
+    def quad(s, key, pts, uvs, joint):
+        Pm = s.prims[key]; p = np.array(pts, np.float32); n = np.cross(p[1]-p[0], p[3]-p[0]); n /= max(np.linalg.norm(n), 1e-9); b = len(Pm['p'])
+        Pm['p'] += [list(x) for x in p]; Pm['n'] += [list(n)]*4; Pm['uv'] += [list(u) for u in uvs]; Pm['j'] += [joint]*4; Pm['i'] += [b, b+1, b+2, b, b+2, b+3]
+def obox(m, center, yax, size, joint, mats, zhint=(0, 0, 1)):
+    """oriented box: local y along `yax`; size (sx, sy, sz); mats = dict face->key for faces '+z','-z','+x','-x','+y','-y' (default 'skin')"""
+    y = np.array(yax, float); y /= np.linalg.norm(y); z = np.array(zhint, float); x = np.cross(y, z)
+    if np.linalg.norm(x) < 1e-6: x = np.cross(y, (1, 0, 0))
+    x /= np.linalg.norm(x); z = np.cross(x, y); c = np.array(center, float); hx, hy, hz = [v/2 for v in size]
+    def v(a, b, d): return c + x*a*hx + y*b*hy + z*d*hz
+    F = {'+z': ([v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1)]), '-z': ([v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1)]),
+         '+x': ([v(1, -1, 1), v(1, -1, -1), v(1, 1, -1), v(1, 1, 1)]), '-x': ([v(-1, -1, -1), v(-1, -1, 1), v(-1, 1, 1), v(-1, 1, -1)]),
+         '+y': ([v(-1, 1, 1), v(1, 1, 1), v(1, 1, -1), v(-1, 1, -1)]), '-y': ([v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1)])}
+    for f, pts in F.items():
+        key = mats.get(f, mats.get('*', 'skin')); m.quad(key, pts, [(0, 0), (1, 0), (1, 1), (0, 1)], joint)
+def limb(m, a, b, w, d, joint, key, overlap=.01):
+    a = P(a); b = P(b); ax = b-a; L = np.linalg.norm(ax); obox(m, (a+b)/2, ax, (w, L+overlap*2, d), JIDX[joint], {'*': key})
+
+def build(var):
+    skin = var['skin']; m = Mesh()
+    m.mat('skin', skin); m.mat('shirt', var['shirt']); m.mat('sleeve', var['sleeve']); m.mat('pants', var['pants']); m.mat('shoes', var['shoes']); m.mat('hair', var['hair'])
+    m.mat('face', (1, 1, 1), 'face.png'); m.mat('torsofront', (1, 1, 1), 'torso.png'); m.png['face.png'] = face_png(var['face'], tuple(int(c*255) for c in skin)); m.png['torso.png'] = torso_png(var['torso'], tuple(int(c*255) for c in var['shirt']))
+    hip = P('Hips'); neck = P('Neck'); sp = P('Spine'); head = P('Head')
+    # torso (pelvis + chest); the chest's front face carries the torso texture
+    obox(m, (0, (hip[1]-.05+sp[1])/2, hip[2]), (0, 1, 0), (.38, sp[1]-hip[1]+.05, .22), JIDX['Hips'], {'*': 'pants' if var.get('pelvis_pants', True) else 'shirt'})
+    top = neck[1]+.02; cy = (sp[1]+top)/2; ch = top-sp[1]
+    obox(m, (0, cy, hip[2]), (0, 1, 0), (.46, ch, .25), JIDX['Spine2'], {'*': 'shirt', '+z': 'torsofront'})
+    # head: cube + face texture quad on the front + hair
+    hs = .32; hc = head+np.array([0, .125, 0]); obox(m, hc, (0, 1, 0), (hs, hs, hs), JIDX['Head'], {'*': 'skin'})
+    f = hs*.5+.0015; fs = hs*.5*.98; m.quad('face', [hc+(-fs, -fs, f), hc+(fs, -fs, f), hc+(fs, fs, f), hc+(-fs, fs, f)] if False else [(hc[0]-fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]+fs, hc[2]+f), (hc[0]-fs, hc[1]+fs, hc[2]+f)], [(0, 0), (1, 0), (1, 1), (0, 1)], JIDX['Head'])
+    hh = var.get('hair_style', 'short'); obox(m, hc+np.array([0, hs/2+.02, -.01]), (0, 1, 0), (hs+.02, .07, hs+.03), JIDX['Head'], {'*': 'hair'})
+    obox(m, hc+np.array([0, .03, -hs/2-.012]), (0, 1, 0), (hs+.02, hs*.75, .03), JIDX['Head'], {'*': 'hair'})
+    if hh == 'long': obox(m, hc+np.array([0, -.1, -hs/2-.02]), (0, 1, 0), (hs+.04, hs*1.3, .045), JIDX['Head'], {'*': 'hair'})
+    if hh == 'tuft': obox(m, hc+np.array([.03, hs/2+.09, .02]), (0, 1, 0), (.1, .1, .1), JIDX['Head'], {'*': 'hair'})
+    # arms
+    for side in ('Left', 'Right'):
+        limb(m, side+'Arm', side+'ForeArm', .14, .14, side+'Arm', 'sleeve'); limb(m, side+'ForeArm', side+'Hand', .125, .125, side+'ForeArm', var.get('forearm', 'sleeve'))
+        h = P(side+'Hand'); d = h-P(side+'ForeArm'); d /= np.linalg.norm(d); obox(m, h+d*.04, d, (.1, .11, .11), JIDX[side+'Hand'], {'*': 'skin'})
+        limb(m, side+'UpLeg', side+'Leg', .19, .19, side+'UpLeg', 'pants'); limb(m, side+'Leg', side+'Foot', .165, .165, side+'Leg', 'pants')
+        ft = P(side+'Foot'); tb = P(side+'ToeBase'); obox(m, (ft[0], ft[1]-.045, ft[2]+.05), (0, 1, 0), (.16, .1, .3), JIDX[side+'Foot'], {'*': 'shoes'})
+    return m
+
+def write(m, path):
+    bin_ = bytearray(); views = []; accs = []
+    def add(data, target=None):
+        while len(bin_) % 4: bin_.append(0)
+        v = {'buffer': 0, 'byteOffset': len(bin_), 'byteLength': len(data)}
+        if target: v['target'] = target
+        bin_.extend(data); views.append(v); return len(views)-1
+    def acc(arr, ct, typ, tgt=None, mm=False):
+        dd = {'bufferView': add(arr.tobytes(), tgt), 'componentType': ct, 'count': len(arr), 'type': typ}
+        if mm: dd['min'] = [float(x) for x in arr.min(0)]; dd['max'] = [float(x) for x in arr.max(0)]
+        accs.append(dd); return len(accs)-1
+    images = []; textures = []; materials = []; prims = []; texid = {}
+    for key, color, tex in m.mats:
+        if not m.prims[key]['i']: continue
+        pbr = {'baseColorFactor': list(color)+[1.0], 'metallicFactor': 0.0, 'roughnessFactor': .85}
+        if tex:
+            if tex not in texid: images.append({'bufferView': add(m.png[tex]), 'mimeType': 'image/png', 'name': tex}); textures.append({'source': len(images)-1, 'sampler': 0}); texid[tex] = len(textures)-1
+            pbr['baseColorTexture'] = {'index': texid[tex]}
+        materials.append({'name': key, 'pbrMetallicRoughness': pbr, 'doubleSided': False})
+        Pm = m.prims[key]; pos = np.array(Pm['p'], np.float32); nor = np.array(Pm['n'], np.float32); uv = np.array(Pm['uv'], np.float32); uv[:, 1] = 1-uv[:, 1]
+        jn = np.zeros((len(pos), 4), np.uint16); jn[:, 0] = np.array(Pm['j'], np.uint16); wt = np.zeros((len(pos), 4), np.float32); wt[:, 0] = 1.0
+        prims.append({'attributes': {'POSITION': acc(pos, 5126, 'VEC3', 34962, True), 'NORMAL': acc(nor, 5126, 'VEC3', 34962), 'TEXCOORD_0': acc(uv, 5126, 'VEC2', 34962), 'JOINTS_0': acc(jn, 5123, 'VEC4', 34962), 'WEIGHTS_0': acc(wt, 5126, 'VEC4', 34962)},
+                      'indices': acc(np.array(Pm['i'], np.uint32), 5125, 'SCALAR', 34963), 'material': len(materials)-1})
+    ibm = np.array([np.linalg.inv(WORLD[j]).T.reshape(16) for j in JOINTS], np.float32)       # glTF stores column-major
+    ibm_acc = acc(ibm.reshape(-1, 16), 5126, 'MAT4')
+    nodes = json.loads(json.dumps(NODES)); nodes[66] = {'mesh': 0, 'name': 'BlockBody', 'skin': 0}
+    j = {'asset': {'version': '2.0', 'generator': 'nexus gen_blocky.py'}, 'scene': 0, 'scenes': [{'name': 'Scene', 'nodes': [ROOT]}], 'nodes': nodes, 'materials': materials, 'meshes': [{'name': 'BlockBody', 'primitives': prims}],
+         'skins': [{'inverseBindMatrices': ibm_acc, 'joints': JOINTS, 'name': 'Armature'}], 'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': len(bin_)}],
+         'images': images, 'textures': textures, 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}]}
+    js = json.dumps(j, separators=(',', ':')).encode(); js += b' '*((4-len(js) % 4) % 4)
+    while len(bin_) % 4: bin_.append(0)
+    out = struct.pack('<III', 0x46546C67, 2, 12+8+len(js)+8+len(bin_)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(bin_), 0x004E4942) + bytes(bin_)
+    open(path, 'wb').write(out)
+
+C = lambda r, g, b: (r/255, g/255, b/255)
+VARS = {
+ 'Block_Ghoul': dict(skin=C(240, 205, 175), shirt=C(26, 26, 30), sleeve=C(26, 26, 30), pants=C(34, 34, 44), shoes=C(15, 15, 18), hair=C(210, 210, 220), face='ghoul', torso='ghoul', hair_style='tuft'),
+ 'Block_CCG': dict(skin=C(235, 200, 170), shirt=C(26, 30, 44), sleeve=C(26, 30, 44), pants=C(26, 30, 44), shoes=C(14, 14, 16), hair=C(20, 18, 22), face='ccg', torso='ccg', hair_style='short'),
+ 'Block_Civil': dict(skin=C(245, 210, 180), shirt=C(52, 110, 190), sleeve=C(52, 110, 190), pants=C(190, 170, 130), shoes=C(70, 50, 40), hair=C(90, 55, 30), face='civil', torso='civil', hair_style='short', forearm='skin'),
+ 'Block_Civil2': dict(skin=C(210, 160, 125), shirt=C(200, 70, 80), sleeve=C(200, 70, 80), pants=C(60, 60, 80), shoes=C(240, 240, 240), hair=C(30, 20, 18), face='civil', torso='civil', hair_style='long', forearm='skin'),
+}
+if __name__ == '__main__':
+    for name, var in VARS.items():
+        m = build(var); write(m, MODELS+name+'.glb'); print(name, os.path.getsize(MODELS+name+'.glb')//1024, 'KB', sum(len(P['i'])//3 for P in m.prims.values()), 'tris')

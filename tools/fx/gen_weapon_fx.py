@@ -75,7 +75,14 @@ def kagune(n):
                     k2 = (k+1) % S; m = lambda p: p+(p-path[i])*.12
                     q = [m(rings[i][k]), m(rings[i][k2]), m(rings[i][k2])+(path[i+1]-path[i])*.18, m(rings[i][k])+(path[i+1]-path[i])*.18]; g.quad('c', q, [(0, 0), (1, 0), (1, 1), (0, 1)])
     return g
+def aura():
+    """grey wisps spiralling up (unit height ~1.1, radius ~.3), origin at its base; the editor scales / rotates it over ~0.9 s"""
+    g = new([.62, .64, .72], 2.2)
+    for k in range(5):
+        a0 = 2*math.pi*k/5; path = [(math.cos(a0+t*3.2)*(.1+.28*math.sin(t*math.pi)), 1.1*t, math.sin(a0+t*3.2)*(.1+.28*math.sin(t*math.pi))) for t in np.linspace(0, 1, 14)]
+        ribbon(g, path, (.05, 0, 0)); ribbon(g, path, (0, 0, .05))
+    return g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for name, fn in (('whip', whip), ('claws', claws), ('spikes', spikes), ('shield', shield), ('blade', blade), ('lance', lance), ('tracer', tracer), ('hammer', hammer), ('ken1', lambda: kagune(3)), ('ken2', lambda: kagune(4))):
+    for name, fn in (('whip', whip), ('claws', claws), ('spikes', spikes), ('shield', shield), ('blade', blade), ('lance', lance), ('tracer', tracer), ('hammer', hammer), ('ken1', lambda: kagune(3)), ('ken2', lambda: kagune(4)), ('aura', aura)):
         g = fn(); write_glb(g, OUT+f'fx_{name}.glb'); print(name, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', os.path.getsize(OUT+f'fx_{name}.glb'), 'bytes')

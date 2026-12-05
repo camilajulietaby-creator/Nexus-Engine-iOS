@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Optimise a Meshy-generated Quinque for mobile (own project asset, supplied by the owner): re-orient (grip centre = origin, blade +Y, width +X), scale to a target length,
    UV-aware vertex-cluster decimation to <= ~60k triangles, textures 4K -> 1024 (base) / 512 (metal-rough) / 1024 (normal).
-   usage: opt_quinque.py <reaper|bone|lance|sable> <source.glb> [out.glb]"""
+   usage: opt_quinque.py <reaper|bone|lance|sable|case> <source.glb> [out.glb]"""
 import json, struct, sys, io, os
 import numpy as np
 from PIL import Image
@@ -9,6 +9,7 @@ CFG = {   # blade = direction from butt to tip (old coords) ; width = flat side 
  'sable': dict(blade=(-1, 0, 0), width=(0, 1, 0), grip=.66, length=1.25, out='Quinque_Sable.glb', tris=70000),
  'reaper': dict(blade=(0, 1, 0), width=(1, 0, 0), grip=.30, length=1.7, out='Quinque_Reaper.glb', tris=60000),
  'bone': dict(blade=(-1, 0, 0), width=(0, 0, 1), grip=.14, length=1.35, out='Quinque_BoneBlade.glb', tris=60000),
+ 'case': dict(blade=(0, 1, 0), width=(1, 0, 0), grip=.96, length=.40, out='Maletin.glb', tris=30000, uvres=24),
  'lance': dict(blade=None, width=(0, 0, 1), grip=.18, length=1.9, out='Quinque_Lanza.glb', tris=60000)}
 name = sys.argv[1]; src = sys.argv[2]; C = CFG[name]; out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'models', C['out'])
 d = open(src, 'rb').read(); l = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20+l]); b = d[20+l+8:]
@@ -32,10 +33,10 @@ def cluster(cell, uvres=96):
 if len(idx) > C['tris']:
     lo_c, hi_c = .0005, .05
     for _ in range(14):                                                                # bisect the cell size to land just under the triangle budget
-        mid = (lo_c+hi_c)/2; r = cluster(mid)
+        mid = (lo_c+hi_c)/2; r = cluster(mid, C.get('uvres', 96))
         if len(r[3]) > C['tris']: lo_c = mid
         else: hi_c = mid
-    pos, nor, uv, idx = cluster(hi_c)
+    pos, nor, uv, idx = cluster(hi_c, C.get('uvres', 96))
     used = np.unique(idx); remap = -np.ones(len(pos), np.int64); remap[used] = np.arange(len(used)); pos, nor, uv, idx = pos[used], nor[used], uv[used], remap[idx]
 imgs = []
 for k, (size, fmt) in enumerate(((1024, 'JPEG'), (512, 'JPEG'), (1024, 'PNG'))):

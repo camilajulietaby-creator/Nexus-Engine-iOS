@@ -77,3 +77,8 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 - Priced Quinques (player's prices): Reaper 300,000,000 yen, Bone Blade 500,000,000, Lance 450,000,000. The starter Sable Curvo is free. Models: Meshy AI assets supplied by the owner, optimised by tools/weapons/opt_quinque.py (60k tris, 1024 textures, ~2.7-3 MB each).
 - Rules so far: `shop.buy {id}` spends yen and unlocks the weapon; `weapon.set` / the equip button only accept owned weapons; the model of the equipped Quinque is shown in the right hand. There is no shop UI yet. Yen is a double now (hundreds of millions).
 - Open: kills give 15-40 yen, so these prices are unreachable at the current drop rate - yen income must be rebalanced. Old placeholder weapons (hoja, pistola, martillo) are still free until the owner decides.
+
+## Briefcase + equip flow (CCG), NPC yen, ground snapping
+- Investigators carry a briefcase (Meshy model optimised to ~50k tris, tools/weapons/opt_quinque.py `case`) in the left hand and start with the Quinque stowed. EQUIPAR (`weapon.equip`) plays a grey aura rising from the case (0.9 s), then the Quinque appears in the right hand (0.45 s); pressing again stows it. Ghouls start with the kagune out. Attacks/abilities need the weapon drawn. CAMBIAR (`weapon.next`) cycles owned weapons. Hand/briefcase grips are guesses, NOT verified on device.
+- Every NPC kill (enemy or civilian) drops 6500 or 9000 yen; ghouls/investigators also drop RC. At ~7750 yen per kill the 300M-500M Quinque prices need ~40-65k kills: prices or drops must be rebalanced.
+- NPCs and the hero spawned too high (0.25 / 0.5 m) and NPCs have no gravity, so they floated. Spawn height is now 0.06 and NPCs snap to the surface under them every frame.

@@ -44,6 +44,9 @@ bool Editor::weaponOwned(const std::string& id)const{ const WeaponDef* w=defOf(i
 Json Editor::shopBuy(const std::string& id){
   const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side"); if(weaponOwned(id)) return cfail("you already own it");
   if(hud_.yen<(double)w->price) return cfail("needs "+std::to_string(w->price)+" yen (you have "+std::to_string((long long)hud_.yen)+")"); hud_.yen-=(double)w->price; hud_.owned[id]=1; Json j=cok(); j.set("bought",id); j.set("yen",(uint64_t)hud_.yen); return j; }
+Json Editor::weaponEquip(){
+  hud_.drawn=!hud_.drawn; if(hud_.faction=="investigator"){ if(hud_.drawn){ drawT_=.45f; auraT_=.9f; } else { drawT_=0.f; auraT_=.6f; } } else { drawT_=auraT_=0.f; }   // the aura plays first, then the Quinque appears in the hand
+  Json j=cok(); j.set("drawn",hud_.drawn); return j; }
 Json Editor::weaponSet(const std::string& id){
   const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side"); if(!weaponOwned(id)) return cfail("buy it first ("+std::to_string(w->price)+" yen)");
   if(hud_.weapon!=id){ hud_.weapon=id; hud_.form=1; hud_.ammo=w->ammo; if(hud_.faction=="ghoul") hud_.essence=0.f; }   // changing kagune rebuilds the essence from zero
@@ -66,10 +69,13 @@ bool Editor::addFxModels(std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(project_.root().empty()) return fail("open a project first"); if(bundledAssetsRoot.empty()) return fail("no bundled effects on this device");
   namespace fs=std::filesystem; std::error_code ec; fs::create_directories(project_.abs("Assets/Models/Fx"),ec);
-  for(const char* k:{"whip","claws","spikes","shield","blade","lance","tracer","hammer","ken1","ken2"}){
+  for(const char* k:{"whip","claws","spikes","shield","blade","lance","tracer","hammer","ken1","ken2","aura"}){
     const std::string file=std::string("fx_")+k+".glb", src=bundledAssetsRoot+"/models/fx/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled effect not found: "+file);
     const std::string rel="Assets/Models/Fx/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
     ObjectId n=addModel(rel,0); if(!n) return fail("could not add effect "+file); rename(n,std::string("FX ")+k); if(Object* o=w_.find(n)) o->visible=false; }
+  { const std::string src=bundledAssetsRoot+"/models/Maletin.glb"; if(!fs::is_regular_file(src,ec)) return fail("bundled briefcase not found");
+    fs::create_directories(project_.abs("Assets/Models/Weapons"),ec); const std::string rel="Assets/Models/Weapons/Maletin.glb"; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy the briefcase"); }
+    ObjectId n=addModel(rel,0); if(!n) return fail("could not add the briefcase"); rename(n,"Maletin"); if(Object* o=w_.find(n)) o->visible=false; }
   for(const char* k:{"sable","reaper","boneblade","lanza"}){                                      // Quinque models, held in the right hand
     const std::string kk=k, file=std::string(kk=="sable"?"Quinque_Sable":kk=="reaper"?"Quinque_Reaper":kk=="boneblade"?"Quinque_BoneBlade":"Quinque_Lanza")+".glb", src=bundledAssetsRoot+"/models/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled weapon model not found: "+file);
     fs::create_directories(project_.abs("Assets/Models/Weapons"),ec); const std::string rel="Assets/Models/Weapons/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
@@ -80,8 +86,8 @@ static void showFx(Editor& ed,World& w,std::map<std::string,ObjectId>& ids,Objec
   Object* o=w.find(it->second); if(!o) return; o->visible=true; Transform tr; tr.position={at.x,at.y+1.0f,at.z}; tr.rotation=Quat::fromAxisAngle({0,1,0},heading); tr.scale={scale,scale,scale}; w.setLocal(it->second,tr); w.touch(); shown=it->second; t=secs; (void)ed; }
 
 void Editor::combatStart(){
-  foes_.clear(); attackCd_=0.f; guardT_=dodgeT_=0.f; for(float& c:abCd_) c=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear(); armIds_.clear();
-  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; if(o->name.rfind("FX ",0)==0){ fxIds_[o->name.substr(3)]=id; continue; } if(o->name.rfind("Arma ",0)==0){ armIds_[o->name.substr(5)]=id; continue; }
+  foes_.clear(); attackCd_=0.f; guardT_=dodgeT_=0.f; for(float& c:abCd_) c=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear(); armIds_.clear(); caseId_=0; drawT_=auraT_=0.f;
+  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; if(o->name.rfind("FX ",0)==0){ fxIds_[o->name.substr(3)]=id; continue; } if(o->name.rfind("Arma ",0)==0){ armIds_[o->name.substr(5)]=id; continue; } if(o->name=="Maletin"){ caseId_=id; continue; }
     const bool civ=o->name.rfind("Civil",0)==0, foe=o->name.rfind("Enemigo",0)==0; if(!civ&&!foe) continue;
     Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); }
   if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
@@ -96,11 +102,11 @@ static Json strike(Editor& ed,std::vector<Editor::Foe>& foes,World& w,Editor::Hu
     const Vec3 q=w.worldTransform(f->id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=std::max(length(d),1e-3f); Transform t=w.local(f->id); t.position=t.position+d*((burst?1.2f:.4f)/l); w.setLocal(f->id,t);
     if(!burst) h.essence=std::min(100.f,h.essence+4.f);
     if(f->hp<=0.f){ f->hp=0.f; f->dead=true; *anyKilled=true; if(auto* an=ed.animationSystem().animator(f->id)) an->setTrigger("Death");
-      ed.hudAddExp(f->civilian?10.f:30.f); h.yen+=f->civilian?15.f:40.f; if(!f->civilian){ static const int kDrop[3]={500,800,1400}; h.rc+=kDrop[(unsigned)(h.kills*7+(int)f->id)%3]; h.kills++; } if(f->civilian) h.rep-=2; else if(h.faction=="ghoul") h.rep+=1; } }
+      ed.hudAddExp(f->civilian?10.f:30.f); { static const int kYen[2]={6500,9000}; h.yen+=kYen[(unsigned)(h.kills*5+(int)f->id)%2]; } if(!f->civilian){ static const int kDrop[3]={500,800,1400}; h.rc+=kDrop[(unsigned)(h.kills*7+(int)f->id)%3]; } h.kills++; /* every NPC drops 6500 or 9000 yen; ghouls / investigators also drop RC */ if(f->civilian) h.rep-=2; else if(h.faction=="ghoul") h.rep+=1; } }
   Json j=cok(); j.set("hit",hits>0); j.set("hits",hits); *outDmg=total; return j; }
 
 Json Editor::combatAttack(){
-  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(attackCd_>0.f) return cfail("cooldown");
+  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(attackCd_>0.f) return cfail("cooldown"); if(!hud_.drawn||drawT_>0.f) return cfail("equip your weapon first");
   const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon"); if(hud_.weapon!=wd->id){ hud_.weapon=wd->id; hud_.ammo=wd->ammo; }
   if(wd->ammo>0){ if(hud_.ammo<=0){ hud_.ammo=wd->ammo; attackCd_=1.5f; return cfail("recargando"); } hud_.ammo--; }
   attackCd_=wd->cd; hud_.combatT=0.f; if(wd->guard) guardT_=1.5f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
@@ -108,7 +114,7 @@ Json Editor::combatAttack(){
   float dmg=0.f; bool killed=false; Json j=strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult(),&dmg,&killed); j.set("damage",dmg); if(killed) j.set("killed",true); j.set("weapon",wd->id); return j; }
 
 Json Editor::combatAbility(int slot){
-  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(slot<1||slot>5) return cfail("ability slot 1..5"); if(abCd_[slot-1]>0.f) return cfail("cooldown");
+  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(slot<1||slot>5) return cfail("ability slot 1..5"); if(abCd_[slot-1]>0.f) return cfail("cooldown"); if(!hud_.drawn||drawT_>0.f) return cfail("equip your weapon first");
   static const struct{ const char* name; float cd, stam; } kAb[]={{"fuerte",3.5f,20.f},{"barrida",5.f,25.f},{"furia",14.f,0.f},{"esquiva",2.5f,25.f},{"bloqueo",4.f,0.f}};
   if(hud_.stamina<kAb[slot-1].stam) return cfail("sin aguante"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
   hud_.stamina-=kAb[slot-1].stam; abCd_[slot-1]=kAb[slot-1].cd; Json j=cok(); j.set("ability",kAb[slot-1].name); const int st=weaponStage(); const Vec3 p=rig_->feet(); float dmg=0.f; bool killed=false;
@@ -122,7 +128,7 @@ Json Editor::combatAbility(int slot){
   return j; }
 
 Json Editor::combatSpecial(){
-  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(hud_.essence<100.f) return cfail("the gauge must be full"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
+  if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(hud_.essence<100.f) return cfail("the gauge must be full"); if(!hud_.drawn||drawT_>0.f) return cfail("equip your weapon first"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
   const int st=weaponStage(); const Vec3 p=rig_->feet(); hud_.combatT=0.f; hud_.essence=0.f; attackCd_=.8f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
   showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),1.6f,.45f);
   float dmg=0.f; bool killed=false; Json j=strike(*this,foes_,w_,hud_,*wd,st,true,p,rig_->heading(),hudDamageMult(),&dmg,&killed); j.set("damage",dmg); j.set("special",true); if(killed) j.set("killed",true); return j; }
@@ -135,13 +141,19 @@ Json Editor::combatEat(){
   return cfail("no corpse within reach"); }
 
 void Editor::combatTick(float dt){
-  if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
+  if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; if(drawT_>0.f) drawT_-=dt; if(auraT_>0.f) auraT_-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
   for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0'); if(want){ Transform kt; kt.position={p.x,p.y+1.0f,p.z}; kt.rotation=Quat::fromAxisAngle({0,1,0},rig_->heading()); w_.setLocal(it->second,kt); } if(ko->visible!=want){ ko->visible=want; w_.touch(); } }   // the unlocked kagune stays out on the hero's back
-  for(auto& kv:armIds_){ Object* ao=w_.find(kv.second); if(!ao) continue; const WeaponDef* cw=current(hud_); const bool want=hud_.faction=="investigator"&&cw&&kv.first==cw->id; Mat4 hm;
+  if(caseId_){ Object* co=w_.find(caseId_); if(co){ const bool wantC=hud_.faction=="investigator"; Mat4 lm; Vec3 centre{};
+      if(wantC&&animationSystem().boneWorld(rig_->objectId(),"mixamorig:LeftHand",lm)){ Vec3 t,s; Quat r; if(decomposeTRS(lm,t,r,s)){ Transform ct; ct.rotation=r*Quat::fromAxisAngle({0,1,0},-1.5707963f)*Quat::fromAxisAngle({1,0,0},3.1415927f); ct.position=t+r.rotate({0,.05f,0}); w_.setLocal(caseId_,ct); centre=ct.position+ct.rotation.rotate({0,-.2f,0}); } }   // briefcase hangs from the left hand (grip guessed, not verified on device)
+      if(co->visible!=wantC){ co->visible=wantC; w_.touch(); }
+      auto ai=fxIds_.find("aura"); if(ai!=fxIds_.end()){ Object* ao=w_.find(ai->second); if(ao){ const bool wantA=wantC&&auraT_>0.f; if(wantA){ const float u=1.f-auraT_/.9f; Transform at; at.position={centre.x,centre.y-.1f+u*.25f,centre.z}; at.rotation=Quat::fromAxisAngle({0,1,0},u*9.f); const float sc=.5f+u*.9f; at.scale={sc,sc,sc}; w_.setLocal(ai->second,at); } if(ao->visible!=wantA){ ao->visible=wantA; w_.touch(); } } } } }   // grey aura rising out of the case while the Quinque is drawn / stowed
+  for(auto& kv:armIds_){ Object* ao=w_.find(kv.second); if(!ao) continue; const WeaponDef* cw=current(hud_); const bool want=hud_.faction=="investigator"&&hud_.drawn&&drawT_<=0.f&&cw&&kv.first==cw->id; Mat4 hm;
     if(want&&animationSystem().boneWorld(rig_->objectId(),"mixamorig:RightHand",hm)){ Vec3 t,s; Quat r; if(decomposeTRS(hm,t,r,s)){ Transform at; at.rotation=r*Quat::fromAxisAngle({1,0,0},1.5707963f); at.position=t+r.rotate({0,.05f,0}); w_.setLocal(kv.second,at); } }   // blade along the hand's local z, grip centre in the fist
     if(ao->visible!=want){ ao->visible=want; w_.touch(); } }   // the starter Quinque follows the right hand (sockets not yet verified on device)
-  for(Foe& f:foes_){ if(f.dead) continue; Object* o=w_.find(f.id); if(!o) continue; Transform t=w_.local(f.id); const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{p.x-q.x,0.f,p.z-q.z}; const float l=length(d); if(l<1e-4f) continue; const Vec3 u=d*(1.f/l);
+  for(Foe& f:foes_){ if(f.dead) continue; Object* o=w_.find(f.id); if(!o) continue; Transform t=w_.local(f.id); const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{p.x-q.x,0.f,p.z-q.z}; const float l=length(d);
+    { phys::SceneRayHit gh; if(sim_&&sim_->raycast(Ray{Vec3{q.x,q.y+1.f,q.z},Vec3{0,-1,0}},4.f,gh,0xFFFFFFFFu,rig_->objectId())){ const float gy=q.y+1.f-gh.distance; if(std::fabs(gy-t.position.y)>.002f){ t.position.y+=(gy-t.position.y)*std::min(1.f,dt*14.f); w_.setLocal(f.id,t); } } }   // NPCs stand on whatever is under them (road, kerb), no more floating
+    if(l<1e-4f) continue; const Vec3 u=d*(1.f/l);
     if(f.atkCd>0.f) f.atkCd-=dt;
     if(!f.civilian){
       if(l<kAggro&&l>kReach){ t.position=t.position+u*(kChase*dt); t.rotation=Quat::fromAxisAngle({0,1,0},std::atan2(-u.x,-u.z)); w_.setLocal(f.id,t); }

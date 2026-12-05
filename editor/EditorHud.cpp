@@ -63,7 +63,8 @@ void Editor::hudDefaultLayout(){
     Json b=Bt(id,icon,action,0,x,y); b.set("style","round"); b.set("caption",cap); b.set("anchor",anchor); b.set("w",size); b.set("h",size); b.set("color","#7a3cff"); if(slot>0){ Json a=Json::object(); a.set("slot",slot); b.set("args",a); }
     if(cd){ b.set("cd",cd); b.set("cdMax",cdMax); } mw.push(b); return &mw; };
   { Json b=Bt("btnMenu","☰","hud.screen",0,12,196); b.set("style","round"); b.set("caption","MENÚ"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); Json a=Json::object(); a.set("id","menu"); a.set("value",true); b.set("args",a); mw.push(b); }
-  { Json b=Bt("btnWeapon","🔁","weapon.next",0,12,248); b.set("style","round"); b.set("caption","EQUIPAR"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); mw.push(b); }
+  { Json b=Bt("btnWeapon","🗡","weapon.equip",0,12,248); b.set("style","round"); b.set("caption","EQUIPAR"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); mw.push(b); }
+  { Json b=Bt("btnSwap","🔁","weapon.next",0,64,248); b.set("style","round"); b.set("caption","CAMBIAR"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); mw.push(b); }
   for(int k=1;k<=2;k++){ Json b=Bt(k==1?"btnKen1":"btnKen2","🕷",  "ken.set",0,12,300+(k-1)*52); b.set("style","round"); b.set("caption",k==1?"Ken1":"Ken2"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); Json a=Json::object(); a.set("stage",k); b.set("args",a); b.set("needKey",k==1?"ken1ok":"ken2ok"); b.set("needMin",1); mw.push(b); }
   R("btnBlock","🛡","BLOQ.","combat.ability",5,"topRight",-12,150,46,"cd5",4.f); R("btnDodge","💨","ESQ.","combat.ability",4,"topRight",-12,200,46,"cd4",2.5f);
   R("btnHeavy","💥","FUERTE","combat.ability",1,"bottomCenter",-135,-12,46,"cd1",3.5f); R("btnSweep","🌀","BARRIDA","combat.ability",2,"bottomCenter",-81,-12,46,"cd2",5.f);

@@ -52,7 +52,30 @@ def hammer():
         a0, a1 = 2*math.pi*k/20, 2*math.pi*(k+1)/20; p = lambda a, r: (r*math.cos(a), -.9, r*math.sin(a))
         two_sided(g, [p(a0, R), p(a1, R), p(a1, R-.18), p(a0, R-.18)])
     return g
+
+def kagune(n):
+    """Persistent kagune (own design): n black tentacles with pointed tips and thin white crack bands, fanning out from the back (+Z). Origin = hero chest."""
+    g = Glb(); g.mat('k', color=[.02, .02, .03], emissive=[.22, .22, .28], estrength=.8, rough=.4); g.mat('c', color=[0, 0, 0], emissive=[1, 1, 1], estrength=2.0, rough=.5)
+    S = 7
+    for t in range(n):
+        a = -1.25 + 2.5*t/max(1, n-1) if n > 1 else 0.0                  # fan angle around the back
+        L = 3.4+.5*math.sin(t*1.7); path = []
+        for i in range(13):
+            u = i/12.0; r = .35+u*L; ang = a*(.55+u*.9)
+            path.append(np.array([math.sin(ang)*r*1.2, .25+math.sin(u*math.pi*.9)*(.9+.4*math.cos(t)) + (u-.6)*.4*(1 if t % 2 else -1), .3+math.cos(ang)*r*.55]))
+        rings = []
+        for i, c in enumerate(path):
+            u = i/12.0; rad = .13*(1-u)**.8+.01; d = (path[min(i+1, 12)]-path[max(i-1, 0)]); d = d/np.linalg.norm(d); ref = np.array([0, 1.0, 0]) if abs(d[1]) < .9 else np.array([1.0, 0, 0]); sx = np.cross(d, ref); sx /= np.linalg.norm(sx); sy = np.cross(d, sx)
+            rings.append([c+(sx*math.cos(2*math.pi*k/S)+sy*math.sin(2*math.pi*k/S))*rad for k in range(S)])
+        for i in range(12):
+            for k in range(S):
+                k2 = (k+1) % S; q = [rings[i][k], rings[i][k2], rings[i+1][k2], rings[i+1][k]]; g.quad('k', q, [(0, 0), (1, 0), (1, 1), (0, 1)])
+            if i in (2, 5, 8):                                                       # white crack bands
+                for k in range(S):
+                    k2 = (k+1) % S; m = lambda p: p+(p-path[i])*.12
+                    q = [m(rings[i][k]), m(rings[i][k2]), m(rings[i][k2])+(path[i+1]-path[i])*.18, m(rings[i][k])+(path[i+1]-path[i])*.18]; g.quad('c', q, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    return g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for name, fn in (('whip', whip), ('claws', claws), ('spikes', spikes), ('shield', shield), ('blade', blade), ('lance', lance), ('tracer', tracer), ('hammer', hammer)):
+    for name, fn in (('whip', whip), ('claws', claws), ('spikes', spikes), ('shield', shield), ('blade', blade), ('lance', lance), ('tracer', tracer), ('hammer', hammer), ('ken1', lambda: kagune(3)), ('ken2', lambda: kagune(4))):
         g = fn(); write_glb(g, OUT+f'fx_{name}.glb'); print(name, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', os.path.getsize(OUT+f'fx_{name}.glb'), 'bytes')

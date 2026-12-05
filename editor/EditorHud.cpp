@@ -57,13 +57,14 @@ void Editor::hudDefaultLayout(){
   mw.push(T("nametag","{name} · {factionText} · Nv {level}","topLeft",12,34,240,18,"#e9d5ff"));
   mw.push(W("hp","bar","Vida","hp","hpMax","#35c759","topLeft",12,56,210,16)); mw.push(W("hunger","bar","Hambre","hunger","hungerMax","#ff9f0a","topLeft",12,76,210,16));
   mw.push(W("stamina","bar","Aguante","stamina","staminaMax","#ffd60a","topLeft",12,96,210,12)); mw.push(W("essence","bar","{essenceName}","essence","essenceMax","#bf5af2","topLeft",12,112,210,12));
-  mw.push(T("level","EXP {exp}/{expNext}   {hungerState}","topLeft",12,128,210,16,"#ffd9a0")); mw.push(T("weapon","{weaponName} · etapa {stage} {ammoText}","topLeft",12,146,230,16,"#ff6b6b"));
-  mw.push(T("yen","¥ {yen}","topRight",-12,98,120,20,"#ffd60a")); mw.push(T("zone","{safeText}","topRight",-12,120,160,16,"#64d2ff"));
+  mw.push(T("level","EXP {exp}/{expNext}   {hungerState}","topLeft",12,128,210,16,"#ffd9a0")); mw.push(T("weapon","{weaponName} · {formText} {ammoText}","topLeft",12,146,230,16,"#ff6b6b"));
+  mw.push(T("yen","¥ {yen}","topRight",-12,98,120,20,"#ffd60a")); mw.push(T("rc","RC {rc}","topRight",-12,76,120,20,"#ff6b6b")); mw.push(T("zone","{safeText}","topRight",-12,120,160,16,"#64d2ff"));
   auto R=[&](const char* id,const char* icon,const char* cap,const char* action,int slot,const char* anchor,int x,int y,int size,const char* cd=nullptr,float cdMax=0.f){
     Json b=Bt(id,icon,action,0,x,y); b.set("style","round"); b.set("caption",cap); b.set("anchor",anchor); b.set("w",size); b.set("h",size); b.set("color","#7a3cff"); if(slot>0){ Json a=Json::object(); a.set("slot",slot); b.set("args",a); }
     if(cd){ b.set("cd",cd); b.set("cdMax",cdMax); } mw.push(b); return &mw; };
   { Json b=Bt("btnMenu","☰","hud.screen",0,12,196); b.set("style","round"); b.set("caption","MENÚ"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); Json a=Json::object(); a.set("id","menu"); a.set("value",true); b.set("args",a); mw.push(b); }
   { Json b=Bt("btnWeapon","🔁","weapon.next",0,12,248); b.set("style","round"); b.set("caption","EQUIPAR"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); mw.push(b); }
+  for(int k=1;k<=2;k++){ Json b=Bt(k==1?"btnKen1":"btnKen2","🕷",  "ken.set",0,12,300+(k-1)*52); b.set("style","round"); b.set("caption",k==1?"Ken1":"Ken2"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); Json a=Json::object(); a.set("stage",k); b.set("args",a); b.set("needKey",k==1?"ken1ok":"ken2ok"); b.set("needMin",1); mw.push(b); }
   R("btnBlock","🛡","BLOQ.","combat.ability",5,"topRight",-12,150,46,"cd5",4.f); R("btnDodge","💨","ESQ.","combat.ability",4,"topRight",-12,200,46,"cd4",2.5f);
   R("btnHeavy","💥","FUERTE","combat.ability",1,"bottomCenter",-135,-12,46,"cd1",3.5f); R("btnSweep","🌀","BARRIDA","combat.ability",2,"bottomCenter",-81,-12,46,"cd2",5.f);
   R("btnFury","🔥","FURIA","combat.ability",3,"bottomCenter",-27,-12,46,"cd3",14.f);
@@ -74,7 +75,7 @@ void Editor::hudDefaultLayout(){
   Json menu=Json::object(); menu.set("id","menu"); menu.set("name","Menú (Stats / Focus)"); menu.set("visible",false); Json w=Json::array();
   w.push(T("title","STATS  ·  Nv {level}  ·  Puntos de focus: {points}","center",0,-150,340,24)); w.push(T("l1","Vida  {hpMax}   (focus {f0})","center",0,-112,340,20)); w.push(T("l2","Velocidad  x{speedMult}   (focus {f1})","center",0,-84,340,20));
   w.push(T("l3","Dano  x{damageMult}   (focus {f2})","center",0,-56,340,20)); w.push(T("l4","Resistencia  -{defensePct}%   (focus {f3})","center",0,-28,340,20));
-  w.push(T("l5","Esencia {essence}/100 · Yen {yen} · Reputacion {rep}","center",0,0,340,20,"#bf5af2")); w.push(Bt("sp0","+ Vida","hud.spend",0,-100,40)); w.push(Bt("sp1","+ Velocidad","hud.spend",1,100,40));
+  w.push(T("l5","Carga {essence}/100 · RC {rc} · Yen {yen} · Reputacion {rep}","center",0,0,340,20,"#bf5af2")); w.push(Bt("sp0","+ Vida","hud.spend",0,-100,40)); w.push(Bt("sp1","+ Velocidad","hud.spend",1,100,40));
   w.push(Bt("sp2","+ Dano","hud.spend",2,-100,80)); w.push(Bt("sp3","+ Resistencia","hud.spend",3,100,80));
   { Json b=Bt("close","Cerrar","hud.screen",0,0,130); Json a=Json::object(); a.set("id","menu"); a.set("value",false); b.set("args",a); w.push(b); }
   menu.set("widgets",w); hudScreens_.push(menu);
@@ -95,7 +96,7 @@ Json Editor::hudLayoutJson(){
   hudLoadLayout(); const HudStats& h=hud_; Json j=Json::object(); j.set("screens",hudScreens_);
   Json v=Json::object(); v.set("hp",h.hp); v.set("hpMax",h.hpMax); v.set("hunger",h.hunger); v.set("hungerMax",100.0); v.set("stamina",h.stamina); v.set("staminaMax",h.staminaMax); v.set("essence",h.essence); v.set("essenceMax",100.0);
   v.set("level",h.level); v.set("exp",(int)h.exp); v.set("expNext",hudExpNext()); v.set("yen",(int)h.yen); v.set("rep",h.rep); v.set("points",h.points); v.set("hungerState",std::string(hudHungerState()));
-  v.set("weaponName",weaponsLabel()); v.set("stage",weaponStage()); v.set("ammoText",std::string(h.ammo>=0?"[munición "+std::to_string(h.ammo)+"]":"")); v.set("essenceName",std::string(h.faction=="ghoul"?"Esencia":"Energía")); v.set("name","Ixa"); v.set("factionText",std::string(h.faction=="ghoul"?"Ghoul":"Investigador CCG")); for(int i=0;i<5;i++) v.set("cd"+std::to_string(i+1),abilityCd(i)); v.set("safeText",std::string(h.safe?"Zona segura":"")); for(int i=0;i<4;i++) v.set("f"+std::to_string(i),h.focus[i]);
+  v.set("weaponName",weaponsLabel()); v.set("stage",weaponStage()); v.set("ammoText",std::string(h.ammo>=0?"[munición "+std::to_string(h.ammo)+"]":"")); v.set("essenceName",std::string(h.faction=="ghoul"?"Carga":"Energia")); v.set("name","Jugador"); v.set("rc",h.rc); { const auto it=h.unlocked.find(h.weapon); const int m=it==h.unlocked.end()?0:it->second; v.set("ken1ok",(m&2)||h.rc>=kenCost(1)?1:0); v.set("ken2ok",(m&4)||h.rc>=kenCost(2)?1:0); v.set("formText",std::string(h.form==1?(h.faction=="ghoul"?"Ken1":"Evo 1"):h.form==2?(h.faction=="ghoul"?"Ken2":"Evo 2"):"base")); } v.set("factionText",std::string(h.faction=="ghoul"?"Ghoul":"Investigador CCG")); for(int i=0;i<5;i++) v.set("cd"+std::to_string(i+1),abilityCd(i)); v.set("safeText",std::string(h.safe?"Zona segura":"")); for(int i=0;i<4;i++) v.set("f"+std::to_string(i),h.focus[i]);
   v.set("speedMult",num(hudSpeedMult(),2)); v.set("damageMult",num(hudDamageMult(),2)); v.set("defensePct",(int)std::lround((1.f-hudDefense())*100.f)); j.set("values",v);
   Json tg=Json::array(); if(playing_&&rig_&&rig_->active()){ Camera c=viewCamera(); const float asp=c.aspect>0?c.aspect:(float)vw_/(float)vh_; const Mat4 m=c.proj(asp)*c.view(); const Vec3 pf=rig_->feet();
     for(const Foe& f:foes_){ if(f.dead) continue; const Object* o=w_.find(f.id); if(!o) continue; Vec3 p=w_.worldTransform(f.id).position; p.y+=2.2f; const Vec3 d=p-c.position; if(dot(d,c.forward())<=.1f) continue; if(length(p-pf)>30.f) continue;
@@ -104,7 +105,7 @@ Json Editor::hudLayoutJson(){
 Json Editor::hudJson(){
   hudLoadLayout(); const HudStats& h=hud_; Json j=Json::object(); j.set("faction",h.faction);
   Json s=Json::object(); s.set("level",h.level); s.set("exp",(int)h.exp); s.set("expNext",hudExpNext()); s.set("focusPoints",h.points); s.set("hp",std::round(h.hp)); s.set("hpMax",h.hpMax); s.set("stamina",std::round(h.stamina));
-  s.set("hunger",std::round(h.hunger*10.f)/10.f); s.set("hungerState",std::string(hudHungerState())); s.set("essence",std::round(h.essence*10.f)/10.f); s.set("yen",(int)h.yen); s.set("reputation",h.rep); s.set("safeZone",h.safe); s.set("deaths",h.deaths);
+  s.set("hunger",std::round(h.hunger*10.f)/10.f); s.set("hungerState",std::string(hudHungerState())); s.set("essence",std::round(h.essence*10.f)/10.f); s.set("yen",(int)h.yen); s.set("rc",h.rc); s.set("reputation",h.rep); s.set("safeZone",h.safe); s.set("deaths",h.deaths);
   s.set("damageMult",hudDamageMult()); s.set("speedMult",hudSpeedMult()); s.set("defense",hudDefense()); j.set("stats",s);
   Json sc=Json::array(); for(auto& x:hudScreens_.items()){ Json o=Json::object(); o.set("id",x["id"].asString()); o.set("name",x["name"].asString()); o.set("visible",x["visible"].asBool()); o.set("widgets",(uint64_t)x["widgets"].size()); sc.push(o); } j.set("screens",sc);
   j.set("saved",!project_.root().empty()&&fs::exists(project_.abs("Hud/hud.json"))); return j; }

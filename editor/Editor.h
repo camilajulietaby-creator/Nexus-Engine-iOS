@@ -144,7 +144,8 @@ public:
   Json playerJson()const; Vec3 playerFeet()const{ return rig_?rig_->feet():Vec3{}; } float playerHeading()const{ return rig_?rig_->heading():0.f; }
   // ---- Game HUD + character stats (Ghoul Ward): rules live in EditorHud.cpp; layouts (screens of widgets) are saved in <project>/Hud/hud.json
   struct HudStats { int level=1; double exp=0; int points=0; int focus[4]={0,0,0,0};          // focus: 0 vida, 1 velocidad, 2 dano, 3 resistencia
-    float hp=100, hpMax=100, stamina=100, staminaMax=100, hunger=100, essence=0, yen=0; int rep=0; std::string faction="ghoul"; bool safe=false, sprint=false, dead=false; float combatT=999.f; int deaths=0; std::string weapon; int ammo=-1; float furyT=0.f; };
+    float hp=100, hpMax=100, stamina=100, staminaMax=100, hunger=100, essence=0, yen=0; int rep=0; std::string faction="ghoul"; bool safe=false, sprint=false, dead=false; float combatT=999.f; int deaths=0; std::string weapon; int ammo=-1; float furyT=0.f;
+    int rc=0, kills=0, form=0; std::map<std::string,int> unlocked; };   // rc = currency from kills (500/800/1400); form 0 base, 1 Ken1 (3 tentacles / evo 1), 2 Ken2 (4 / evo 2); unlocked[weapon] = bitmask (bit1 Ken1, bit2 Ken2)
   const HudStats& hudStats()const{ return hud_; }
   void hudTick(float dt);                                       // hunger / stamina / health / essence rules (called every Play frame)
   float hudDamageMult()const; float hudSpeedMult()const; float hudDefense()const; int hudExpNext()const; const char* hudHungerState()const;
@@ -154,8 +155,9 @@ public:
   ObjectId spawnFoe(bool civilian,const Vec3& pos,std::string* err=nullptr);
   Json combatAbility(int slot); float abilityCd(int i)const{ return i>=0&&i<5?abCd_[i]:0.f; }   // slots 1..5: fuerte, barrida, furia, esquiva, bloqueo
   Json combatAttack(); Json combatEat(); void combatTick(float dt); void combatStart(); Json combatJson();
-  // weapons: ghoul kagune (latigo, garras, escudo, puas) / investigator gear (hoja, lanza, pistola, martillo). Stage 1/2/3 at level 1/5/10. Essence 100 = special burst.
+  // weapons: ghoul kagune (latigo, garras, escudo, puas) / investigator gear (hoja, lanza, pistola, martillo). Stage 1/2/3 = base / Ken1 / Ken2, unlocked with RC (2000 / 5000). Gauge 100 = special burst.
   std::string weaponsLabel()const; int weaponStage()const;
+  Json kenSet(int stage); static int kenCost(int stage){ return stage==1?2000:stage==2?5000:0; }
   Json weaponSet(const std::string& id); Json weaponNext(); Json weaponsJson(); Json combatSpecial(); bool addFxModels(std::string* err=nullptr);
   void hudDamage(float raw); void hudAddExp(float amount);
   const std::vector<Foe>& foes()const{ return foes_; }

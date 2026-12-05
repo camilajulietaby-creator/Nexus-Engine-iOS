@@ -592,12 +592,12 @@ static void testCityBlocks(){
       place(0,1.6f); CHECK(!g.perform("combat.attack",J("{}"))["ok"].asBool()==false); Json a=g.perform("combat.attack",J("{}")); (void)a;
       float hp0=g.foes()[0].hp; CHECK(hp0<40.f||g.foes()[0].dead); CHECK(h.essence>=3.9f);
       for(int i=0;i<6&&!g.foes()[0].dead;i++){ for(int k=0;k<40;k++){ g.simulate(1.f/60.f); } place(0,1.6f); g.perform("combat.attack",J("{}")); }
-      CHECK(g.foes()[0].dead); CHECK(h.yen>=40.f&&h.exp>0.f&&h.rep>=1);
+      CHECK(g.foes()[0].dead); CHECK(h.yen>=40.f&&h.exp>0.f&&h.rep>=1); CHECK(h.rc==500||h.rc==800||h.rc==1400);   // a kill drops RC
       place(0,1.0f); CHECK(g.perform("combat.eat",J("{}"))["ok"].asBool()&&g.foes()[0].eaten); CHECK(!g.perform("combat.eat",J("{}"))["ok"].asBool());                      // corpse eaten once
       CHECK(g.foes()[3].civilian); place(3,1.5f); for(int k=0;k<40;k++) g.simulate(1.f/60.f); for(int i=0;i<6&&!g.foes()[3].dead;i++){ place(3,1.6f); g.perform("combat.attack",J("{}")); for(int k=0;k<40;k++) g.simulate(1.f/60.f); } CHECK(g.foes()[3].dead&&h.rep<1);   // killing a civilian costs reputation
       const float hpBefore=h.hp; place(1,1.5f); for(int k=0;k<200;k++){ g.simulate(1.f/60.f); } CHECK(h.hp<hpBefore-6.f||h.deaths>0);                                    // an enemy in reach hits back
       CHECK(g.panel("combat")["foes"].size()==6); g.stop(); }
-    { std::printf("editor: weapons\n"); int fx=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->name.rfind("FX ",0)==0) fx++; } CHECK(fx==8);
+    { std::printf("editor: weapons\n"); int fx=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->name.rfind("FX ",0)==0) fx++; } CHECK(fx==10);
       g.perform("hud.faction",J("{\"value\":\"ghoul\"}")); Json wl=g.panel("weapons"); CHECK(wl["weapons"].size()==8&&wl["current"].asString()=="latigo"); CHECK(!g.perform("weapon.set",J("{\"id\":\"hoja\"}"))["ok"].asBool()&&!g.perform("weapon.set",J("{\"id\":\"zzz\"}"))["ok"].asBool());
       CHECK(g.perform("weapon.next",J("{}"))["ok"].asBool()&&g.panel("weapons")["current"].asString()=="garras"); g.perform("weapon.next",J("{}")); g.perform("weapon.next",J("{}")); g.perform("weapon.next",J("{}")); CHECK(g.panel("weapons")["current"].asString()=="latigo");   // cycles inside the faction
       CHECK(g.play()&&g.playerActive()); for(int i=0;i<60;i++) g.simulate(1.f/60.f); const Editor::HudStats& h=g.hudStats();
@@ -609,7 +609,13 @@ static void testCityBlocks(){
       place(0,60.f); place(1,1.5f); place(2,1.8f,.8f); wait(.05f); for(int i=0;i<30;i++) g.perform("hud.hit",J("{}")); CHECK(h.essence>=100.f);
       const float hp1=g.foes()[1].hp, hp2=g.foes()[2].hp; Json sp=g.perform("combat.special",J("{}")); CHECK(sp["ok"].asBool()&&sp["special"].asBool()&&h.essence==0.f); CHECK(g.foes()[1].hp<hp1&&g.foes()[2].hp<hp2); CHECK(!g.perform("combat.special",J("{}"))["ok"].asBool());   // burst hits all around, needs a full gauge
       g.perform("weapon.set",J("{\"id\":\"escudo\"}")); wait(1.f); place(0,1.2f); wait(.05f); g.perform("hud.reset",J("{}")); g.perform("weapon.set",J("{\"id\":\"escudo\"}")); place(0,1.2f); wait(.1f); g.perform("combat.attack",J("{}")); CHECK(true);
-      g.perform("hud.exp",J("{\"amount\":3000}")); CHECK(h.level>=5&&g.weaponStage()==2); Json w2=g.panel("weapons"); CHECK(w2["stage"].asInt()==2);
+      g.perform("hud.exp",J("{\"amount\":3000}")); CHECK(h.level>=5&&g.weaponStage()==1);   //                                             // level no longer unlocks stages: RC does
+      g.perform("weapon.set",J("{\"id\":\"latigo\"}")); CHECK(!g.perform("ken.set",J("{\"stage\":1}"))["ok"].asBool()&&g.weaponStage()==1);   // 0 RC: locked
+      g.perform("hud.setrc",J("{\"value\":2500}")); Json k1=g.perform("ken.set",J("{\"stage\":1}")); CHECK(k1["ok"].asBool()&&k1["unlocked"].asBool()&&h.rc==500&&g.weaponStage()==2); CHECK(!g.perform("ken.set",J("{\"stage\":2}"))["ok"].asBool());
+      g.perform("hud.setrc",J("{\"value\":6000}")); Json k2=g.perform("ken.set",J("{\"stage\":2}")); CHECK(k2["ok"].asBool()&&h.rc==1000&&g.weaponStage()==3); CHECK(g.perform("ken.set",J("{\"stage\":1}"))["ok"].asBool()&&g.weaponStage()==2&&h.rc==1000);   // both unlocked, switch freely, no extra cost
+      Json w2=g.panel("weapons"); CHECK(w2["stage"].asInt()==2&&w2["ken1"].asBool()&&w2["ken2"].asBool());
+      g.perform("weapon.set",J("{\"id\":\"garras\"}")); CHECK(g.weaponStage()==1); g.perform("weapon.set",J("{\"id\":\"latigo\"}")); CHECK(g.perform("ken.set",J("{\"stage\":2}"))["ok"].asBool()&&g.weaponStage()==3);   // each kagune has its own unlocks
+      { int vis=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&(q->name=="FX ken1"||q->name=="FX ken2")&&q->visible) vis++; } wait(.1f); vis=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&(q->name=="FX ken1"||q->name=="FX ken2")&&q->visible) vis++; } CHECK(vis==1); }   // the equipped stage shows its tentacles on the back
       g.stop();
       g.perform("hud.faction",J("{\"value\":\"investigator\"}")); CHECK(g.panel("weapons")["current"].asString()=="hoja"); CHECK(!g.perform("weapon.set",J("{\"id\":\"latigo\"}"))["ok"].asBool());
       CHECK(g.play()&&g.playerActive()); for(int i=0;i<60;i++) g.simulate(1.f/60.f); CHECK(g.perform("weapon.set",J("{\"id\":\"pistola\"}"))["ok"].asBool()&&h.ammo==12);

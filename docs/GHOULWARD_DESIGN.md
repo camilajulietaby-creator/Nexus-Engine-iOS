@@ -61,3 +61,8 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 - Column 3 = Vias de Tren (block s) running north-south through the whole map, with a parked train and a platform.
 - East (right) = ghoul side: Anteiku (zona segura, hero spawn nearby), Heart Exchange, Mercado negro, Arena de Duelo, Construction Site (block t), Garaje - Jefe, Estacion de servicio (block u), Mask Studio, Cirujano Kakuhou, Radio tower.
 - New blocks: s Vias de Tren, t Obra en Construccion, u Estacion de Servicio, v Laboratorio CCG, w Tienda de Quinques (tools/city/gen_city_blocks4.py). Place names are own labels; Ro-Ghoul's exact layout is not verified.
+
+## RC and Ken stages (from the player's description of Ro-Ghoul)
+- RC is the currency (not "essence"). Killing a ghoul/investigator drops 500, 800 or 1400 RC (civilians drop none). The old special gauge is now just "Carga".
+- Kagune (ghoul) and weapons (CCG) have stages unlocked with RC: Ken1 = 3 tentacles (2000 RC), Ken2 = 4 tentacles (5000 RC); each is unlocked independently, and once unlocked the buttons toggle them on/off freely. Costs are within the range the player gave ("2000 to 5000") and are NOT verified exactly.
+- Level no longer unlocks stages. Each weapon keeps its own unlocks. Actions: ken.set {stage}, hud.setrc {value}. Visual: tools/fx/gen_weapon_fx.py kagune(n) -> fx_ken1/fx_ken2.glb (black tentacles + white crack bands), shown on the hero's back while equipped.

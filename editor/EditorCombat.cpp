@@ -20,17 +20,19 @@ ObjectId Editor::spawnFoe(bool civilian,const Vec3& pos,std::string* err){
 static Vec3 fwd(float h){ return {-std::sin(h),0.f,-std::cos(h)}; }
 
 // ---- weapons ---------------------------------------------------------------------------------------------------------------------------------
-struct WeaponDef { const char* id; const char* name; const char* faction; const char* fx; float baseReach, halfArcDeg, dmg, cd; int maxTargets; int ammo; bool guard; const char* info; };
+struct WeaponDef { const char* id; const char* name; const char* faction; const char* fx; float baseReach, halfArcDeg, dmg, cd; int maxTargets; int ammo; bool guard; const char* info; long long price; };
 static const WeaponDef kWeapons[]={
-  {"latigo","Rinkaku","ghoul","whip",4.5f,40.f,10.f,.70f,3,-1,false,"kagune de tentáculos: alcance medio, golpea hasta 3"},
-  {"garras","Bikaku","ghoul","claws",2.2f,80.f,7.f,.30f,2,-1,false,"kagune de cola: barridas rápidas, cuerpo a cuerpo"},
-  {"escudo","Koukaku","ghoul","shield",1.8f,90.f,6.f,1.0f,1,-1,true,"kagune de coraza: cada golpe te cubre 1,5 s (-70% daño)"},
-  {"puas","Ukaku","ghoul","spikes",12.f,8.f,14.f,1.10f,1,-1,false,"kagune de esquirlas: disparo a distancia"},
-  {"sable","Quinque Sable Curvo","investigator","blade",2.8f,60.f,12.f,.50f,2,-1,false,"Quinque inicial: sable curvo equilibrado"},
-  {"hoja","Quinque Hoja","investigator","blade",2.6f,60.f,11.f,.50f,2,-1,false,"espada equilibrada"},
-  {"lanza","Quinque Lanza","investigator","lance",3.8f,25.f,13.f,.80f,2,-1,false,"largo alcance, estrecha"},
-  {"pistola","Quinque Pistola","investigator","tracer",18.f,5.f,8.f,.35f,1,12,false,"12 balas, recarga 1,5 s"},
-  {"martillo","Quinque Martillo","investigator","hammer",2.4f,70.f,20.f,1.30f,3,-1,false,"lento, golpea hasta 3"}};
+  {"latigo","Rinkaku","ghoul","whip",4.5f,40.f,10.f,.70f,3,-1,false,"kagune de tentáculos: alcance medio, golpea hasta 3",0},
+  {"garras","Bikaku","ghoul","claws",2.2f,80.f,7.f,.30f,2,-1,false,"kagune de cola: barridas rápidas, cuerpo a cuerpo",0},
+  {"escudo","Koukaku","ghoul","shield",1.8f,90.f,6.f,1.0f,1,-1,true,"kagune de coraza: cada golpe te cubre 1,5 s (-70% daño)",0},
+  {"puas","Ukaku","ghoul","spikes",12.f,8.f,14.f,1.10f,1,-1,false,"kagune de esquirlas: disparo a distancia",0},
+  {"sable","Quinque Sable Curvo","investigator","blade",2.8f,60.f,12.f,.50f,2,-1,false,"Quinque inicial: sable curvo equilibrado",0},
+  {"reaper","Quinque Reaper","investigator","blade",3.4f,100.f,18.f,.90f,4,-1,false,"guadaña: golpea en arco amplio, hasta 4 enemigos",300000000LL},
+  {"boneblade","Quinque Bone Blade","investigator","blade",3.0f,70.f,16.f,.55f,3,-1,false,"espada ornamentada: rápida y fuerte",500000000LL},
+  {"lanza","Quinque Lance","investigator","lance",4.5f,20.f,15.f,.80f,3,-1,false,"lanza: largo alcance, golpe estrecho",450000000LL},
+  {"hoja","Quinque Hoja","investigator","blade",2.6f,60.f,11.f,.50f,2,-1,false,"espada equilibrada (provisoria)",0},
+  {"pistola","Quinque Pistola","investigator","tracer",18.f,5.f,8.f,.35f,1,12,false,"12 balas, recarga 1,5 s (provisoria)",0},
+  {"martillo","Quinque Martillo","investigator","hammer",2.4f,70.f,20.f,1.30f,3,-1,false,"lento, golpea hasta 3 (provisoria)",0}};
 static const WeaponDef* defOf(const std::string& id){ for(const WeaponDef& w:kWeapons) if(id==w.id) return &w; return nullptr; }
 static const WeaponDef* firstOf(const std::string& f){ for(const WeaponDef& w:kWeapons) if(f==w.faction) return &w; return nullptr; }
 static const WeaponDef* current(const Editor::HudStats& h){ const WeaponDef* w=defOf(h.weapon); if(w&&h.faction==w->faction) return w; return firstOf(h.faction); }
@@ -38,8 +40,12 @@ std::string Editor::weaponsLabel()const{ const WeaponDef* w=current(hud_); retur
 int Editor::weaponStage()const{ return hud_.form<=1?1:2; }
 static const float kStageDmg[3]={1.f,1.35f,1.8f}, kStageReach[3]={1.f,1.1f,1.25f};
 
+bool Editor::weaponOwned(const std::string& id)const{ const WeaponDef* w=defOf(id); if(!w) return false; return w->price<=0||hud_.owned.count(id)>0; }
+Json Editor::shopBuy(const std::string& id){
+  const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side"); if(weaponOwned(id)) return cfail("you already own it");
+  if(hud_.yen<(double)w->price) return cfail("needs "+std::to_string(w->price)+" yen (you have "+std::to_string((long long)hud_.yen)+")"); hud_.yen-=(double)w->price; hud_.owned[id]=1; Json j=cok(); j.set("bought",id); j.set("yen",(uint64_t)hud_.yen); return j; }
 Json Editor::weaponSet(const std::string& id){
-  const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side");
+  const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side"); if(!weaponOwned(id)) return cfail("buy it first ("+std::to_string(w->price)+" yen)");
   if(hud_.weapon!=id){ hud_.weapon=id; hud_.form=1; hud_.ammo=w->ammo; if(hud_.faction=="ghoul") hud_.essence=0.f; }   // changing kagune rebuilds the essence from zero
   Json j=cok(); j.set("weapon",id); return j; }
 Json Editor::kenSet(int stage){
@@ -49,11 +55,11 @@ Json Editor::kenSet(int stage){
   else hud_.form=stage;                                                                      // already unlocked: switch to it, free
   Json j=cok(); j.set("form",hud_.form); j.set("unlocked",fresh); j.set("rc",hud_.rc); return j; }
 Json Editor::weaponNext(){
-  const WeaponDef* c=current(hud_); bool take=false; const WeaponDef* pick=nullptr; for(int pass=0;pass<2&&!pick;pass++) for(const WeaponDef& w:kWeapons){ if(hud_.faction!=w.faction) continue; if(pass==0){ if(take){ pick=&w; break; } if(&w==c) take=true; } else { pick=&w; break; } }
+  const WeaponDef* c=current(hud_); bool take=false; const WeaponDef* pick=nullptr; for(int pass=0;pass<2&&!pick;pass++) for(const WeaponDef& w:kWeapons){ if(hud_.faction!=w.faction||!weaponOwned(w.id)) continue; if(pass==0){ if(take){ pick=&w; break; } if(&w==c) take=true; } else { pick=&w; break; } }
   return pick?weaponSet(pick->id):cfail("no weapons"); }
 Json Editor::weaponsJson(){
   Json j=Json::object(); Json a=Json::array(); const int st=weaponStage(); const WeaponDef* c=current(hud_);
-  for(const WeaponDef& w:kWeapons){ Json o=Json::object(); o.set("id",w.id); o.set("name",w.name); o.set("faction",w.faction); o.set("selected",&w==c); o.set("damage",w.dmg*kStageDmg[st-1]); o.set("reach",w.baseReach*kStageReach[st-1]); o.set("cooldown",w.cd); o.set("info",w.info); a.push(o); }
+  for(const WeaponDef& w:kWeapons){ Json o=Json::object(); o.set("id",w.id); o.set("name",w.name); o.set("faction",w.faction); o.set("selected",&w==c); o.set("damage",w.dmg*kStageDmg[st-1]); o.set("reach",w.baseReach*kStageReach[st-1]); o.set("cooldown",w.cd); o.set("info",w.info); o.set("price",(int64_t)w.price); o.set("owned",weaponOwned(w.id)); a.push(o); }
   j.set("weapons",a); j.set("stage",st); j.set("stageRule","Ken1 es el kagune base (gratis); Ken2 cuesta 30000 RC"); j.set("rc",hud_.rc); { const auto it=hud_.unlocked.find(c?c->id:""); const int m=it==hud_.unlocked.end()?0:it->second; j.set("ken1",true); j.set("ken2",(m&4)!=0); } j.set("current",c?c->id:""); return j; }
 
 bool Editor::addFxModels(std::string* err){
@@ -64,9 +70,10 @@ bool Editor::addFxModels(std::string* err){
     const std::string file=std::string("fx_")+k+".glb", src=bundledAssetsRoot+"/models/fx/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled effect not found: "+file);
     const std::string rel="Assets/Models/Fx/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
     ObjectId n=addModel(rel,0); if(!n) return fail("could not add effect "+file); rename(n,std::string("FX ")+k); if(Object* o=w_.find(n)) o->visible=false; }
-  { const std::string file="Quinque_Sable.glb", src=bundledAssetsRoot+"/models/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled weapon model not found: "+file);   // starter Quinque, held in the right hand
+  for(const char* k:{"sable","reaper","boneblade","lanza"}){                                      // Quinque models, held in the right hand
+    const std::string kk=k, file=std::string(kk=="sable"?"Quinque_Sable":kk=="reaper"?"Quinque_Reaper":kk=="boneblade"?"Quinque_BoneBlade":"Quinque_Lanza")+".glb", src=bundledAssetsRoot+"/models/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled weapon model not found: "+file);
     fs::create_directories(project_.abs("Assets/Models/Weapons"),ec); const std::string rel="Assets/Models/Weapons/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
-    ObjectId n=addModel(rel,0); if(!n) return fail("could not add the weapon model"); rename(n,"Arma sable"); if(Object* o=w_.find(n)) o->visible=false; }
+    ObjectId n=addModel(rel,0); if(!n) return fail("could not add the weapon model "+file); rename(n,std::string("Arma ")+k); if(Object* o=w_.find(n)) o->visible=false; }
   return true; }
 static void showFx(Editor& ed,World& w,std::map<std::string,ObjectId>& ids,ObjectId& shown,float& t,const char* key,const Vec3& at,float heading,float scale,float secs){
   auto it=ids.find(key); if(it==ids.end()) return; if(shown&&shown!=it->second){ if(Object* o=w.find(shown)) o->visible=false; }

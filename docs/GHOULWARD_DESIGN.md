@@ -72,3 +72,8 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 ## Starter Quinque (CCG)
 - "Quinque Sable Curvo" (id `sable`) is the first investigator weapon: the curved saber supplied by the project owner (Meshy AI model), optimised by tools/weapons/opt_saber.py (30 MB -> 3 MB: textures 1024/512, 63k tris, grip centre at the origin, blade +Y, 1.25 m).
 - In Play it is attached to the right hand bone every frame (object "Arma sable", hidden for ghouls). The grip orientation/offset is a first guess: NOT verified on device.
+
+## Quinque shop (yen, CCG)
+- Priced Quinques (player's prices): Reaper 300,000,000 yen, Bone Blade 500,000,000, Lance 450,000,000. The starter Sable Curvo is free. Models: Meshy AI assets supplied by the owner, optimised by tools/weapons/opt_quinque.py (60k tris, 1024 textures, ~2.7-3 MB each).
+- Rules so far: `shop.buy {id}` spends yen and unlocks the weapon; `weapon.set` / the equip button only accept owned weapons; the model of the equipped Quinque is shown in the right hand. There is no shop UI yet. Yen is a double now (hundreds of millions).
+- Open: kills give 15-40 yen, so these prices are unreachable at the current drop rate - yen income must be rebalanced. Old placeholder weapons (hoja, pistola, martillo) are still free until the owner decides.

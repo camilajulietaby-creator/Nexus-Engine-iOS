@@ -22,14 +22,14 @@ static Vec3 fwd(float h){ return {-std::sin(h),0.f,-std::cos(h)}; }
 // ---- weapons ---------------------------------------------------------------------------------------------------------------------------------
 struct WeaponDef { const char* id; const char* name; const char* faction; const char* fx; float baseReach, halfArcDeg, dmg, cd; int maxTargets; int ammo; bool guard; const char* info; };
 static const WeaponDef kWeapons[]={
-  {"latigo","Kagune Látigo","ghoul","whip",4.5f,40.f,10.f,.70f,3,-1,false,"alcance medio, golpea hasta 3"},
-  {"garras","Kagune Garras","ghoul","claws",2.2f,80.f,7.f,.30f,2,-1,false,"rápidas, cuerpo a cuerpo"},
-  {"escudo","Kagune Escudo","ghoul","shield",1.8f,90.f,6.f,1.0f,1,-1,true,"cada golpe te cubre 1,5 s (-70% daño)"},
-  {"puas","Kagune Púas","ghoul","spikes",12.f,8.f,14.f,1.10f,1,-1,false,"disparo a distancia"},
-  {"hoja","Hoja de Tungsteno","investigator","blade",2.6f,60.f,11.f,.50f,2,-1,false,"espada equilibrada"},
-  {"lanza","Lanza de Choque","investigator","lance",3.8f,25.f,13.f,.80f,2,-1,false,"largo alcance, estrecha"},
-  {"pistola","Pistola Supresora","investigator","tracer",18.f,5.f,8.f,.35f,1,12,false,"12 balas, recarga 1,5 s"},
-  {"martillo","Martillo Pesado","investigator","hammer",2.4f,70.f,20.f,1.30f,3,-1,false,"lento, golpea hasta 3"}};
+  {"latigo","Rinkaku","ghoul","whip",4.5f,40.f,10.f,.70f,3,-1,false,"kagune de tentáculos: alcance medio, golpea hasta 3"},
+  {"garras","Bikaku","ghoul","claws",2.2f,80.f,7.f,.30f,2,-1,false,"kagune de cola: barridas rápidas, cuerpo a cuerpo"},
+  {"escudo","Koukaku","ghoul","shield",1.8f,90.f,6.f,1.0f,1,-1,true,"kagune de coraza: cada golpe te cubre 1,5 s (-70% daño)"},
+  {"puas","Ukaku","ghoul","spikes",12.f,8.f,14.f,1.10f,1,-1,false,"kagune de esquirlas: disparo a distancia"},
+  {"hoja","Quinque Hoja","investigator","blade",2.6f,60.f,11.f,.50f,2,-1,false,"espada equilibrada"},
+  {"lanza","Quinque Lanza","investigator","lance",3.8f,25.f,13.f,.80f,2,-1,false,"largo alcance, estrecha"},
+  {"pistola","Quinque Pistola","investigator","tracer",18.f,5.f,8.f,.35f,1,12,false,"12 balas, recarga 1,5 s"},
+  {"martillo","Quinque Martillo","investigator","hammer",2.4f,70.f,20.f,1.30f,3,-1,false,"lento, golpea hasta 3"}};
 static const WeaponDef* defOf(const std::string& id){ for(const WeaponDef& w:kWeapons) if(id==w.id) return &w; return nullptr; }
 static const WeaponDef* firstOf(const std::string& f){ for(const WeaponDef& w:kWeapons) if(f==w.faction) return &w; return nullptr; }
 static const WeaponDef* current(const Editor::HudStats& h){ const WeaponDef* w=defOf(h.weapon); if(w&&h.faction==w->faction) return w; return firstOf(h.faction); }

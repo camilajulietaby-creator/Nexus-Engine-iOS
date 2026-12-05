@@ -86,8 +86,8 @@ enum GenericPanels {
               q("Ocultar barra de Hambre", "hud.widget", ["screen": "main", "id": "hunger", "value": false]), q("Mostrar barra de Hambre", "hud.widget", ["screen": "main", "id": "hunger", "value": true]),
               q("Ocultar yenes", "hud.widget", ["screen": "main", "id": "yen", "value": false]), q("Mostrar yenes", "hud.widget", ["screen": "main", "id": "yen", "value": true]),
               q("🔁 Siguiente arma", "weapon.next"), q("✨ Ataque especial (esencia 100)", "combat.special"),
-              q("👹 Kagune Látigo", "weapon.set", ["id": "latigo"]), q("👹 Kagune Garras", "weapon.set", ["id": "garras"]), q("👹 Kagune Escudo", "weapon.set", ["id": "escudo"]), q("👹 Kagune Púas", "weapon.set", ["id": "puas"]),
-              q("🕶 Hoja de Tungsteno", "weapon.set", ["id": "hoja"]), q("🕶 Lanza de Choque", "weapon.set", ["id": "lanza"]), q("🕶 Pistola Supresora", "weapon.set", ["id": "pistola"]), q("🕶 Martillo Pesado", "weapon.set", ["id": "martillo"]),
+              q("👹 Rinkaku", "weapon.set", ["id": "latigo"]), q("👹 Bikaku", "weapon.set", ["id": "garras"]), q("👹 Koukaku", "weapon.set", ["id": "escudo"]), q("👹 Ukaku", "weapon.set", ["id": "puas"]),
+              q("🕶 Quinque Hoja", "weapon.set", ["id": "hoja"]), q("🕶 Quinque Lanza", "weapon.set", ["id": "lanza"]), q("🕶 Quinque Pistola", "weapon.set", ["id": "pistola"]), q("🕶 Quinque Martillo", "weapon.set", ["id": "martillo"]),
               q("⚔ Atacar (en Play)", "combat.attack"), q("🍖 Comer cadáver cercano", "combat.eat"), q("👤 Crear enemigo", "combat.spawn", ["kind": "enemy", "count": 1]), q("🙂 Crear civil", "combat.spawn", ["kind": "civil", "count": 1]),
               q("🌙 Hora: noche 22:00", "environment.time", ["hours": 22.0]), q("🌆 Hora: atardecer 18:30", "environment.time", ["hours": 18.5]), q("☀️ Hora: día 12:00", "environment.time", ["hours": 12.0]),
               q("♻️ Reponer HUDs originales", "hud.preset"), q("🔄 Reiniciar personaje", "hud.reset")]

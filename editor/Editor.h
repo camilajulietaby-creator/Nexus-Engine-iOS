@@ -209,7 +209,8 @@ public:
   struct AutoBuild { bool active=false,city=false; int cols=3,rows=3,done=0,total=0; float size=45.f,interval=1.5f,acc=0.f; std::string preset="flat",status;
     Vec3 origin{}; std::vector<std::pair<int,int>> pending; std::map<std::pair<int,int>,ObjectId> built; } autoBuild_;
   bool autoBuildStart(const Json& args,std::string* err); void autoBuildStop(const std::string& why); void autoBuildTick(float dt); Json autoBuildJson()const;
-  static constexpr int kCityVariants=23;                                    // block_a .. block_w
+  static constexpr int kCityVariants=25;                                    // block_a .. block_y (x, y carry a Meshy landmark with a walk-in room)
+  static constexpr int kCityRandomVariants=23;                              // auto-build picks only a..w (the landmarks are heavy: placed by hand)
   // Nexus Modeler (beta). All edits are plain mesh operations; see docs/MODELER_PLAN.md
   ObjectId modelerNew(const std::string& kind,std::string* err=nullptr,const Json& args=Json());                  // box | plane | cylinder -> a new model object (Assets/Models/Modeler/)
   Json modelerOp(const std::string& op,const Json& args);                                  // select/extrude/inset/delete/move/scale/flip/mirror/merge/smooth/undo/redo (on the selected modeled object)

@@ -123,8 +123,11 @@ def build_w(seed):                                                  # Tienda de 
     g.lights.append(dict(pos=[21.0, y+3.3, 22.0], color=[.7, .88, 1.0], intensity=34.0, range=11.0, kind='lamp')); g.lights.append(dict(pos=[21.5, y+3.4, 33.0], color=[.4, .8, 1.0], intensity=24.0, range=9.0, kind='neon'))
     g.signs = []; return g
 
+def build_flat(seed):                                               # x / y: only the road + sidewalk platform; the Meshy landmark (Landmark_Obra / Landmark_Garaje, see opt_landmark.py) is placed on it by the editor
+    g = Glb(); base_tile(g); g.signs = []; return g
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for v, fn, seed in (('s', build_s, 2020), ('t', build_t, 2121), ('u', build_u, 2222), ('v', build_v, 2323), ('w', build_w, 2424)):
+    for v, fn, seed in (('s', build_s, 2020), ('t', build_t, 2121), ('u', build_u, 2222), ('v', build_v, 2323), ('w', build_w, 2424), ('x', build_flat, 2525), ('y', build_flat, 2626)):
         g = fn(seed); g.signs = getattr(g, 'signs', []); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+f'block_{v}.signs.json', 'w'))
         print(v, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

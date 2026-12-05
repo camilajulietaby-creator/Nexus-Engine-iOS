@@ -34,7 +34,7 @@ ObjectId Editor::placeProp(const std::string& key,const Vec3& pos,float yawDeg,s
 bool Editor::buildGhoulWard(std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(project_.root().empty()) return fail("open a project first");
-  newScene(); static const int layout[5][8]={{11,4,13,18,14,19,15,2},{4,11,2,18,10,5,1,3},{11,12,0,18,8,17,16,5},{4,22,21,18,20,1,3,0},{0,3,2,18,6,9,7,14}};   // 8 x 5 blocks = 360 x 225 m. West (left) = CCG side (HQ, lab, Quinque shop); column 3 = train tracks; east (right) = ghoul side (Anteiku, market, arena, garage)
+  newScene(); static const int layout[5][8]={{11,4,13,18,14,23,15,2},{4,11,2,18,10,5,1,3},{11,12,0,18,8,17,16,5},{4,22,21,18,20,1,3,0},{0,3,2,18,6,24,7,14}};   // 8 x 5 blocks = 360 x 225 m. West (left) = CCG side (HQ, lab, Quinque shop); column 3 = train tracks; east (right) = ghoul side (Anteiku, market, arena, garage)
   beginGroup("Ghoul Ward starter"); std::string e;
   for(int r=0;r<5;r++) for(int c=0;c<8;c++){ if(!placeCityBlock(layout[r][c],{c*45.f,0.f,r*45.f},&e)){ endGroup(); return fail("city block: "+e); } }
   struct M{ const char* name; float x,z; }; static const M marks[]={
@@ -53,7 +53,7 @@ bool Editor::buildGhoulWard(std::string* err){
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");
-  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w"}; static const char* labels[kCityVariants]={"Manzana Centro A","Manzana Centro B","Manzana Centro C","Manzana Centro D","Torre de Vidrio Escalonada","Casas en Hilera","Konbini y Departamentos","Patio Industrial","Santuario Torii","Estacionamiento con Rampa","Cafe Refugio","Torres Gemelas de Vidrio","Plaza de la Fuente","Cuartel de Investigadores","Almacen y Contenedores","Torre de Radio","Estadio del Distrito","Mercado Callejero","Vias de Tren","Obra en Construccion","Estacion de Servicio","Laboratorio CCG","Tienda de Quinques"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
+  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y"}; static const char* labels[kCityVariants]={"Manzana Centro A","Manzana Centro B","Manzana Centro C","Manzana Centro D","Torre de Vidrio Escalonada","Casas en Hilera","Konbini y Departamentos","Patio Industrial","Santuario Torii","Estacionamiento con Rampa","Cafe Refugio","Torres Gemelas de Vidrio","Plaza de la Fuente","Cuartel de Investigadores","Almacen y Contenedores","Torre de Radio","Estadio del Distrito","Mercado Callejero","Vias de Tren","Obra en Construccion","Estacion de Servicio","Laboratorio CCG","Tienda de Quinques","Obra de Construccion (entrable)","Garaje del Jefe (entrable)"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
   if(bundledAssetsRoot.empty()) return fail("no bundled city blocks on this device");
   const std::string srcDir=bundledAssetsRoot+"/models/city/"; std::error_code ec; if(!fs::is_regular_file(srcDir+file,ec)) return fail("bundled city block not found: "+file);
   fs::create_directories(project_.abs("Assets/Models/City"),ec);
@@ -71,5 +71,11 @@ ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err)
   { Json signs=Json::array(); { std::ifstream in(srcDir+"block_"+v+".signs.json"); if(in){ std::stringstream ss; ss<<in.rdbuf(); std::string pe; Json j; if(Json::parse(ss.str(),j,&pe)&&j.isArray()) signs=j; } }
     const size_t total=signs.size(), want=std::min<size_t>(4,total);                                  // a few per block, spread out (each is a bracket + a swinging sign)
     for(size_t k=0;k<want;k++){ const Json& S=signs.at(total*k/want); const Json& P=S["pos"]; placeHangingSign(S["variant"].asInt(0),{P.at(0).asFloat(),P.at(1).asFloat(),P.at(2).asFloat()},S["yaw"].asFloat(0),n); } }
+  if(variant%kCityVariants>=kCityRandomVariants){                                                  /* Meshy landmark: solid shell + a doorway and a room built behind it, so the player walks in */
+    const std::string lf=(variant%kCityVariants==kCityRandomVariants)?"Landmark_Obra":"Landmark_Garaje"; fs::create_directories(project_.abs("Assets/Models/City"),ec);
+    for(const char* ext:{".glb",".lights.json"}){ const std::string f="city/"+lf+ext; if(fs::is_regular_file(bundledAssetsRoot+"/models/"+f,ec)) fs::copy_file(bundledAssetsRoot+"/models/"+f,project_.abs("Assets/Models/City/"+lf+ext),fs::copy_options::overwrite_existing,ec); }
+    ObjectId lm=addModel("Assets/Models/City/"+lf+".glb",n); if(lm){ rename(lm,lf); Transform lt; lt.position={22.5f,.12f,22.5f}; w_.setLocal(lm,lt);
+      std::string ce; if(w_.addComponent(lm,"Collider",&ce)){ w_.setProperty(lm,"Collider","shape",Json("mesh")); w_.setProperty(lm,"Collider","mesh",Json("")); }
+      std::ifstream in(project_.abs("Assets/Models/City/"+lf+".lights.json")); if(in){ std::stringstream ss; ss<<in.rdbuf(); std::string pe; Json j; if(Json::parse(ss.str(),j,&pe)&&j.isArray()) for(size_t i=0;i<j.size();i++){ const Json& L=j.at(i); const Json& P=L["pos"]; ObjectId l=createLight(LightType::Point,n); if(!l) continue; Transform t2; t2.position={22.5f+P.at(0).asFloat(),.12f+P.at(1).asFloat(),22.5f+P.at(2).asFloat()}; w_.setLocal(l,t2); rename(l,"Luz interior"); w_.setProperty(l,"Light","intensity",Json(L["intensity"].asFloat(26.f))); w_.setProperty(l,"Light","range",Json(L["range"].asFloat(9.f))); } } } }
   select(n); endGroup(); return n; }
 }

@@ -25,7 +25,7 @@ target_include_directories(nexus_core PRIVATE third_party)
 target_link_libraries(nexus_core PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 target_compile_options(nexus_core PRIVATE -Wall -Wextra)
 # Editor core (Stage 5): headless C++ with no UI code. The runtime/game app does NOT link it (see platform/ios/project.yml targets).
-add_library(nexus_editor STATIC editor/Project.cpp editor/Gizmo.cpp editor/Editor.cpp editor/EditorViewport.cpp editor/EditorPanels.cpp editor/EditorPhysics.cpp editor/EditorAnimation.cpp editor/EditorScripting.cpp editor/EditorNavAudio.cpp editor/EditorTerrain.cpp editor/EditorNature.cpp editor/EditorCity.cpp editor/EditorHud.cpp editor/EditorModeler.cpp editor/PlayerRig.cpp)
+add_library(nexus_editor STATIC editor/Project.cpp editor/Gizmo.cpp editor/Editor.cpp editor/EditorViewport.cpp editor/EditorPanels.cpp editor/EditorPhysics.cpp editor/EditorAnimation.cpp editor/EditorScripting.cpp editor/EditorNavAudio.cpp editor/EditorTerrain.cpp editor/EditorNature.cpp editor/EditorCity.cpp editor/EditorHud.cpp editor/EditorCombat.cpp editor/EditorModeler.cpp editor/PlayerRig.cpp)
 target_include_directories(nexus_editor PUBLIC engine editor)
 target_link_libraries(nexus_editor PUBLIC nexus_core)
 target_compile_options(nexus_editor PRIVATE -Wall -Wextra)

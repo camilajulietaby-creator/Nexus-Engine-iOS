@@ -14,7 +14,7 @@ enum GenericPanels {
     switch id {
     case "scripting": return "C# scripts build in the editor core, but there is no .NET runtime on iOS: scripts do not execute on the device."
     case "modeler": return "Nexus Modeler (beta): create a primitive, turn on face select and tap a face, then extrude / inset / move. Edits are rewritten to Assets/Models/Modeler and have their own undo here."
-    case "hud": return "HUD: todos los HUDs del juego se guardan en el proyecto (Hud/hud.json) y se ven en Play. Reglas: el Ghoul pierde hambre con el tiempo (más si corre o pelea, menos en zona segura); con hambre baja pega y corre menos; a hambre < 10 pierde vida. Pegar sube la esencia (+daño). Los botones de prueba aplican al personaje."
+    case "hud": return "HUD: todos los HUDs del juego se guardan en el proyecto (Hud/hud.json) y se ven en Play. Reglas: el Ghoul pierde hambre con el tiempo (más si corre o pelea, menos en zona segura); con hambre baja pega y corre menos; a hambre < 10 pierde vida. Pegar sube la esencia (+daño). Los botones de prueba aplican al personaje. Combate: en Play usá ⚔ Atacar (enemigos \"Enemigo ...\" te persiguen y pegan; \"Civil ...\" huyen) y 🍖 Comer cerca de un cadáver (solo Ghoul)."
     case "navigation", "audio", "particles": return "Play (Physics tab) is required for runtime-only actions; selection-based actions use the selected object."
     case "optimization": return "Antialiasing: FXAA only (MSAA/TAA are not implemented)."
     default: return nil
@@ -85,6 +85,7 @@ enum GenericPanels {
               q("📋 HUD principal: mostrar / ocultar", "hud.screen", ["id": "main"]), q("☰ Menú Stats/Focus: mostrar / ocultar", "hud.screen", ["id": "menu"]),
               q("Ocultar barra de Hambre", "hud.widget", ["screen": "main", "id": "hunger", "value": false]), q("Mostrar barra de Hambre", "hud.widget", ["screen": "main", "id": "hunger", "value": true]),
               q("Ocultar yenes", "hud.widget", ["screen": "main", "id": "yen", "value": false]), q("Mostrar yenes", "hud.widget", ["screen": "main", "id": "yen", "value": true]),
+              q("⚔ Atacar (en Play)", "combat.attack"), q("🍖 Comer cadáver cercano", "combat.eat"), q("👤 Crear enemigo", "combat.spawn", ["kind": "enemy", "count": 1]), q("🙂 Crear civil", "combat.spawn", ["kind": "civil", "count": 1]),
               q("🌙 Hora: noche 22:00", "environment.time", ["hours": 22.0]), q("🌆 Hora: atardecer 18:30", "environment.time", ["hours": 18.5]), q("☀️ Hora: día 12:00", "environment.time", ["hours": 12.0]),
               q("♻️ Reponer HUDs originales", "hud.preset"), q("🔄 Reiniciar personaje", "hud.reset")]
     case "navigation": return [q("Bake navmesh (check)", "nav.bake")]

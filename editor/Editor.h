@@ -141,7 +141,7 @@ public:
   void playerLook(float dxPoints,float dyPoints){ if(rig_) rig_->look(dxPoints,dyPoints); }
   void playerZoom(float factor){ if(rig_) rig_->zoom(factor); }
   bool playerSetCamera(const std::string& mode);                // "first" | "second" | "third" | "next"
-  Json playerJson()const;
+  Json playerJson()const; Vec3 playerFeet()const{ return rig_?rig_->feet():Vec3{}; } float playerHeading()const{ return rig_?rig_->heading():0.f; }
   // ---- Game HUD + character stats (Ghoul Ward): rules live in EditorHud.cpp; layouts (screens of widgets) are saved in <project>/Hud/hud.json
   struct HudStats { int level=1; double exp=0; int points=0; int focus[4]={0,0,0,0};          // focus: 0 vida, 1 velocidad, 2 dano, 3 resistencia
     float hp=100, hpMax=100, stamina=100, staminaMax=100, hunger=100, essence=0, yen=0; int rep=0; std::string faction="ghoul"; bool safe=false, sprint=false, dead=false; float combatT=999.f; int deaths=0; };
@@ -149,6 +149,12 @@ public:
   void hudTick(float dt);                                       // hunger / stamina / health / essence rules (called every Play frame)
   float hudDamageMult()const; float hudSpeedMult()const; float hudDefense()const; int hudExpNext()const; const char* hudHungerState()const;
   Json hudJson(); Json hudLayoutJson();                         // panel "hud" (stats + screens) and panel "hudLayout" (what the play overlay draws)
+  // ---- combat (Ghoul Ward): melee attack, foes (objects named "Enemigo ..."), civilians ("Civil ..."), corpses to eat. Rules in EditorCombat.cpp.
+  struct Foe { ObjectId id=0; float hp=40.f, hpMax=40.f, atkCd=0.f; bool dead=false, civilian=false, eaten=false; };
+  ObjectId spawnFoe(bool civilian,const Vec3& pos,std::string* err=nullptr);
+  Json combatAttack(); Json combatEat(); void combatTick(float dt); void combatStart(); Json combatJson();
+  void hudDamage(float raw); void hudAddExp(float amount);
+  const std::vector<Foe>& foes()const{ return foes_; }
   bool hudLoadLayout(std::string* err=nullptr); bool hudSaveLayout(std::string* err=nullptr); void hudDefaultLayout();
   Camera viewCamera()const;                                     // the camera used for the next frame (editor or the scene's active camera)
   Ray pickRay(float px,float py)const;                          // screen pixel -> world ray
@@ -305,6 +311,7 @@ private:
   struct DragStart { ObjectId id; Transform world, local; };
   std::vector<DragStart> dragStart_; Vec3 dragPivot_{}; Quat dragOrient_{}; bool dragGrouped_=false;
   float tapPx_=0, tapPy_=0; bool inUndo_=false;
+  std::vector<Foe> foes_; float attackCd_=0.f; int foeCounter_=0;
   HudStats hud_; Json hudScreens_=Json::array(); bool hudLoaded_=false, hudRun_=false;
   std::unique_ptr<PlayerRig> rig_;                              // Play-mode character + camera (only while playing, only when a Player object exists)
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;

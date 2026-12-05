@@ -42,7 +42,7 @@ void PlayerRig::setMode(PlayerCameraMode m){
   mode_=m; camOffset_=0; camYaw_=m==PlayerCameraMode::Second?heading_+kPi:heading_; if(m==PlayerCameraMode::First) camPitch_=std::max(-1.2f,std::min(1.2f,camPitch_)); }
 PlayerCameraMode PlayerRig::cycleMode(){
   setMode(mode_==PlayerCameraMode::Third?PlayerCameraMode::First:(mode_==PlayerCameraMode::First?PlayerCameraMode::Second:PlayerCameraMode::Third)); return mode_; }
-float PlayerRig::speedFor(float m)const{ return m<=.6f?pc_.walkSpeed*(m/.6f):pc_.walkSpeed+(pc_.runSpeed-pc_.walkSpeed)*((m-.6f)/.4f); }
+float PlayerRig::speedFor(float m)const{ return speedScale_*(m<=.6f?pc_.walkSpeed*(m/.6f):pc_.walkSpeed+(pc_.runSpeed-pc_.walkSpeed)*((m-.6f)/.4f)); }
 float PlayerRig::speedNow()const{ if(!cc_||!sp_||sp_->fixedDt()<=0.f) return 0.f; Vec3 m=cc_->state().moved; return std::sqrt(m.x*m.x+m.z*m.z)/sp_->fixedDt(); }
 void PlayerRig::step(float fixed){
   if(!cc_) return;

@@ -34,3 +34,10 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
   Essence +4 per hit, decays after 10 s out of combat, up to +50 % damage. Level/EXP (100*level^1.35), 3 focus points per level (Vida, Velocidad, Dano, Resistencia). Death: half health, essence lost, -10 % yen. Investigators never starve.
 * Not wired yet: real combat events (hits/kills should call hud.hit / hud.damage / hud.exp), eating civilians, yen jobs, applying speed/damage multipliers to the PlayerRig, save/load of the character, shops.
 * Ghoul Ward starts at night (Environment object "Ambiente (hora del dia)", time 21.5, frozen); change it in the HUD tab.
+
+## Implemented: combat v1 (editor/EditorCombat.cpp)
+* Foes are scene objects named `Enemigo ...` (hostile investigators: 40 hp, chase within 14 m, hit 8 every 1.6 s at 1.9 m) and `Civil ...` (25 hp, flee). Found by name when Play starts. Ghoul Ward spawns 3 + 3.
+* Attack (`combat.attack`, button "⚔ Atacar"): 0.55 s cooldown, 12 dmg x HUD damage multiplier, 2.4 m reach, ±75° cone; +4 essence per hit; Attack/Hit/Death animation triggers; kill = EXP (30 / 10), yen (40 / 15), reputation (+1 vs investigator as ghoul, -2 for a civilian).
+* Eat (`combat.eat`, "🍖 Comer"): ghoul only, corpse within 2.5 m, +35 hunger (+45 civilian), corpse disappears. Hunger/focus now scale the player's speed (PlayerRig::setSpeedScale).
+* Health bars over foes come from panel `hudLayout`.targets (projected by the core), drawn by GameHudView (UNVERIFIED on device).
+* Still missing: real ranged/organ weapons (Whip/Claws/...), dodge/block, enemy variety/levels, respawn of foes, boss, nav-mesh pathing (foes walk straight), kill/death animations quality on the real mesh.

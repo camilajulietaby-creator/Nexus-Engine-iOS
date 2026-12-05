@@ -5,6 +5,7 @@ final class GameHudView: UIView {
   var onAction: ((String, JSONObject) -> Void)?
   private struct Item { let spec: JSONObject; let view: UIView; let fill: UIView?; let label: UILabel? }
   private var items: [Item] = []; private var signature = ""
+  private var tagViews: [UIView] = []   // health bars over foes / civilians (normalised screen positions come from the core, panel "hudLayout".targets)
   override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = true }
   required init?(coder: NSCoder) { fatalError() }
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { let v = super.hitTest(point, with: event); return v === self ? nil : v }   // touches pass through to the game
@@ -32,7 +33,18 @@ final class GameHudView: UIView {
         it.label?.text = "\(it.spec.str("label"))  \(Int(cur.rounded()))/\(Int(mx))"
       } else if t == "text" { it.label?.text = fill(it.spec.str("text"), vals) }
     }
+    updateTargets(layout.arr("targets"))
     setNeedsLayout()
+  }
+  private func updateTargets(_ t: [JSONObject]) {
+    while tagViews.count < t.count { let v = UIView(); v.backgroundColor = UIColor.black.withAlphaComponent(0.6); v.layer.cornerRadius = 3; v.clipsToBounds = true; v.isUserInteractionEnabled = false
+      let f = UIView(); f.tag = 1; v.addSubview(f); addSubview(v); tagViews.append(v) }
+    for (i, v) in tagViews.enumerated() {
+      if i >= t.count { v.isHidden = true; continue }
+      let d = t[i]; v.isHidden = false; let w: CGFloat = 56, h: CGFloat = 7
+      v.frame = CGRect(x: CGFloat(d.num("x")) * bounds.width - w / 2, y: CGFloat(d.num("y")) * bounds.height - h / 2, width: w, height: h)
+      if let f = v.viewWithTag(1) { f.backgroundColor = d.bool("civil") ? UIColor.systemBlue : UIColor.systemRed; f.frame = CGRect(x: 0, y: 0, width: w * CGFloat(max(0, min(1, d.num("hp") / max(d.num("hpMax"), 1)))), height: h) }
+    }
   }
   private func rebuild(_ specs: [JSONObject]) {
     subviews.forEach { $0.removeFromSuperview() }; items = []

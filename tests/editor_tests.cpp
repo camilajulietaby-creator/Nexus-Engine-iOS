@@ -586,6 +586,18 @@ static void testCityBlocks(){
       CHECK(g.perform("hud.widget",J("{\"screen\":\"main\",\"id\":\"yen\",\"value\":false}"))["ok"].asBool()); CHECK(!g.perform("hud.widget",J("{\"screen\":\"main\",\"id\":\"nope\"}"))["ok"].asBool());
       { std::ifstream in(g.project().abs("Hud/hud.json")); std::stringstream ss; ss<<in.rdbuf(); CHECK(ss.str().find("\"visible\": false")!=std::string::npos||ss.str().find("\"visible\":false")!=std::string::npos); }
       CHECK(g.perform("hud.preset",J("{}"))["ok"].asBool()); CHECK(g.panel("hudLayout")["screens"].at(0)["widgets"].size()>=8); }
+    { std::printf("editor: combat\n"); g.perform("hud.reset",J("{}")); CHECK(g.play()&&g.playerActive()); for(int i=0;i<60;i++) g.simulate(1.f/60.f);
+      CHECK(g.foes().size()==6); int en=0,ci=0; for(auto& f:g.foes()){ if(f.civilian) ci++; else en++; } CHECK(en==3&&ci==3);
+      const Editor::HudStats& h=g.hudStats(); auto place=[&](size_t idx,float dist){ Vec3 p=g.playerFeet(); Vec3 fw{-std::sin(g.playerHeading()),0.f,-std::cos(g.playerHeading())}; Transform t; t.position={p.x+fw.x*dist,p.y,p.z+fw.z*dist}; gw.setLocal(g.foes()[idx].id,t); };
+      place(0,1.6f); CHECK(!g.perform("combat.attack",J("{}"))["ok"].asBool()==false); Json a=g.perform("combat.attack",J("{}")); (void)a;
+      float hp0=g.foes()[0].hp; CHECK(hp0<40.f||g.foes()[0].dead); CHECK(h.essence>=3.9f);
+      for(int i=0;i<6&&!g.foes()[0].dead;i++){ for(int k=0;k<40;k++){ g.simulate(1.f/60.f); } place(0,1.6f); g.perform("combat.attack",J("{}")); }
+      CHECK(g.foes()[0].dead); CHECK(h.yen>=40.f&&h.exp>0.f&&h.rep>=1);
+      place(0,1.0f); CHECK(g.perform("combat.eat",J("{}"))["ok"].asBool()&&g.foes()[0].eaten); CHECK(!g.perform("combat.eat",J("{}"))["ok"].asBool());                      // corpse eaten once
+      CHECK(g.foes()[3].civilian); place(3,1.5f); for(int k=0;k<40;k++) g.simulate(1.f/60.f); for(int i=0;i<6&&!g.foes()[3].dead;i++){ place(3,1.6f); g.perform("combat.attack",J("{}")); for(int k=0;k<40;k++) g.simulate(1.f/60.f); } CHECK(g.foes()[3].dead&&h.rep<1);   // killing a civilian costs reputation
+      const float hpBefore=h.hp; place(1,1.5f); for(int k=0;k<200;k++){ g.simulate(1.f/60.f); } CHECK(h.hp<hpBefore-6.f||h.deaths>0);                                    // an enemy in reach hits back
+      CHECK(g.panel("combat")["foes"].size()==6); g.stop(); }
+
   }   // starter project: 3x3 ward + playable hero
   // grow a city: 3 x 3, one block per step, Stop works
   Env E2("ed_city2"); Editor& e2=E2.ed; e2.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets";

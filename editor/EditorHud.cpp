@@ -100,6 +100,6 @@ Json Editor::hudJson(){
   Json s=Json::object(); s.set("level",h.level); s.set("exp",(int)h.exp); s.set("expNext",hudExpNext()); s.set("focusPoints",h.points); s.set("hp",std::round(h.hp)); s.set("hpMax",h.hpMax); s.set("stamina",std::round(h.stamina));
   s.set("hunger",std::round(h.hunger*10.f)/10.f); s.set("hungerState",std::string(hudHungerState())); s.set("essence",std::round(h.essence*10.f)/10.f); s.set("yen",(int)h.yen); s.set("reputation",h.rep); s.set("safeZone",h.safe); s.set("deaths",h.deaths);
   s.set("damageMult",hudDamageMult()); s.set("speedMult",hudSpeedMult()); s.set("defense",hudDefense()); j.set("stats",s);
-  Json sc=Json::array(); for(auto& x:hudScreens_.items()){ Json o=Json::object(); o.set("id",x["id"].asString()); o.set("name",x["name"].asString()); o.set("visible",x["visible"].asBool()); o.set("widgets",x["widgets"].size()); sc.push(o); } j.set("screens",sc);
+  Json sc=Json::array(); for(auto& x:hudScreens_.items()){ Json o=Json::object(); o.set("id",x["id"].asString()); o.set("name",x["name"].asString()); o.set("visible",x["visible"].asBool()); o.set("widgets",(uint64_t)x["widgets"].size()); sc.push(o); } j.set("screens",sc);
   j.set("saved",!project_.root().empty()&&fs::exists(project_.abs("Hud/hud.json"))); return j; }
 }

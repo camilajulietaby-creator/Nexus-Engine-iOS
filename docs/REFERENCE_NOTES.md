@@ -20,3 +20,13 @@ Purple round touch buttons: MENU, EQUIP/UNEQUIP, "+"; right side BLOCK, dash, po
 3. Investigator HQ block (dark institutional, own emblem) with interior.
 4. Industrial block: warehouse with catwalk + container yard.
 5. Radio tower prop.
+
+## Batch 2 (20 more screenshots)
+* Streets: wide dark-asphalt roads, brick-pattern sidewalks, chain-link fences along lots, tall lamps; mid-rise gray / pink / beige apartment blocks with horizontal balcony bands.
+* Landmarks: domed dark-blue building, cylindrical dark tower, glass university tower with a name sign, shop with yellow awning and red base, flat glass-front convenience store.
+* Cafe interior (the refuge idea): wood floor, dark-red wainscot, cream walls, green chairs, round dark tables with stools, ceiling fans and pendant lamps, counter with shelves, back room with shelves of jars and barrels, stairs with red brick wall, wooden doors.
+* Stadium: green field, orange running track, white stands, four floodlight masts.
+* Market street: stalls with coloured canopies (blue, yellow, white, red) and wooden counters.
+* Parking structure: concrete pillars, ramps, long orange strip lights, painted bays, a hanging banner.
+* Diner-like room: pink tile walls, black-and-white checker floor, yellow stools along a counter.
+* Dark flat-roof building seen from above; extra HUD buttons for the selected power set.

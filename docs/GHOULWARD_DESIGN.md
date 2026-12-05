@@ -87,3 +87,8 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 - `importCharacter` makes every imported character the Player. buildGhoulWard imported the hero first and the NPCs after, so the controlled character was the last civilian (blue shirt, brown hair). `spawnFoe` now gives the Player component back, and a test checks that the only Player is "Jugador".
 ## Animation polish (first pass)
 - tools/anim/tune_library.py abducts both upper arms by 11 deg (idle), 7 deg (walks), 5 deg (run) in the shared Mixamo clips (pristine copy in tools/anim/Mixamo_Library.orig.glb), because the blocky torso is wider than a Mixamo body. Planned next: carry poses (briefcase hand, sword hand), better walk with items, physics / skeleton for the Quinques. HUD polish waits for the GitHub release.
+
+## Faces supplied by the owner
+- `tools/char/faces/face{1_ghoul,2_ccg,3_civil,4_civil2}.jpg` are the owner's reference art. `gen_blocky.face_img` turns the white border into transparency (eye whites stay), crops, fits and composites on the skin colour; the result is the face texture of the head's front quad.
+- Face 1 -> Block_Ghoul, face 2 -> Block_CCG (eyes and brows only, NO mouth by owner's request), faces 3/4 -> Block_Civil/Block_Civil2 (include their own mouth).
+- Hair will later come from Meshy as a separate piece attached to `mixamorig:Head`; the painted/geometry hair stays until then. Framing of each face is an estimate, to be tuned with device screenshots.

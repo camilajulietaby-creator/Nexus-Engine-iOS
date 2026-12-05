@@ -43,7 +43,22 @@ def shaded_png(col, w=32, h=64, edge=.22, band=None, seed=1, noise=2.5, folds=0)
     im = vignette(im, edge); b = io.BytesIO(); im.save(b, 'PNG'); return b.getvalue()
 def canvas(w, h, col): im = Image.new('RGB', (w*S, h*S), col); return im, ImageDraw.Draw(im)
 def done(im, w, h): im = im.resize((w, h), Image.LANCZOS); b = io.BytesIO(); im.save(b, 'PNG'); return b.getvalue()
+def face_img(path, skin, size=128):
+    """user-supplied face art: white background -> transparent (only white connected to the border, so eye whites stay), cropped, fitted and composited on the skin colour"""
+    from scipy import ndimage as ndi
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32); mn = a.min(axis=2)
+    lab, n = ndi.label(mn > 232); edge = set(lab[0, :]) | set(lab[-1, :]) | set(lab[:, 0]) | set(lab[:, -1]); edge.discard(0)
+    bg = np.isin(lab, list(edge)); zone = ndi.binary_dilation(bg, iterations=3)
+    al = np.where(zone, np.clip((248 - mn) / 70, 0, 1), 1.0); al[bg & (mn > 240)] = 0
+    ys, xs = np.where(al > .15); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1
+    rgba = np.dstack([a, al*255]).astype(np.uint8)[y0:y1, x0:x1]; im = Image.fromarray(rgba, 'RGBA'); cw, ch = im.size
+    wide = cw / ch > 1.8; tw = int(size*.94) if wide else int(size*.98); th = int(ch*tw/cw)
+    if th > size*.98: th = int(size*.98); tw = int(cw*th/ch)
+    im = im.resize((tw, th), Image.LANCZOS); base = Image.new('RGBA', (size, size), tuple(skin)+(255,))
+    base.alpha_composite(im, ((size-tw)//2, int(size*.50-th/2) if wide else (size-th)//2)); b = io.BytesIO(); base.convert('RGB').save(b, 'PNG'); return b.getvalue()
 def face_png(kind, skin):
+    import os
+    if kind.endswith('.jpg') or kind.endswith('.png'): return face_img(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'faces', kind), skin)
     w = h = 128; im, d = canvas(w, h, skin); k = S
     def ell(x0, y0, x1, y1, col): d.ellipse([x0*k, y0*k, x1*k, y1*k], fill=col)
     def rect(x0, y0, x1, y1, col, r=0): d.rounded_rectangle([x0*k, y0*k, x1*k, y1*k], radius=r*k, fill=col)
@@ -178,10 +193,10 @@ def write(m, path):
 
 C = lambda r, g, b: (r/255, g/255, b/255)
 VARS = {
- 'Block_Ghoul': dict(skin=C(236, 222, 190), shirt=C(22, 22, 26), sleeve=C(22, 22, 26), pants=C(16, 16, 20), shoes=C(20, 20, 24), hair=C(18, 16, 20), face='player', torso='player', hair_style='long_fringe', forearm='skin'),
- 'Block_CCG': dict(skin=C(235, 200, 170), shirt=C(26, 30, 44), sleeve=C(26, 30, 44), pants=C(26, 30, 44), shoes=C(14, 14, 16), hair=C(20, 18, 22), face='ccg', torso='ccg', hair_style='short'),
- 'Block_Civil': dict(skin=C(245, 210, 180), shirt=C(52, 110, 190), sleeve=C(52, 110, 190), pants=C(190, 170, 130), shoes=C(70, 50, 40), hair=C(90, 55, 30), face='civil', torso='civil', hair_style='short', forearm='skin'),
- 'Block_Civil2': dict(skin=C(210, 160, 125), shirt=C(200, 70, 80), sleeve=C(200, 70, 80), pants=C(60, 60, 80), shoes=C(240, 240, 240), hair=C(30, 20, 18), face='civil', torso='civil', hair_style='long', forearm='skin'),
+ 'Block_Ghoul': dict(skin=C(236, 222, 190), shirt=C(22, 22, 26), sleeve=C(22, 22, 26), pants=C(16, 16, 20), shoes=C(20, 20, 24), hair=C(18, 16, 20), face='face1_ghoul.jpg', torso='player', hair_style='long_fringe', forearm='skin'),
+ 'Block_CCG': dict(skin=C(235, 200, 170), shirt=C(26, 30, 44), sleeve=C(26, 30, 44), pants=C(26, 30, 44), shoes=C(14, 14, 16), hair=C(20, 18, 22), face='face2_ccg.jpg', torso='ccg', hair_style='short'),
+ 'Block_Civil': dict(skin=C(245, 210, 180), shirt=C(52, 110, 190), sleeve=C(52, 110, 190), pants=C(190, 170, 130), shoes=C(70, 50, 40), hair=C(90, 55, 30), face='face3_civil.jpg', torso='civil', hair_style='short', forearm='skin'),
+ 'Block_Civil2': dict(skin=C(210, 160, 125), shirt=C(200, 70, 80), sleeve=C(200, 70, 80), pants=C(60, 60, 80), shoes=C(240, 240, 240), hair=C(30, 20, 18), face='face4_civil2.jpg', torso='civil', hair_style='long', forearm='skin'),
 }
 if __name__ == '__main__':
     for name, var in VARS.items():

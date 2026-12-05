@@ -60,6 +60,16 @@ final class ProjectsViewController: UIViewController, UITableViewDataSource, UIT
   }
   private func fail(_ e: Error) { let a = UIAlertController(title: "Projects", message: e.localizedDescription, preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); present(a, animated: true) }
   private func newProject() {
+    let a = UIAlertController(title: "New project", message: nil, preferredStyle: .actionSheet)
+    a.addAction(UIAlertAction(title: "Empty project", style: .default) { [weak self] _ in self?.newEmptyProject() })
+    a.addAction(UIAlertAction(title: "Ghoul Ward (starter: city + hero)", style: .default) { [weak self] _ in
+      do { let u = try ProjectStore.create("Ghoul Ward"); ProjectStore.updateMeta(u, ["template": "ghoulward"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
+    })
+    a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+    a.popoverPresentationController?.sourceView = view; a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+    present(a, animated: true)
+  }
+  private func newEmptyProject() {
     prompt("New project", "Project \(items.count + 1)", ok: "Create") { [weak self] name in
       do { let u = try ProjectStore.create(name); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
     }

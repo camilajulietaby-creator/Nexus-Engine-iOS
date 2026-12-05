@@ -39,6 +39,9 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   // MARK: project session (continue where you left off)
   /// Reopens the scene that was open when the project was closed (project.json), or the most recently saved one.
   private func restoreLastScene() {
+    if ProjectStore.meta(projectURL)["template"] as? String == "ghoulward" {   // first open of the Ghoul Ward starter: build its scene once
+      ProjectStore.updateMeta(projectURL, ["template": ""]); report(bridge.perform("template.ghoulward", args: "{}")); return
+    }
     guard let rel = ProjectStore.sceneToResume(projectURL) else { return }
     report(bridge.perform("scene.load", args: toJSON(["path": rel])))
   }

@@ -31,6 +31,17 @@ ObjectId Editor::placeProp(const std::string& key,const Vec3& pos,float yawDeg,s
   if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy the prop"); }
   beginGroup(std::string("Add ")+pr->label); ObjectId n=addModel(rel,0); if(!n){ endGroup(); return fail("could not add the prop"); }
   rename(n,pr->label); Transform t; t.position=pos; t.rotation=Quat::fromAxisAngle({0,1,0},yawDeg*kPi/180.f); w_.setLocal(n,t); select(n); endGroup(); return n; }
+bool Editor::buildGhoulWard(std::string* err){
+  auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
+  if(project_.root().empty()) return fail("open a project first");
+  newScene(); static const int layout[3][3]={{6,1,5},{0,8,3},{9,2,4}};   // konbini, towers, shrine plaza in the middle, car park, industrial ... a varied ward
+  beginGroup("Ghoul Ward starter"); std::string e;
+  for(int r=0;r<3;r++) for(int c=0;c<3;c++){ if(!placeCityBlock(layout[r][c],{c*45.f,0.f,r*45.f},&e)){ endGroup(); return fail("city block: "+e); } }
+  struct M{ const char* name; float x,z; }; static const M marks[]={{"Distrito 20 - Zona de caza (ghouls)",22.5f,22.5f},{"Base de investigadores (CCG-like)",112.f,22.5f},{"Cafe refugio (zona segura)",22.5f,112.f},{"Mercado negro",112.f,112.f},{"Spawn de civiles",67.5f,-10.f}};
+  for(const M& m:marks){ ObjectId o=w_.create(m.name); Transform t; t.position={m.x,1.f,m.z}; w_.setLocal(o,t); }
+  ObjectId hero=importBundledCharacter("Ixa.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
+  Transform th; th.position={67.5f,.05f,67.5f}; w_.setLocal(hero,th); rename(hero,"Heroe");
+  endGroup(); return saveScene("Scenes/GhoulWard.nxscene",err); }
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");

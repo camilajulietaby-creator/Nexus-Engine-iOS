@@ -198,6 +198,7 @@ public:
   int modelerPickFace(float px,float py);                                                  // screen pixel -> face index of the modeled object (-1 = none)
   ObjectId placeHangingSign(int variant,const Vec3& pos,float yawDeg,ObjectId parent,std::string* err=nullptr);   // wall bracket + Chinese sign (WindSway) hanging from its tip; pos / yaw are local to `parent`; the arm points along +Z rotated by yaw
   ObjectId placeProp(const std::string& key,const Vec3& pos,float yawDeg,std::string* err=nullptr);   // a bundled Blender prop (balcony, streetlight, window, fire_escape, vending) copied into the project and placed loose
+  bool buildGhoulWard(std::string* err=nullptr);   // starter project scene: 3 x 3 Tokyo-style city, a playable hero at the central crossing, district markers; saved as Scenes/GhoulWard.nxscene
   ObjectId placeCityBlock(int variant,const Vec3& corner,std::string* err);   // a 45 x 45 m modern-Tokyo city block (street, sidewalks, buildings, lamps, neon lights) with its corner at `corner`
   ObjectId terrainTarget(ObjectId selected);                      // object that receives a Terrain: a bare empty / existing terrain, otherwise a NEW "Zona N" object (never a component of a character or prop)
   // ---- Nexus Modeler (beta): one EditMesh per modeled object, written to Assets/Models/Modeler/*.obj after every operation

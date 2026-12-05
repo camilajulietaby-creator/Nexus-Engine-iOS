@@ -122,8 +122,35 @@ def build_l(seed):                                                  # twin glass
     g.lights.append(dict(pos=[22.5, H+4.0, 38.0], color=[.8, .9, 1.0], intensity=50.0, range=13.0, kind='lamp'))    # lobby glow on the street
     return g
 
+def tree(g, x, z, y, h, rgb):
+    cyl(g, 'trunk', x, z, .18, y, y+h*.45, 7); cyl(g, 'leaf%d' % rgb, x, z, h*.34, y+h*.4, y+h*.7, 9, top='leaf%d' % rgb); cyl(g, 'leaf%d' % rgb, x, z, h*.24, y+h*.7, y+h*.95, 9, top='leaf%d' % rgb)
+
+def build_m(seed):                                                  # Plaza de la Fuente: tiered fountain, crossing paths, benches, autumn trees, kiosk
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
+    g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0); g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0)
+    colmat(g, 'grass', [.22, .36, .16], .95); colmat(g, 'trunk', [.28, .18, .1], .8); colmat(g, 'bench', [.45, .3, .18], .7); colmat(g, 'metal', [.18, .19, .21], .45, .8)
+    colmat(g, 'leaf0', [.85, .4, .08], .9); colmat(g, 'leaf1', [.72, .14, .08], .9); colmat(g, 'leaf2', [.88, .66, .12], .9)
+    colmat(g, 'kiosk', [.15, .35, .42], .6); colmat(g, 'water', [.1, .35, .55], .1, .1); glowmat(g, 'fglow', [.4, .8, 1.0], 3.0); glowmat(g, 'lantern', [1.0, .72, .38], 4.0)
+    y = H; cx, cz = 22.5, 22.5
+    box(g, 'grass', 7.0, y, 7.0, 38.0, y+.05, 38.0, M2, top=('grass', lambda a, b: (a/3, b/3)))                                      # lawn over the sidewalk platform
+    box(g, 'paving', 20.0, y+.05, 7.0, 25.0, y+.08, 38.0, M2, top=('paving', lambda a, b: (a/3, b/3))); box(g, 'paving', 7.0, y+.05, 20.0, 38.0, y+.08, 25.0, M2, top=('paving', lambda a, b: (a/3, b/3)))   # crossing paths
+    cyl(g, 'paving', cx, cz, 6.2, y+.05, y+.1, 24, top='paving')                                                                      # round paved court
+    cyl(g, 'concrete', cx, cz, 4.0, y+.05, y+.75, 24, top='concrete'); cyl(g, 'water', cx, cz, 3.7, y+.75, y+.78, 24, top='water')       # pool (kerb + water)
+    cyl(g, 'concrete', cx, cz, 1.3, y+.78, y+1.9, 16, top='concrete'); cyl(g, 'concrete', cx, cz, .35, y+1.9, y+3.2, 10)                # lower bowl + column
+    cyl(g, 'concrete', cx, cz, 1.9, y+2.6, y+2.95, 20, top='concrete'); cyl(g, 'water', cx, cz, 1.7, y+2.95, y+2.98, 20, top='water'); cyl(g, 'fglow', cx, cz, .12, y+2.98, y+4.2, 6)
+    g.lights.append(dict(pos=[cx, y+3.5, cz], color=[.45, .8, 1.0], intensity=24.0, range=11.0, kind='neon'))
+    for k in range(4):                                                                                                                # benches facing the fountain
+        a = k*np.pi/2+np.pi/4; bx, bz = cx+np.cos(a)*7.6, cz+np.sin(a)*7.6
+        box(g, 'bench', bx-1.0, y+.1, bz-.25, bx+1.0, y+.5, bz+.25, M2, top=('bench', Z0)); box(g, 'bench', bx-1.0, y+.5, bz-.3, bx+1.0, y+1.0, bz-.2, M2)
+    for (tx, tz, hh, c) in ((11.5, 11.5, 7.5, 0), (33.5, 11.5, 8.5, 1), (11.5, 33.5, 8.0, 2), (33.5, 33.5, 7.0, 0), (14.5, 28.0, 6.5, 1), (30.5, 16.5, 6.5, 2), (9.5, 22.5, 6.0, 0), (35.5, 22.5, 6.0, 1)): tree(g, tx, tz, y+.05, hh, c)
+    for (lx, lz) in ((17.0, 17.0), (28.0, 28.0)):                                                                                     # park lanterns
+        cyl(g, 'metal', lx, lz, .08, y+.05, y+3.4, 6); cyl(g, 'lantern', lx, lz, .28, y+3.4, y+3.9, 8, top='lantern'); g.lights.append(dict(pos=[lx, y+3.6, lz], color=[1.0, .75, .45], intensity=26.0, range=10.0, kind='lamp'))
+    box(g, 'kiosk', 31.0, y+.05, 29.5, 34.5, y+2.8, 32.0, M2, top=('metal', Z0)); box(g, 'metal', 30.6, y+2.8, 29.1, 34.9, y+3.0, 32.4, M2, top=('metal', Z0))   # small kiosk
+    g.signs = []
+    return g
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212)):
+    for v, fn, seed in (('k', build_k, 1111), ('l', build_l, 1212), ('m', build_m, 1313)):
         g = fn(seed); g.signs = getattr(g, 'signs', []); write_glb(g, OUT+f'block_{v}.glb'); json.dump(g.lights, open(OUT+f'block_{v}.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+f'block_{v}.signs.json', 'w'))
         print(v, sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+f'block_{v}.glb')//1024, 'KB')

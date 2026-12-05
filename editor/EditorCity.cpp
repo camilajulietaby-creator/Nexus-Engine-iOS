@@ -34,18 +34,18 @@ ObjectId Editor::placeProp(const std::string& key,const Vec3& pos,float yawDeg,s
 bool Editor::buildGhoulWard(std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(project_.root().empty()) return fail("open a project first");
-  newScene(); static const int layout[3][3]={{6,1,5},{0,8,3},{10,2,4}};   // konbini, towers, shrine plaza in the middle, car park, industrial ... a varied ward
+  newScene(); static const int layout[3][3]={{6,11,5},{0,12,3},{10,2,4}};   // konbini, towers, shrine plaza in the middle, car park, industrial ... a varied ward
   beginGroup("Ghoul Ward starter"); std::string e;
   for(int r=0;r<3;r++) for(int c=0;c<3;c++){ if(!placeCityBlock(layout[r][c],{c*45.f,0.f,r*45.f},&e)){ endGroup(); return fail("city block: "+e); } }
   struct M{ const char* name; float x,z; }; static const M marks[]={{"Distrito 20 - Zona de caza (ghouls)",22.5f,22.5f},{"Base de investigadores (CCG-like)",112.f,22.5f},{"Cafe refugio (zona segura)",22.5f,112.f},{"Mercado negro",112.f,112.f},{"Spawn de civiles",67.5f,-10.f}};
   for(const M& m:marks){ ObjectId o=w_.create(m.name); Transform t; t.position={m.x,1.f,m.z}; w_.setLocal(o,t); }
   ObjectId hero=importBundledCharacter("Ixa.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
-  Transform th; th.position={67.5f,.05f,67.5f}; w_.setLocal(hero,th); rename(hero,"Heroe");
+  Transform th; th.position={67.5f,.5f,78.f}; w_.setLocal(hero,th); rename(hero,"Heroe");
   endGroup(); return saveScene("Scenes/GhoulWard.nxscene",err); }
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");
-  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
+  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l","m"}; static const char* labels[kCityVariants]={"Manzana Centro A","Manzana Centro B","Manzana Centro C","Manzana Centro D","Torre de Vidrio Escalonada","Casas en Hilera","Konbini y Departamentos","Patio Industrial","Santuario Torii","Estacionamiento con Rampa","Cafe Refugio","Torres Gemelas de Vidrio","Plaza de la Fuente"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
   if(bundledAssetsRoot.empty()) return fail("no bundled city blocks on this device");
   const std::string srcDir=bundledAssetsRoot+"/models/city/"; std::error_code ec; if(!fs::is_regular_file(srcDir+file,ec)) return fail("bundled city block not found: "+file);
   fs::create_directories(project_.abs("Assets/Models/City"),ec);
@@ -54,7 +54,7 @@ ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err)
   for(ObjectId i:w_.allIds()){ const Object* q=w_.find(i); if(q&&q->terrain){ Vec3 tp=w_.worldTransform(i).position; if(std::fabs(tp.x-corner.x)<.5f&&std::fabs(tp.z-corner.z)<.5f){ logWarn("editor","a terrain zone ('"+q->name+"') is under this city block: delete or hide it, the block has its own ground"); break; } } }
   beginGroup("Add city block");
   ObjectId n=addModel(rel,0); if(!n){ endGroup(); return fail("could not add the block model"); }
-  rename(n,"City Block "+v+" "+std::to_string(nextCityNumber_++)); Transform tr; tr.position=corner; w_.setLocal(n,tr);
+  rename(n,"City Block "+v+" - "+labels[((variant%kCityVariants)+kCityVariants)%kCityVariants]+" #"+std::to_string(nextCityNumber_++)); Transform tr; tr.position=corner; w_.setLocal(n,tr);
   { std::string ce; if(w_.addComponent(n,"Collider",&ce)){ w_.setProperty(n,"Collider","shape",Json("mesh")); w_.setProperty(n,"Collider","mesh",Json("")); } }   // the block's own triangles are solid (a box around the whole block would wall in the street)
   int neon=0; for(size_t i=0;i<lights.size();i++){ const Json& L=lights.at(i); const std::string kind=L["kind"].asString("lamp"); if(kind=="beacon") continue; if(kind=="neon"&&++neon>3) continue;      // few lights: lamps + 3 neon glows per block (mobile budget)
     ObjectId l=createLight(LightType::Point,n); if(!l) continue; const Json& P=L["pos"]; Transform lt; lt.position={P.at(0).asFloat(),P.at(1).asFloat(),P.at(2).asFloat()}; w_.setLocal(l,lt);

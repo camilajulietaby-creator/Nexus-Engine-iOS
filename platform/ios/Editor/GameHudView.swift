@@ -73,6 +73,7 @@ final class GameHudView: UIView {
       var o = CGPoint.zero
       switch sp.str("anchor") {
       case "topRight": o = CGPoint(x: W - g.right + x - w, y: g.top + y)
+      case "bottomCenter": o = CGPoint(x: W / 2 + x - w / 2, y: H - g.bottom + y - h)
       case "bottomRight": o = CGPoint(x: W - g.right + x - w, y: H - g.bottom + y - h)
       case "bottomLeft": o = CGPoint(x: g.left + x, y: H - g.bottom + y - h)
       case "center": o = CGPoint(x: W / 2 + x - w / 2, y: H / 2 + y - h / 2)

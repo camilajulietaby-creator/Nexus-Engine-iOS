@@ -20,7 +20,7 @@ def _tri(s, key, pts, uvs):
 Glb.tri = _tri
 def png_bytes(name): return open(TEX+name, 'rb').read()
 
-def box(g, mk, x0, y0, z0, x1, y1, z1, uvf, top=None, bottom=False, sides=(True, True, True, True)):
+def box(g, mk, x0, y0, z0, x1, y1, z1, uvf, top=None, bottom=None, sides=(True, True, True, True)):
     """uvf(face, a, b) -> (u, v) for the 4 side faces: a = metres along the wall, b = metres up. Faces ordered +z, +x, -z, -x. CCW seen from outside."""
     faces = [((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1), 'z+', x0, x1), ((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), 'x+', z1, z0),
              ((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), 'z-', x1, x0), ((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0), 'x-', z0, z1)]
@@ -28,7 +28,8 @@ def box(g, mk, x0, y0, z0, x1, y1, z1, uvf, top=None, bottom=False, sides=(True,
         if not sides[k]: continue
         L = abs(s1-s0); g.quad(mk, [a, b, c, d], [uvf(nm, 0, y0), uvf(nm, L, y0), uvf(nm, L, y1), uvf(nm, 0, y1)])
     if top: tk, tuv = top; g.quad(tk, [(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)], [tuv(x0, z1), tuv(x1, z1), tuv(x1, z0), tuv(x0, z0)])
-    if bottom: pass
+    if bottom is None: bottom = y0 > 0.6          # anything floating above the ground (ceilings, roofs, awnings, canopies, upper floors) also gets an underside, visible from inside / below
+    if bottom: g.quad(mk, [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], [uvf('y-', 0, 0), uvf('y-', x1-x0, 0), uvf('y-', x1-x0, z1-z0), uvf('y-', 0, z1-z0)])
 
 def base_tile(g):
     """road tile + sidewalk platform + four lamps (shared by every block variant); returns the sidewalk height"""

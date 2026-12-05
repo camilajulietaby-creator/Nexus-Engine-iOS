@@ -56,14 +56,14 @@ void Editor::hudDefaultLayout(){
   Json main=Json::object(); main.set("id","main"); main.set("name","HUD principal"); main.set("visible",true); Json mw=Json::array();
   mw.push(W("hp","bar","Vida","hp","hpMax","#35c759","topLeft",12,58,210,16)); mw.push(W("hunger","bar","Hambre","hunger","hungerMax","#ff9f0a","topLeft",12,80,210,16));
   mw.push(W("stamina","bar","Aguante","stamina","staminaMax","#ffd60a","topLeft",12,102,210,12)); mw.push(W("essence","bar","{essenceName}","essence","essenceMax","#bf5af2","topLeft",12,120,210,12));
-  mw.push(T("level","Nv {level}   EXP {exp}/{expNext}","topLeft",12,138,210,16)); mw.push(T("yen","¥ {yen}","topRight",-12,100,120,20,"#ffd60a")); mw.push(T("state","{hungerState}","topLeft",12,158,210,16,"#ff9f0a"));
+  mw.push(T("level","Nv {level}   EXP {exp}/{expNext}","topLeft",12,138,210,16)); mw.push(T("yen","¥ {yen}","topRight",-12,98,120,20,"#ffd60a")); mw.push(T("state","{hungerState}","topLeft",12,158,210,16,"#ff9f0a"));
   mw.push(T("weapon","{weaponName} · etapa {stage} {ammoText}","topLeft",12,176,230,16,"#ff6b6b"));
-  mw.push(T("zone","{safeText}","topRight",-12,124,160,16,"#64d2ff"));
-  mw.push(Bt("btnMenu","☰ Menú","hud.screen",0,-70,-30)); { Json& b=const_cast<Json&>(mw.at(mw.size()-1)); b.set("anchor","bottomRight"); b.set("w",90); Json a=Json::object(); a.set("id","menu"); a.set("value",true); b.set("args",a); }
-  { Json b=Bt("btnAttack","⚔ Atacar","combat.attack",0,-20,-110); b.set("anchor","bottomRight"); b.set("w",110); b.set("h",50); mw.push(b); }
-  { Json b=Bt("btnEat","🍖 Comer","combat.eat",0,-20,-60); b.set("anchor","bottomRight"); b.set("w",110); b.set("h",40); mw.push(b); }
-  { Json b=Bt("btnSpecial","✨ Especial","combat.special",0,-20,-160); b.set("anchor","bottomRight"); b.set("w",110); b.set("h",40); mw.push(b); }
-  { Json b=Bt("btnWeapon","🔁 Arma","weapon.next",0,-140,-110); b.set("anchor","bottomRight"); b.set("w",100); b.set("h",50); mw.push(b); }
+  mw.push(T("zone","{safeText}","topRight",-12,120,160,16,"#64d2ff"));
+  mw.push(Bt("btnMenu","☰ Menú","hud.screen",0,-12,58)); { Json& b=const_cast<Json&>(mw.at(mw.size()-1)); b.set("anchor","topRight"); b.set("w",90); b.set("h",32); Json a=Json::object(); a.set("id","menu"); a.set("value",true); b.set("args",a); }
+  { Json b=Bt("btnAttack","⚔ Atacar","combat.attack",0,0,-14); b.set("anchor","bottomCenter"); b.set("w",116); b.set("h",58); mw.push(b); }
+  { Json b=Bt("btnEat","🍖 Comer","combat.eat",0,0,-80); b.set("anchor","bottomCenter"); b.set("w",116); b.set("h",34); mw.push(b); }
+  { Json b=Bt("btnSpecial","✨ Especial","combat.special",0,118,-14); b.set("anchor","bottomCenter"); b.set("w",108); b.set("h",50); mw.push(b); }
+  { Json b=Bt("btnWeapon","🔁 Arma","weapon.next",0,-118,-14); b.set("anchor","bottomCenter"); b.set("w",108); b.set("h",50); mw.push(b); }
   main.set("widgets",mw); hudScreens_.push(main);
   Json menu=Json::object(); menu.set("id","menu"); menu.set("name","Menú (Stats / Focus)"); menu.set("visible",false); Json w=Json::array();
   w.push(T("title","STATS  ·  Nv {level}  ·  Puntos de focus: {points}","center",0,-150,340,24)); w.push(T("l1","Vida  {hpMax}   (focus {f0})","center",0,-112,340,20)); w.push(T("l2","Velocidad  x{speedMult}   (focus {f1})","center",0,-84,340,20));

@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Block k: 'Cafe refugio' (Ghoul Ward safe zone). 45 m tile like the other blocks; walk-in cafe with a real interior: wood floor, cream walls with dark-red wainscot, green chairs,
+   round tables + stools, pendant lamps + ceiling fans, counter with back shelves, back room with barrels/jars, stairs to a flat upper floor. Own design (inspired by the reference notes, not a copy).
+   Output: assets/models/city/block_k.glb + .lights.json + .signs.json. Needs numpy + gen_city_textures output."""
+import json, os, sys
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gen_city_blocks import Glb, box, base_tile, write_glb, OUT
+from gen_city_blocks2 import colmat, glowmat, cyl, gable, T4, M2, Z2, facmat
+Z0 = lambda a, b: (0, 0)
+
+def wall(g, mk, axis, c, t, a0, a1, y0, y1, holes):
+    """wall slab of thickness t; axis 'x' = runs along x at z in [c, c+t]; holes = [(h0, h1, ys, ye)] along-axis openings (open, no glass)."""
+    def B(s0, s1, ya, yb):
+        if s1-s0 < 1e-3 or yb-ya < 1e-3: return
+        if axis == 'x': box(g, mk, s0, ya, c, s1, yb, c+t, M2, top=(mk, lambda a, b: (0, 0)))
+        else: box(g, mk, c, ya, s0, c+t, yb, s1, M2, top=(mk, lambda a, b: (0, 0)))
+    cur = a0
+    for (h0, h1, ys, ye) in sorted(holes):
+        B(cur, h0, y0, y1); B(h0, h1, y0, ys); B(h0, h1, ye, y1); cur = h1
+    B(cur, a1, y0, y1)
+
+def chair(g, x, z, y, yaw_dir):
+    """green chair; yaw_dir = direction the back is on: 0:+z 1:-z 2:+x 3:-x"""
+    box(g, 'chair', x-.22, y+.42, z-.22, x+.22, y+.47, z+.22, M2, top=('chair', Z0))
+    for dx in (-.2, .2):
+        for dz in (-.2, .2): box(g, 'darkwood', x+dx-.025, y, z+dz-.025, x+dx+.025, y+.42, z+dz+.025, M2)
+    b = [(x-.22, y+.47, z+.2, x+.22, y+.95, z+.24), (x-.22, y+.47, z-.24, x+.22, y+.95, z-.2), (x+.2, y+.47, z-.22, x+.24, y+.95, z+.22), (x-.24, y+.47, z-.22, x-.2, y+.95, z+.22)][yaw_dir]
+    box(g, 'chair', *b, M2, top=('chair', Z0))
+
+def table(g, cx, cz, y, chairs=(0, 1, 2, 3)):
+    cyl(g, 'darkwood', cx, cz, .5, y+.72, y+.77, 14, top='darkwood'); cyl(g, 'darkwood', cx, cz, .06, y, y+.72, 8)
+    for k in chairs:
+        dx, dz = [(0, .85), (0, -.85), (.85, 0), (-.85, 0)][k]; chair(g, cx+dx, cz+dz, y, k)
+
+def build_k(seed):
+    r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
+    g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0); g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0)
+    colmat(g, 'cream', [.86, .8, .66], .8); colmat(g, 'wainscot', [.36, .06, .06], .6); colmat(g, 'floor', [.5, .31, .17], .55); colmat(g, 'darkwood', [.2, .12, .08], .6)
+    colmat(g, 'chair', [.12, .38, .2], .7); colmat(g, 'ceil', [.9, .88, .8], .9); colmat(g, 'roofk', [.28, .12, .1], .7); colmat(g, 'brass', [.7, .55, .2], .35, .8)
+    colmat(g, 'counter', [.3, .17, .1], .5); colmat(g, 'jar', [.55, .7, .6], .3); colmat(g, 'barrel', [.4, .26, .14], .7); colmat(g, 'awning', [.1, .38, .22], .8)
+    colmat(g, 'frame', [.15, .1, .07], .6); colmat(g, 'plant', [.12, .4, .15], .8); colmat(g, 'metal', [.2, .2, .22], .4, .8)
+    glowmat(g, 'lamp', [1.0, .78, .45], 6.0); glowmat(g, 'signk', [.35, 1.0, .6], 4.0)
+    x0, z0, x1, z1 = 10.0, 10.0, 36.0, 34.0; hf = 4.2; hu = 3.0; y = H; t = .3       # ground floor 4.2 m, upper floor 3 m; front (street) side = +z
+    box(g, 'floor', x0, y, z0, x1, y+.08, z1, M2, top=('floor', lambda x, z: (x/1.2, z/1.2)))                                       # interior wood floor
+    # ---- shell with openings
+    door = (21.5, 24.0, y, y+2.6)
+    wall(g, 'cream', 'x', z1-t, t, x0, x1, y, y+hf, [door, (12.5, 18.5, y+.9, y+2.8), (27.0, 33.0, y+.9, y+2.8)])                     # front: door + two big windows
+    wall(g, 'cream', 'x', z0, t, x0, x1, y, y+hf, [(27.0, 31.0, y+1.1, y+2.6)])                                                     # back
+    wall(g, 'cream', 'z', x0, t, z0, z1, y, y+hf, [(14.0, 18.0, y+1.0, y+2.7), (24.0, 28.0, y+1.0, y+2.7)])                           # west
+    wall(g, 'cream', 'z', x1-t, t, z0, z1, y, y+hf, [(14.0, 18.0, y+1.0, y+2.7), (24.0, 28.0, y+1.0, y+2.7)])                        # east
+    # inner wainscot (dark red to 1.1 m) on the four walls, interrupted at openings where it would block
+    for (ax, c, a0, a1, hs) in (('x', z1-t-.05, x0+t, x1-t, [(21.5, 24.0), (12.5, 18.5), (27.0, 33.0)]), ('x', z0+t, x0+t, x1-t, []), ('z', x0+t, z0+t, z1-t, [(14.0, 18.0), (24.0, 28.0)]), ('z', x1-t-.05, z0+t, z1-t, [(14.0, 18.0), (24.0, 28.0)])):
+        cur = a0
+        for (h0, h1) in sorted(hs):
+            if h0 > cur: (box(g, 'wainscot', cur, y+.08, c, h0, y+1.1, c+.05, M2) if ax == 'x' else box(g, 'wainscot', c, y+.08, cur, c+.05, y+1.1, h0, M2))
+            cur = max(cur, h1)
+        if a1 > cur: (box(g, 'wainscot', cur, y+.08, c, a1, y+1.1, c+.05, M2) if ax == 'x' else box(g, 'wainscot', c, y+.08, cur, c+.05, y+1.1, a1, M2))
+    for (wx0, wx1) in ((12.5, 18.5), (27.0, 33.0)):                                                                                 # window frames + sill
+        box(g, 'frame', wx0-.1, y+.8, z1-t-.02, wx1+.1, y+.9, z1+.1, M2); box(g, 'frame', wx0-.1, y+2.8, z1-t-.02, wx1+.1, y+2.9, z1, M2)
+        for mx in np.linspace(wx0, wx1, 4): box(g, 'frame', mx-.04, y+.9, z1-t, mx+.04, y+2.8, z1-t+.08, M2)
+    # ---- ceiling slab (hole for the stairs) + upper floor as plain slab, flat roof with parapet
+    sx0, sx1, sz0, sz1 = 31.0, 35.0, 14.0, 21.0                                                                                      # stairwell (east back corner)
+    yc = y+hf
+    box(g, 'ceil', x0, yc, z0, x1, yc+.3, sz0, M2, top=('floor', lambda x, z: (x/2, z/2))); box(g, 'ceil', x0, yc, sz1, x1, yc+.3, z1, M2, top=('floor', lambda x, z: (x/2, z/2)))
+    box(g, 'ceil', x0, yc, sz0, sx0, yc+.3, sz1, M2, top=('floor', lambda x, z: (x/2, z/2))); box(g, 'ceil', sx1, yc, sz0, x1, yc+.3, sz1, M2, top=('floor', lambda x, z: (x/2, z/2)))
+    yu = yc+.3
+    for (ax0, az0, ax1, az1, hs) in ((x0, z1-t, x1, z1, [(15.0, 18.0, yu+.9, yu+2.2), (27.0, 30.0, yu+.9, yu+2.2)]),):                  # upper floor: cream walls, a few windows
+        wall(g, 'cream', 'x', az0, t, ax0, ax1, yu, yu+hu, hs)
+    wall(g, 'cream', 'x', z0, t, x0, x1, yu, yu+hu, []); wall(g, 'cream', 'z', x0, t, z0, z1, yu, yu+hu, [(16.0, 19.0, yu+.9, yu+2.2)]); wall(g, 'cream', 'z', x1-t, t, z0, z1, yu, yu+hu, [(16.0, 19.0, yu+.9, yu+2.2)])
+    box(g, 'ceil', x0, yu+hu, z0, x1, yu+hu+.3, z1, M2, top=('roofk', lambda x, z: (x/3, z/3)))                                       # roof slab
+    for (px0, pz0, px1, pz1) in ((x0, z0, x1, z0+.25), (x0, z1-.25, x1, z1), (x0, z0, x0+.25, z1), (x1-.25, z0, x1, z1)): box(g, 'concrete', px0, yu+hu+.3, pz0, px1, yu+hu+1.0, pz1, T4)
+    box(g, 'floor', x0+t, yu, z0+t, x1-t, yu+.05, z1-t, M2, top=('floor', lambda x, z: (x/1.2, z/1.2)))                                # upper room floor (empty loft: space for apartments later)
+    # ---- stairs: 18 steps rising along -z... from z=21 (bottom, y) to z=14 (top, yc+.3)
+    n = 18; rise = (hf+.3)/n; run = (sz1-sz0)/n
+    for k in range(n): box(g, 'darkwood', sx0, y, sz1-(k+1)*run, sx1, y+(k+1)*rise, sz1-k*run, M2, top=('darkwood', Z0))
+    box(g, 'darkwood', sx0, y+.08, sz1-.04, sx0+.08, y+1.0, sz1, M2)
+    # ---- counter + back shelves (west side, near back wall) and back room partition
+    box(g, 'counter', 12.0, y+.08, 17.0, 13.2, y+1.1, 27.0, M2, top=('darkwood', Z0)); box(g, 'counter', 12.0, y+.08, 17.0, 20.0, y+1.1, 18.2, M2, top=('darkwood', Z0))
+    box(g, 'brass', 12.0, y+1.1, 17.0, 12.1, y+1.16, 27.0, M2)
+    for sy_ in (1.4, 2.0, 2.6):                                                                                                      # shelves along the back wall behind the counter
+        box(g, 'darkwood', x0+t, y+sy_, 11.5, x0+t+.35, y+sy_+.05, 15.8, M2, top=('darkwood', Z0))
+        for jz in np.arange(11.8, 15.8, .45): cyl(g, 'jar', x0+t+.18, jz, .12, y+sy_+.05, y+sy_+.32, 8, top='jar')
+    box(g, 'metal', 13.4, y+1.1, 20.0, 13.9, y+1.5, 20.5, M2); cyl(g, 'brass', 13.1, 22.5, .22, y+1.1, y+1.35, 10, top='brass')       # espresso machine + kettle
+    box(g, 'cream', x0+t, y+.08, 16.0, 17.0, y+hf, 16.2, M2); box(g, 'cream', 18.8, y+.08, z0+t, 19.0, y+hf, 16.2, M2)                  # back room: partition with a door gap (x 17..18.8)
+    for (bx, bz) in ((16.0, 11.6), (17.6, 11.6), (16.8, 13.5)): cyl(g, 'barrel', bx, bz, .42, y+.08, y+1.0, 10, top='barrel')       # back room barrels (reference: barrels + jars)
+    # ---- dining: round tables with stools / chairs, pendant lamps, fans
+    for (tx, tz, cs) in ((16.0, 27.0, (0, 1, 2, 3)), (22.5, 29.5, (1, 2, 3)), (29.0, 28.5, (0, 1, 2, 3)), (26.0, 23.0, (0, 1, 2, 3)), (20.0, 23.0, (0, 1, 3))): table(g, tx, tz, y+.08, cs)
+    for (px, pz) in ((16.0, 27.0), (22.5, 29.5), (29.0, 28.5), (26.0, 23.0), (20.0, 23.0)):
+        cyl(g, 'frame', px, pz, .015, y+3.0, yc, 4); cyl(g, 'lamp', px, pz, .22, y+2.75, y+3.0, 10, top='lamp')
+        if (px, pz) in ((16.0, 27.0), (29.0, 28.5), (22.5, 29.5)): g.lights.append(dict(pos=[px, y+2.6, pz], color=[1.0, .78, .5], intensity=30.0, range=9.0, kind='lamp'))   # 3 real lights (budget), the rest only glow
+    for (fx, fz) in ((22.0, 25.0), (29.0, 26.0)):                                                                                    # ceiling fans
+        cyl(g, 'frame', fx, fz, .04, yc-.5, yc, 6)
+        for a in (0, 1.5708, 3.1416, 4.7124): box(g, 'darkwood', fx+np.cos(a)*.1-(.55 if abs(np.cos(a)) > .5 else .08), yc-.52, fz+np.sin(a)*.1-(.55 if abs(np.sin(a)) > .5 else .08), fx+np.cos(a)*.1+(.55 if abs(np.cos(a)) > .5 else .08), yc-.5, fz+np.sin(a)*.1+(.55 if abs(np.sin(a)) > .5 else .08), M2)
+    for (px, pz) in ((11.2, 34.0-.9), (35.0, 34.0-.9)): cyl(g, 'barrel', px, pz, .3, y+.08, y+.5, 8); cyl(g, 'plant', px, pz, .38, y+.5, y+1.3, 8, top='plant')   # potted plants by the door
+    g.lights.append(dict(pos=[16.0, y+2.2, 14.0], color=[1.0, .85, .6], intensity=22.0, range=8.0, kind='lamp'))                    # warm light behind the counter
+    # ---- exterior: awning over the door, sign board, bench by the window, pavement planters
+    box(g, 'awning', 10.0, y+3.0, z1, x1, y+3.5, z1+1.6, M2, top=('awning', Z0)); box(g, 'signk', 14.0, y+3.55, z1+1.6, 32.0, y+4.0, z1+1.65, Z2)
+    g.lights.append(dict(pos=[23.0, y+3.2, z1+1.2], color=[.55, 1.0, .7], intensity=34.0, range=11.0, kind='neon'))
+    box(g, 'darkwood', 12.5, H, z1+.7, 18.0, H+.45, z1+1.2, M2, top=('darkwood', Z0)); box(g, 'darkwood', 12.5, H+.45, z1+.9, 18.0, H+.95, z1+1.0, M2)
+    cyl(g, 'concrete', 8.5, 37.0, .5, H, H+.5, 10, top='concrete'); cyl(g, 'plant', 8.5, 37.0, .45, H+.5, H+1.3, 8, top='plant')
+    g.signs = []                                                                                                                     # hanging signs come from the editor's sign tables, none needed here
+    return g
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    g = build_k(1111); write_glb(g, OUT+'block_k.glb'); json.dump(g.lights, open(OUT+'block_k.lights.json', 'w'), indent=1); json.dump(g.signs, open(OUT+'block_k.signs.json', 'w'))
+    print('k', sum(len(P['i'])//3 for P in g.prims.values()), 'tris', len(g.lights), 'lights', os.path.getsize(OUT+'block_k.glb')//1024, 'KB')

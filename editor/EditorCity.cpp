@@ -34,22 +34,26 @@ ObjectId Editor::placeProp(const std::string& key,const Vec3& pos,float yawDeg,s
 bool Editor::buildGhoulWard(std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return false; };
   if(project_.root().empty()) return fail("open a project first");
-  newScene(); static const int layout[6][6]={{11,4,2,13,4,11},{1,0,6,1,3,2},{5,17,12,16,0,6},{5,10,9,0,1,3},{7,14,15,2,5,5},{7,14,8,1,0,2}};   // 6 x 6 blocks = 270 x 270 m: glass downtown + HQ north, market / plaza / stadium centre, cafe + car park, industrial + radio tower + shrine south
+  newScene(); static const int layout[5][8]={{11,4,13,18,14,19,15,2},{4,11,2,18,10,5,1,3},{11,12,0,18,8,17,16,5},{4,22,21,18,20,1,3,0},{0,3,2,18,6,9,7,14}};   // 8 x 5 blocks = 360 x 225 m. West (left) = CCG side (HQ, lab, Quinque shop); column 3 = train tracks; east (right) = ghoul side (Anteiku, market, arena, garage)
   beginGroup("Ghoul Ward starter"); std::string e;
-  for(int r=0;r<6;r++) for(int c=0;c<6;c++){ if(!placeCityBlock(layout[r][c],{c*45.f,0.f,r*45.f},&e)){ endGroup(); return fail("city block: "+e); } }
-  struct M{ const char* name; float x,z; }; static const M marks[]={{"Distrito 20 - Zona de caza (ghouls)",67.5f,112.5f},{"Base de investigadores (CCG-like)",157.5f,22.5f},{"Cafe refugio (zona segura)",67.5f,157.5f},{"Mercado negro",67.5f,202.5f},{"Spawn de civiles",112.5f,112.5f}};
+  for(int r=0;r<5;r++) for(int c=0;c<8;c++){ if(!placeCityBlock(layout[r][c],{c*45.f,0.f,r*45.f},&e)){ endGroup(); return fail("city block: "+e); } }
+  struct M{ const char* name; float x,z; }; static const M marks[]={
+    {"CCG HeadQuarters",112.5f,22.5f},{"Laboratorio CCG",112.5f,157.5f},{"Tienda de Quinques",67.5f,157.5f},{"Quinx Machine",67.5f,202.5f},{"Spawn CCG",67.5f,112.5f},
+    {"Anteiku - Cafe refugio (zona segura)",202.5f,67.5f},{"Heart Exchange",202.5f,112.5f},{"Mercado negro",247.5f,112.5f},{"Arena de Duelo",292.5f,112.5f},
+    {"Construction Site",247.5f,22.5f},{"Garaje - Jefe",247.5f,202.5f},{"Estacion de servicio",202.5f,157.5f},{"Torre de Radio",292.5f,202.5f},{"Mister's Warehouse",202.5f,22.5f},
+    {"Cirujano Kakuhou",337.5f,202.5f},{"Mask Studio",202.5f,202.5f},{"Spawn Ghoul",202.5f,90.f},{"Spawn de civiles",247.5f,90.f},{"Estacion de tren",157.5f,112.5f}};
   for(const M& m:marks){ ObjectId o=w_.create(m.name); Transform t; t.position={m.x,1.f,m.z}; w_.setLocal(o,t); }
   { ObjectId env=w_.create("Ambiente (hora del dia)"); std::string ee; if(addEnvironment(env,&ee)){ setProperty(env,"Environment","timeOfDay",Json(21.5f),&ee); setProperty(env,"Environment","dayLengthMinutes",Json(0.f),&ee); } }   // the ward starts at night (change it in the HUD tab)
   ObjectId hero=importBundledCharacter("Block_Ghoul.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
-  for(const Vec3& fp:{Vec3{112.5f,.25f,96.f},Vec3{96.f,.25f,112.5f},Vec3{129.f,.25f,112.5f}}){ if(!spawnFoe(false,fp,&e)){ endGroup(); return fail("enemy: "+e); } }   // investigators that hunt you
-  for(const Vec3& fp:{Vec3{100.f,.25f,126.f},Vec3{126.f,.25f,126.f},Vec3{112.5f,.25f,132.f}}){ if(!spawnFoe(true,fp,&e)){ endGroup(); return fail("civilian: "+e); } }   // civilians (food, yen)
+  for(const Vec3& fp:{Vec3{222.f,.25f,90.f},Vec3{236.f,.25f,90.f},Vec3{250.f,.25f,90.f}}){ if(!spawnFoe(false,fp,&e)){ endGroup(); return fail("enemy: "+e); } }   // investigators that hunt you
+  for(const Vec3& fp:{Vec3{262.f,.25f,90.f},Vec3{274.f,.25f,90.f},Vec3{286.f,.25f,90.f}}){ if(!spawnFoe(true,fp,&e)){ endGroup(); return fail("civilian: "+e); } }   // civilians (food, yen)
   { std::string fe; if(!addFxModels(&fe)){ endGroup(); return fail("effects: "+fe); } }   // hidden weapon-effect objects ("FX ...")
-  Transform th; th.position={112.5f,.5f,126.f}; w_.setLocal(hero,th); rename(hero,"Jugador");
+  Transform th; th.position={202.5f,.5f,90.f}; w_.setLocal(hero,th); rename(hero,"Jugador");
   endGroup(); return saveScene("Scenes/GhoulWard.nxscene",err); }
 ObjectId Editor::placeCityBlock(int variant,const Vec3& corner,std::string* err){
   auto fail=[&](const std::string& m){ if(err)*err=m; return ObjectId(0); };
   if(project_.root().empty()) return fail("open a project first");
-  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r"}; static const char* labels[kCityVariants]={"Manzana Centro A","Manzana Centro B","Manzana Centro C","Manzana Centro D","Torre de Vidrio Escalonada","Casas en Hilera","Konbini y Departamentos","Patio Industrial","Santuario Torii","Estacionamiento con Rampa","Cafe Refugio","Torres Gemelas de Vidrio","Plaza de la Fuente","Cuartel de Investigadores","Almacen y Contenedores","Torre de Radio","Estadio del Distrito","Mercado Callejero"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
+  static const char* names[kCityVariants]={"a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w"}; static const char* labels[kCityVariants]={"Manzana Centro A","Manzana Centro B","Manzana Centro C","Manzana Centro D","Torre de Vidrio Escalonada","Casas en Hilera","Konbini y Departamentos","Patio Industrial","Santuario Torii","Estacionamiento con Rampa","Cafe Refugio","Torres Gemelas de Vidrio","Plaza de la Fuente","Cuartel de Investigadores","Almacen y Contenedores","Torre de Radio","Estadio del Distrito","Mercado Callejero","Vias de Tren","Obra en Construccion","Estacion de Servicio","Laboratorio CCG","Tienda de Quinques"}; const std::string v=names[((variant%kCityVariants)+kCityVariants)%kCityVariants]; const std::string file="block_"+v+".glb";
   if(bundledAssetsRoot.empty()) return fail("no bundled city blocks on this device");
   const std::string srcDir=bundledAssetsRoot+"/models/city/"; std::error_code ec; if(!fs::is_regular_file(srcDir+file,ec)) return fail("bundled city block not found: "+file);
   fs::create_directories(project_.abs("Assets/Models/City"),ec);

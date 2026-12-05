@@ -55,3 +55,9 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 * HUD restyled to the reference layout (own art): name tag, bars top-left, round purple buttons: MENU / EQUIP left, BLOQ. / ESQ. right, bottom row FUERTE / BARRIDA / FURIA / ESPECIAL / COMER + big ATK; cooldown overlay on abilities.
 * Abilities (`combat.ability {slot}`): 1 heavy hit (x2.2, 3.5 s, 20 stamina), 2 sweep (all around, 5 s), 3 fury (+30 % damage 6 s, 14 s cd), 4 dodge (0.6 s invulnerable), 5 block (2 s, -70 %).
 * box() now draws undersides of elevated boxes (ceilings, roofs, awnings): fixes missing ceilings.
+
+## Layout v2 (8 x 5 blocks, 360 x 225 m)
+- West (left) = CCG side: HQ (r0c1), Laboratorio CCG (block v), Tienda de Quinques (block w), Quinx Machine marker.
+- Column 3 = Vias de Tren (block s) running north-south through the whole map, with a parked train and a platform.
+- East (right) = ghoul side: Anteiku (zona segura, hero spawn nearby), Heart Exchange, Mercado negro, Arena de Duelo, Construction Site (block t), Garaje - Jefe, Estacion de servicio (block u), Mask Studio, Cirujano Kakuhou, Radio tower.
+- New blocks: s Vias de Tren, t Obra en Construccion, u Estacion de Servicio, v Laboratorio CCG, w Tienda de Quinques (tools/city/gen_city_blocks4.py). Place names are own labels; Ro-Ghoul's exact layout is not verified.

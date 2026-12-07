@@ -925,6 +925,19 @@ static void testSceneAudit(){
   const Vec3 spawns[]={{202.5f,.06f,90.f},{222.f,.06f,90.f},{236.f,.06f,90.f},{250.f,.06f,90.f},{262.f,.06f,90.f},{274.f,.06f,90.f},{286.f,.06f,90.f}};
   for(const Vec3& s:spawns){ g.stop(); Transform t=gw.local(hero); t.position={s.x,s.y+.3f,s.z}; gw.setLocal(hero,t); CHECK(g.play()); for(int i=0;i<90;i++) g.frame(1.f/60);
     Vec3 f=g.playerFeet(); std::printf("  spawn (%.0f,%.0f): settles at y=%.2f\n",s.x,s.z,f.y); CHECK(f.y>-.2f&&f.y<.4f); CHECK(std::fabs(f.x-s.x)<1.f&&std::fabs(f.z-s.z)<1.f); }
+  { // NPC AI respects walls and the map edge (they used to walk straight through buildings and out of the city)
+    Vec3 wh{0,0,0}; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->name.rfind("City Block o ",0)==0){ wh=gw.worldTransform(i).position; break; } }
+    ObjectId inv=0, civ=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(!inv&&q->name.rfind("Enemigo",0)==0) inv=i; if(!civ&&q->name.rfind("Civil",0)==0) civ=i; }
+    CHECK(inv!=0&&civ!=0); g.stop();
+    auto put=[&](ObjectId o,Vec3 p){ Transform t=gw.local(o); t.position=p; gw.setLocal(o,t); };
+    put(hero,{wh.x+8.f,.4f,wh.z+30.f}); put(inv,{wh.x+8.f,.06f,wh.z+41.f}); put(civ,{3.f,.06f,112.5f});
+    CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60);
+    put(hero,{wh.x+8.f,.4f,wh.z+30.f}); put(civ,{3.f,.06f,112.5f}); put(inv,{wh.x+8.f,.06f,wh.z+41.f});
+    for(int i=0;i<90;i++) g.frame(1.f/60);
+    const Vec3 ip=gw.worldTransform(inv).position; std::printf("  investigator behind the warehouse wall: z %.2f (wall at about z+35.9)\n",ip.z-wh.z); CHECK(ip.z-wh.z>36.f);
+    g.stop(); put(hero,{4.5f,.4f,112.5f}); put(civ,{3.f,.06f,112.5f}); CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60); put(civ,{3.f,.06f,112.5f}); for(int i=0;i<300;i++) g.frame(1.f/60);
+    const Vec3 cp=gw.worldTransform(civ).position; std::printf("  civilian fleeing towards the map edge: x %.2f\n",cp.x); CHECK(cp.x>=.4f);
+  }
   g.stop();
 }
 int main(){

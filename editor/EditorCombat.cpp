@@ -162,15 +162,21 @@ void Editor::combatTick(float dt){
   for(auto& kv:armIds_){ Object* ao=w_.find(kv.second); if(!ao) continue; const WeaponDef* cw=current(hud_); const bool want=hud_.faction=="investigator"&&hud_.drawn&&drawT_<=0.f&&cw&&kv.first==cw->id; Mat4 hm;
     if(want&&animationSystem().boneWorld(rig_->objectId(),"mixamorig:RightHand",hm)){ Vec3 t,s; Quat r; if(decomposeTRS(hm,t,r,s)){ Transform at; at.rotation=r*Quat::fromAxisAngle({1,0,0},1.5707963f); at.position=t+r.rotate({0,.05f,0}); w_.setLocal(kv.second,at); } }   // blade along the hand's local z, grip centre in the fist
     if(ao->visible!=want){ ao->visible=want; w_.touch(); } }   // the starter Quinque follows the right hand (sockets not yet verified on device)
+  // NPCs used to walk in a straight line through walls and out of the map: now a step is only taken when nothing solid is ahead (rays at knee / chest / head height), else the NPC slides along the wall, and it never leaves the city rectangle
+  auto stepAround=[&](ObjectId self,const Vec3& q,const Vec3& cur,Vec3 dir,float step)->Vec3{
+    auto blocked=[&](const Vec3& dv){ if(!sim_) return false; for(float h:{.45f,1.0f,1.6f}){ phys::SceneRayHit hh; if(sim_->raycast(Ray{Vec3{q.x,q.y+h,q.z},dv},step+.35f,hh,0xFFFFFFFFu,self)){ const ObjectId ho=hh.object; if(ho!=rig_->objectId()) return true; } } return false; };
+    Vec3 out=cur; const Vec3 cand[3]={dir,Vec3{-dir.z,0.f,dir.x},Vec3{dir.z,0.f,-dir.x}};
+    for(int k=0;k<3;k++){ Vec3 dv=cand[k]; if(blocked(dv)) continue; out=cur+dv*(step*(k==0?1.f:.7f)); break; }
+    out.x=std::min(359.5f,std::max(.5f,out.x)); out.z=std::min(224.5f,std::max(.5f,out.z)); return out; };
   for(Foe& f:foes_){ if(f.dead) continue; Object* o=w_.find(f.id); if(!o) continue; Transform t=w_.local(f.id); const Vec3 q=w_.worldTransform(f.id).position; Vec3 d{p.x-q.x,0.f,p.z-q.z}; const float l=length(d);
     { phys::SceneRayHit gh; if(sim_&&sim_->raycast(Ray{Vec3{q.x,q.y+1.f,q.z},Vec3{0,-1,0}},4.f,gh,0xFFFFFFFFu,rig_->objectId())){ const float gy=q.y+1.f-gh.distance; if(std::fabs(gy-t.position.y)>.002f){ t.position.y+=(gy-t.position.y)*std::min(1.f,dt*14.f); w_.setLocal(f.id,t); } } }   // NPCs stand on whatever is under them (road, kerb), no more floating
     if(l<1e-4f) continue; const Vec3 u=d*(1.f/l);
     if(f.atkCd>0.f) f.atkCd-=dt;
     if(!f.civilian){
-      if(l<kAggro&&l>kReach){ t.position=t.position+u*(kChase*dt); t.rotation=Quat::fromAxisAngle({0,1,0},std::atan2(-u.x,-u.z)); w_.setLocal(f.id,t); }
+      if(l<kAggro&&l>kReach){ t.position=stepAround(f.id,q,t.position,u,kChase*dt); t.rotation=Quat::fromAxisAngle({0,1,0},std::atan2(-u.x,-u.z)); w_.setLocal(f.id,t); }
       else if(l<=kReach){ t.rotation=Quat::fromAxisAngle({0,1,0},std::atan2(-u.x,-u.z)); w_.setLocal(f.id,t);
         if(f.atkCd<=0.f){ f.atkCd=kFoeCd; if(auto* an=animationSystem().animator(f.id)) an->setTrigger("Attack"); hudDamage(kFoeHit); if(auto* pa=animationSystem().animator(rig_->objectId())) pa->setTrigger("Hit"); } } }
-    else if(l<7.f){ t.position=t.position-u*(kFlee*dt); t.rotation=Quat::fromAxisAngle({0,1,0},std::atan2(u.x,u.z)); w_.setLocal(f.id,t); } } }
+    else if(l<7.f){ t.position=stepAround(f.id,q,t.position,u*-1.f,kFlee*dt); t.rotation=Quat::fromAxisAngle({0,1,0},std::atan2(u.x,u.z)); w_.setLocal(f.id,t); } } }
 
 Json Editor::combatJson(){
   Json j=Json::object(); Json a=Json::array(); int alive=0,dead=0; for(const Foe& f:foes_){ Json o=Json::object(); const Object* ob=w_.find(f.id); o.set("name",ob?ob->name:std::string("?")); o.set("hp",f.hp); o.set("dead",f.dead); o.set("eaten",f.eaten); a.push(o); (f.dead?dead:alive)++; }

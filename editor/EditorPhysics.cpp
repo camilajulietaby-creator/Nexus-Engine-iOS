@@ -109,7 +109,7 @@ bool Editor::step(){ if(!playing_||!paused_) return false; sim_->stepOnce(); if(
 void Editor::runFrame(float dt){
   natureTime_+=dt; updateGovernor(dt); autoBuildTick(dt);
   const bool run=playing_&&!paused_, sc=run&&scripts_&&scripts_->running(); if(sc) scripts_->update(dt);
-  if(playing_&&!hudRun_){ hudRun_=true; const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=(f=="ghoul"); combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
+  if(playing_&&!hudRun_){ hudRun_=true; const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=false; kagT_=0.f; combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
   if(run){ hudTick(dt); combatTick(dt); }
   if(run&&nav_) nav_->update(dt);
   if(run&&playPending_){                                                                      // scenery models that were still loading when Play started: collide as soon as they arrive

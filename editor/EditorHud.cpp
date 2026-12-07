@@ -39,7 +39,7 @@ void Editor::hudTick(float dt){
 }
 
 void Editor::hudDamage(float raw){ HudStats& h=hud_; if(dodgeT_>0.f) return; if(guardT_>0.f){ raw*=.3f; h.essence=std::min(100.f,h.essence+2.f); } h.hp-=raw*hudDefense(); h.combatT=0.f;
-  if(h.hp<=0.f){ h.deaths++; h.hp=h.hpMax*.5f; h.hunger=std::max(h.hunger,30.f); h.stamina=h.staminaMax; h.dead=true; } else h.dead=false; }   // dying costs nothing: no RC, yen or gauge is lost
+  if(h.hp<=0.f){ h.deaths++; h.hp=h.hpMax*.5f; h.hunger=std::max(h.hunger,30.f); h.stamina=h.staminaMax; h.dead=true; h.drawn=false; } else h.dead=false; }   // dying costs nothing: no RC, yen or gauge is lost
 void Editor::hudAddExp(float amount){ HudStats& h=hud_; h.exp+=amount; while(h.exp>=hudExpNext()){ h.exp-=hudExpNext(); h.level++; h.points+=3; h.hpMax=100.f+10.f*(h.level-1)+15.f*h.focus[0]; h.hp=h.hpMax; } }
 
 // ---- layout (screens of widgets) --------------------------------------------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 #include "PlayerRig.h"
 #include "../engine/core/Json.h"
 #include "../engine/core/Log.h"
+#include "../engine/animation/Controller.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -46,7 +47,7 @@ Json Editor::shopBuy(const std::string& id){
   const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side"); if(weaponOwned(id)) return cfail("you already own it");
   if(hud_.yen<(double)w->price) return cfail("needs "+std::to_string(w->price)+" yen (you have "+std::to_string((long long)hud_.yen)+")"); hud_.yen-=(double)w->price; hud_.owned[id]=1; Json j=cok(); j.set("bought",id); j.set("yen",(uint64_t)hud_.yen); return j; }
 Json Editor::weaponEquip(){
-  hud_.drawn=!hud_.drawn; if(hud_.faction=="investigator"){ if(hud_.drawn){ drawT_=.45f; auraT_=.9f; } else { drawT_=0.f; auraT_=.6f; } } else { drawT_=auraT_=0.f; }   // the aura plays first, then the Quinque appears in the hand
+  hud_.drawn=!hud_.drawn; if(hud_.faction=="ghoul"){ drawT_=0.f; auraT_=0.f; } if(hud_.faction=="investigator"){ if(hud_.drawn){ drawT_=.45f; auraT_=.9f; } else { drawT_=0.f; auraT_=.6f; } } else { drawT_=auraT_=0.f; }   // the aura plays first, then the Quinque appears in the hand
   Json j=cok(); j.set("drawn",hud_.drawn); return j; }
 Json Editor::weaponSet(const std::string& id){
   const WeaponDef* w=defOf(id); if(!w) return cfail("unknown weapon '"+id+"'"); if(hud_.faction!=w->faction) return cfail(std::string("that weapon belongs to the ")+w->faction+" side"); if(!weaponOwned(id)) return cfail("buy it first ("+std::to_string(w->price)+" yen)");
@@ -73,7 +74,11 @@ bool Editor::addFxModels(std::string* err){
   for(const char* k:{"whip","claws","spikes","shield","blade","lance","tracer","hammer","ken1","ken2","aura"}){
     const std::string file=std::string("fx_")+k+".glb", src=bundledAssetsRoot+"/models/fx/"+file; if(!fs::is_regular_file(src,ec)) return fail("bundled effect not found: "+file);
     const std::string rel="Assets/Models/Fx/"+file; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy "+file); }
-    ObjectId n=addModel(rel,0); if(!n) return fail("could not add effect "+file); rename(n,std::string("FX ")+k); if(Object* o=w_.find(n)) o->visible=false; }
+    ObjectId n=addModel(rel,0); if(!n) return fail("could not add effect "+file); rename(n,std::string("FX ")+k); if(Object* o=w_.find(n)) o->visible=false;
+    if(std::string(k)=="ken1"||std::string(k)=="ken2"){                                   // skinned kagune: a looping Sway clip drives the tentacle bones
+      const std::string ctl="Assets/Models/Fx/Kagune.nxcontroller";
+      if(!fs::is_regular_file(project_.abs(ctl),ec)){ anim::AnimationController c; c.name="Kagune"; anim::Layer& L=c.addLayer("Base"); anim::State st; st.name="Sway"; st.motion.clip="Sway"; st.loop=anim::StateLoop::Loop; L.addState(st); L.defaultState=0; std::string e; c.save(project_.abs(ctl),&e); }
+      w_.addComponent(n,"Animator"); w_.setProperty(n,"Animator","controller",Json(ctl)); } }
   { const std::string src=bundledAssetsRoot+"/models/Maletin.glb"; if(!fs::is_regular_file(src,ec)) return fail("bundled briefcase not found");
     fs::create_directories(project_.abs("Assets/Models/Weapons"),ec); const std::string rel="Assets/Models/Weapons/Maletin.glb"; if(!fs::is_regular_file(project_.abs(rel),ec)){ fs::copy_file(src,project_.abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return fail("could not copy the briefcase"); }
     ObjectId n=addModel(rel,0); if(!n) return fail("could not add the briefcase"); rename(n,"Maletin"); if(Object* o=w_.find(n)) o->visible=false; }
@@ -144,7 +149,12 @@ Json Editor::combatEat(){
 void Editor::combatTick(float dt){
   if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; if(drawT_>0.f) drawT_-=dt; if(auraT_>0.f) auraT_-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
-  for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0'); if(want){ Transform kt; kt.position={p.x,p.y+1.0f,p.z}; kt.rotation=Quat::fromAxisAngle({0,1,0},rig_->heading()); w_.setLocal(it->second,kt); } if(ko->visible!=want){ ko->visible=want; w_.touch(); } }   // the unlocked kagune stays out on the hero's back
+  if(hud_.faction=="ghoul"&&hud_.drawn) kagT_=std::min(1.f,kagT_+dt*3.f); else kagT_=std::max(0.f,kagT_-dt*4.f);   // the kagune grows out of the lower back / retracts into it
+  for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0')&&kagT_>0.001f;
+    if(want){ Transform kt; const float hd=rig_->heading(); const Quat rq=Quat::fromAxisAngle({0,1,0},hd); Vec3 base{p.x,p.y+.95f,p.z}; Mat4 hm; Vec3 ht,hs; Quat hr;
+      if(animationSystem().boneWorld(rig_->objectId(),"mixamorig:Hips",hm)&&decomposeTRS(hm,ht,hr,hs)) base=ht;                       /* plugged into the lower back: hips bone, pushed behind and slightly up */
+      kt.position=base+rq.rotate({0.f,.10f,-.16f}); kt.rotation=rq; kt.scale={kagT_,kagT_,kagT_}; w_.setLocal(it->second,kt); }
+    if(ko->visible!=want){ ko->visible=want; w_.touch(); } }
   if(caseId_){ Object* co=w_.find(caseId_); if(co){ const bool wantC=hud_.faction=="investigator"; Mat4 lm; Vec3 centre{};
       if(wantC&&animationSystem().boneWorld(rig_->objectId(),"mixamorig:LeftHand",lm)){ Vec3 t,s; Quat r; if(decomposeTRS(lm,t,r,s)){ Transform ct; ct.rotation=r*Quat::fromAxisAngle({0,1,0},-1.5707963f)*Quat::fromAxisAngle({1,0,0},3.1415927f); ct.position=t+r.rotate({0,.05f,0}); w_.setLocal(caseId_,ct); centre=ct.position+ct.rotation.rotate({0,-.2f,0}); } }   // briefcase hangs from the left hand (grip guessed, not verified on device)
       if(co->visible!=wantC){ co->visible=wantC; w_.touch(); }

@@ -145,7 +145,7 @@ public:
   // ---- Game HUD + character stats (Ghoul Ward): rules live in EditorHud.cpp; layouts (screens of widgets) are saved in <project>/Hud/hud.json
   struct HudStats { int level=1; double exp=0; int points=0; int focus[4]={0,0,0,0};          // focus: 0 vida, 1 velocidad, 2 dano, 3 resistencia
     float hp=100, hpMax=100, stamina=100, staminaMax=100, hunger=100, essence=0; double yen=0; int rep=0; std::string faction="ghoul"; bool safe=false, sprint=false, dead=false; float combatT=999.f; int deaths=0; std::string weapon; int ammo=-1; float furyT=0.f;
-    bool drawn=true; int rc=0, kills=0, form=1; std::map<std::string,int> unlocked; std::map<std::string,int> owned; };   // owned: bought weapons (price > 0); the starter / free ones are always owned   // rc = currency from kills (500/800/1400); form 1 = Ken1 (base kagune, 3 tentacles, free) or 2 = Ken2 (4 tentacles, 30000 RC); unlocked[weapon] = bitmask (bit1 Ken1, bit2 Ken2)
+    bool drawn=false; int rc=0, kills=0, form=1; std::map<std::string,int> unlocked; std::map<std::string,int> owned; };   // owned: bought weapons (price > 0); the starter / free ones are always owned   // rc = currency from kills (500/800/1400); form 1 = Ken1 (base kagune, 3 tentacles, free) or 2 = Ken2 (4 tentacles, 30000 RC); unlocked[weapon] = bitmask (bit1 Ken1, bit2 Ken2)
   const HudStats& hudStats()const{ return hud_; }
   void hudTick(float dt);                                       // hunger / stamina / health / essence rules (called every Play frame)
   float hudDamageMult()const; float hudSpeedMult()const; float hudDefense()const; int hudExpNext()const; const char* hudHungerState()const;
@@ -318,7 +318,7 @@ private:
   struct DragStart { ObjectId id; Transform world, local; };
   std::vector<DragStart> dragStart_; Vec3 dragPivot_{}; Quat dragOrient_{}; bool dragGrouped_=false;
   float tapPx_=0, tapPy_=0; bool inUndo_=false;
-  std::vector<Foe> foes_; float attackCd_=0.f, guardT_=0.f, fxT_=0.f, dodgeT_=0.f, abCd_[5]={0,0,0,0,0}; int foeCounter_=0; std::map<std::string,ObjectId> fxIds_, armIds_; ObjectId fxShown_=0, caseId_=0, auraId_=0; float drawT_=0.f, auraT_=0.f;
+  std::vector<Foe> foes_; float attackCd_=0.f, guardT_=0.f, fxT_=0.f, dodgeT_=0.f, abCd_[5]={0,0,0,0,0}; int foeCounter_=0; std::map<std::string,ObjectId> fxIds_, armIds_; ObjectId fxShown_=0, caseId_=0, auraId_=0; float drawT_=0.f, auraT_=0.f, kagT_=0.f;
   HudStats hud_; Json hudScreens_=Json::array(); bool hudLoaded_=false, hudRun_=false;
   std::unique_ptr<PlayerRig> rig_;                              // Play-mode character + camera (only while playing, only when a Player object exists)
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;

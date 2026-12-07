@@ -21,7 +21,7 @@ def build_s(seed):                                                  # Vias de Tr
         for sz in np.arange(.4, 45.0, .7): box(g, 'sleeper', tx-1.25, y+.28, sz, tx+1.25, y+.4, sz+.22, M2, top=('sleeper', Z0))
         for rx in (tx-.72, tx+.72): box(g, 'rail', rx-.04, y+.4, 0.0, rx+.04, y+.55, 45.0, M2, top=('rail', Z0))
     for z0 in (2.0, 24.0):                                                                                                         # train: 2 cars on the east track (x=30)
-        cx = 30.0; box(g, 'car', cx-1.5, y+.75, z0, cx+1.5, y+3.9, z0+19.0, M2, top=('car', Z0)); box(g, 'carstripe', cx-1.52, y+1.3, z0, cx+1.52, y+1.7, z0+19.0, M2)
+        cx = 30.0; box(g, 'car', cx-1.5, y+.75, z0, cx+1.5, y+3.9, z0+19.0, M2, top=('car', Z0)); box(g, 'carstripe', cx-1.52, y+1.3, z0+.02, cx+1.52, y+1.7, z0+18.98, M2)
         for k in range(6): zz = z0+1.0+k*3.0; box(g, 'cabin', cx-1.53, y+2.2, zz, cx+1.53, y+3.2, zz+1.7, Z2)                         # lit windows
         for wz in (z0+2.5, z0+5.0, z0+14.0, z0+16.5):
             for wx in (cx-1.3, cx+1.3): box(g, 'wheel', wx-.1, y+.4, wz-.35, wx+.1, y+1.1, wz+.35, M2)
@@ -80,7 +80,7 @@ def build_u(seed):                                                  # Estacion d
     for px in (13.0, 19.0, 25.0, 30.0):
         box(g, 'pump', px, y, 26.0, px+.7, y+1.5, 27.0, M2, top=('pump', Z0)); box(g, 'panel', px+.1, y+1.0, 25.96, px+.6, y+1.4, 26.0, Z2)
     shx0, shz0, shx1, shz1 = 10.0, 9.0, 26.0, 17.0
-    wall(g, 'shopw', 'x', shz1-.3, .3, shx0, shx1, y, y+3.8, [(12.0, 24.0, y+.5, y+3.0)]); wall(g, 'shopw', 'x', shz0, .3, shx0, shx1, y, y+3.8, []); wall(g, 'shopw', 'z', shx0, .3, shz0, shz1, y, y+3.8, []); wall(g, 'shopw', 'z', shx1-.3, .3, shz0, shz1, y, y+3.8, [])
+    wall(g, 'shopw', 'x', shz1-.3, .3, shx0, shx1, y, y+3.8, [(11.5, 14.0, y+.5, y+3.0), (14.0, 16.4, y, y+2.6), (16.4, 24.5, y+.5, y+3.0)]);   # window | DOOR at floor level | window (the shop had no door: a 0.5 m sill, closed room) wall(g, 'shopw', 'x', shz0, .3, shx0, shx1, y, y+3.8, []); wall(g, 'shopw', 'z', shx0, .3, shz0, shz1, y, y+3.8, []); wall(g, 'shopw', 'z', shx1-.3, .3, shz0, shz1, y, y+3.8, [])
     box(g, 'stripe', shx0, y+3.8, shz0, shx1, y+4.1, shz1, M2, top=('shopw', Z0)); box(g, 'shopw', shx0+.3, y, shz0+.3, shx1-.3, y+.08, shz1-.3, M2, top=('paving', lambda a, b: (a/2, b/2)))
     box(g, 'metal', 13.0, y+.08, 10.0, 24.0, y+1.1, 11.0, M2, top=('metal', Z0)); box(g, 'panel', 14.0, y+1.1, 10.1, 23.0, y+1.6, 10.2, Z2)    # counter + shelf glow
     cyl(g, 'metal', 36.0, 36.0, .25, y, y+9.0, 8); box(g, 'sign', 34.6, y+9.0, 35.6, 37.4, y+11.5, 36.4, Z2)                                         # price pylon
@@ -93,7 +93,7 @@ def build_v(seed):                                                  # Laboratori
     colmat(g, 'lab', [.88, .9, .93], .6); colmat(g, 'labd', [.2, .35, .6], .5, .3); colmat(g, 'lfloor', [.8, .82, .85], .3, .2); colmat(g, 'desk', [.35, .55, .8], .4, .4); colmat(g, 'metal', [.2, .2, .22], .4, .8); colmat(g, 'dish', [.92, .94, .96], .3, .5); colmat(g, 'ceil', [.9, .92, .95], .9)
     colmat(g, 'fence', [.25, .27, .3], .5, .7); glowmat(g, 'emb', [.45, .8, 1.0], 6.0); glowmat(g, 'panel', [.6, .85, 1.0], 4.0)
     y = H; x0, z0, x1, z1 = 9.0, 14.0, 34.0, 36.0; hp = 4.6; t = .3
-    box(g, 'lfloor', x0, y, z0, x1, y+.08, z1, M2, top=('lfloor', lambda a, b: (a/2, b/2)))
+    box(g, 'lfloor', x0+.02, y, z0+.02, x1-.02, y+.08, z1-.02, M2, top=('lfloor', lambda a, b: (a/2, b/2)))
     wall(g, 'lab', 'x', z1-t, t, x0, x1, y, y+hp, [(18.0, 26.0, y, y+3.4), (11.0, 16.0, y+.7, y+3.4), (28.0, 33.0, y+.7, y+3.4)]); wall(g, 'lab', 'x', z0, t, x0, x1, y, y+hp, [])
     wall(g, 'lab', 'z', x0, t, z0, z1, y, y+hp, [(20.0, 24.0, y+1.0, y+3.0)]); wall(g, 'lab', 'z', x1-t, t, z0, z1, y, y+hp, [(20.0, 24.0, y+1.0, y+3.0)])
     box(g, 'labd', x0, y+hp-.4, z1-.01, x1, y+hp, z1+.2, M2, top=('labd', Z0)); box(g, 'ceil', x0, y+hp, z0, x1, y+hp+.3, z1, M2, top=('lab', lambda a, b: (a/3, b/3)))

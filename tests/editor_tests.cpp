@@ -901,11 +901,35 @@ static void testMapFixes(){
     walkTo("ghoul spawn -> CCG street",202.5f,91.f,90.f,91.f,60.f);                                       // across the whole ward and the tracks
     walkTo("CCG street -> lab corner",90.f,90.f,90.f,157.5f,40.f);
     walkTo("ghoul spawn -> east edge street",202.5f,90.f,337.5f,90.f,60.f); }
+  { Vec3 wh{0,0,0}, gas{0,0,0}; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(q->name.rfind("City Block o ",0)==0&&wh.x==0) wh=gw.worldTransform(i).position; if(q->name.rfind("City Block u ",0)==0) gas=gw.worldTransform(i).position; }
+    probe("warehouse front door -> inside",wh,16.5f,.3f,37.f,0,-1,3,ex,ey,ez); CHECK(ez<28.f);
+    probe("warehouse east door -> inside",wh,33.f,.3f,15.8f,1,0,3,ex,ey,ez); CHECK(ex<27.f);
+    probe("gas station shop door -> inside",gas,15.1f,.3f,21.f,0,-1,3,ex,ey,ez); CHECK(ez<15.f); }
   { Vec3 o{0,0,0}; probe("map edge west (x 6 -> -x)",o,6.f,.3f,112.5f,1,0,5,ex,ey,ez); CHECK(ex>-.5f&&ey>-1.f); }   // the invisible wall stops the player at the edge
   g.stop();
 }
+static void testSceneAudit(){
+  std::printf("editor: scene audit (finite transforms, bounds, spawns stand on floor)\n");
+  Env G("ed_scaudit"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
+  CHECK(g.perform("template.ghoulward",J("{}"))["ok"].asBool());
+  int n=0, bad=0, under=0, outside=0; ObjectId hero=0;
+  for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; n++;
+    const Vec3 p=gw.worldTransform(i).position;
+    if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)){ bad++; std::printf("  NaN position: %s\n",q->name.c_str()); continue; }
+    if(q->name.rfind("Limite",0)==0) continue;
+    if(p.y<-1.f){ under++; std::printf("  below ground: %s y=%.2f\n",q->name.c_str(),p.y); }
+    if(p.x<-45.f||p.x>405.f||p.z<-45.f||p.z>270.f){ outside++; std::printf("  outside the map: %s (%.1f,%.1f,%.1f)\n",q->name.c_str(),p.x,p.y,p.z); } }
+  std::printf("  %d objects: %d non-finite, %d below ground, %d outside\n",n,bad,under,outside); CHECK(bad==0); CHECK(under==0); CHECK(outside==0);
+  for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->player.has_value()) hero=i; }
+  CHECK(hero!=0);
+  const Vec3 spawns[]={{202.5f,.06f,90.f},{222.f,.06f,90.f},{236.f,.06f,90.f},{250.f,.06f,90.f},{262.f,.06f,90.f},{274.f,.06f,90.f},{286.f,.06f,90.f}};
+  for(const Vec3& s:spawns){ g.stop(); Transform t=gw.local(hero); t.position={s.x,s.y+.3f,s.z}; gw.setLocal(hero,t); CHECK(g.play()); for(int i=0;i<90;i++) g.frame(1.f/60);
+    Vec3 f=g.playerFeet(); std::printf("  spawn (%.0f,%.0f): settles at y=%.2f\n",s.x,s.z,f.y); CHECK(f.y>-.2f&&f.y<.4f); CHECK(std::fabs(f.x-s.x)<1.f&&std::fabs(f.z-s.z)<1.f); }
+  g.stop();
+}
 int main(){
-  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); return 0; }
+  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); return 0; }
   testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs(); testMapFixes();
+  testSceneAudit();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

@@ -88,7 +88,7 @@ def awnings(g, r, x0, z0, x1, z1, y0, gh):
     """flat awnings over the shopfronts on the four sides"""
     for k in range(4):
         F = Face(k, x0, z0, x1, z1, y0); n = max(1, int(round(F.L/4.5))); w = F.L/n
-        for i in range(n): fbox(g, 'awn%d' % ((i+k+int(r.integers(4))) % 4), F, i*w+.2, (i+1)*w-.2, gh-1.25, gh-1.1, 0, 1.0)
+        for i in range(n): fbox(g, 'awn%d' % ((i+k+int(r.integers(4))) % 4), F, i*w+.2, (i+1)*w-.2, gh-1.25+k*.004, gh-1.1+k*.004, 0, 1.0)   # k*4 mm: awnings of two faces overlap at the corners, equal heights z-fought
         if F.L >= 12:                                                                                    # hanging-sign anchors (the editor adds a bracket + a swinging Chinese sign here)
             if not hasattr(g, 'signs'): g.signs = []
             sr = np.random.default_rng(int(x0*131+z0*71+k*17+F.L*7))                                      # own generator: the block geometry stays exactly as before

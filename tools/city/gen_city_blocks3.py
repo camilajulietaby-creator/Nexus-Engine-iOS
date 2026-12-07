@@ -42,7 +42,7 @@ def build_k(seed):
     colmat(g, 'frame', [.15, .1, .07], .6); colmat(g, 'plant', [.12, .4, .15], .8); colmat(g, 'metal', [.2, .2, .22], .4, .8)
     glowmat(g, 'lamp', [1.0, .78, .45], 6.0); glowmat(g, 'signk', [.35, 1.0, .6], 4.0)
     x0, z0, x1, z1 = 10.0, 10.0, 36.0, 34.0; hf = 4.2; hu = 3.0; y = H; t = .3       # ground floor 4.2 m, upper floor 3 m; front (street) side = +z
-    box(g, 'floor', x0, y, z0, x1, y+.08, z1, M2, top=('floor', lambda x, z: (x/1.2, z/1.2)))                                       # interior wood floor
+    box(g, 'floor', x0+.02, y, z0+.02, x1-.02, y+.08, z1-.02, M2, top=('floor', lambda x, z: (x/1.2, z/1.2)))                                       # interior wood floor
     # ---- shell with openings
     door = (21.5, 24.0, y, y+2.6)
     wall(g, 'cream', 'x', z1-t, t, x0, x1, y, y+hf, [door, (12.5, 18.5, y+.9, y+2.8), (27.0, 33.0, y+.9, y+2.8)])                     # front: door + two big windows
@@ -57,7 +57,7 @@ def build_k(seed):
             cur = max(cur, h1)
         if a1 > cur: (box(g, 'wainscot', cur, y+.08, c, a1, y+1.1, c+.05, M2) if ax == 'x' else box(g, 'wainscot', c, y+.08, cur, c+.05, y+1.1, a1, M2))
     for (wx0, wx1) in ((12.5, 18.5), (27.0, 33.0)):                                                                                 # window frames + sill
-        box(g, 'frame', wx0-.1, y+.8, z1-t-.02, wx1+.1, y+.9, z1+.1, M2); box(g, 'frame', wx0-.1, y+2.8, z1-t-.02, wx1+.1, y+2.9, z1, M2)
+        box(g, 'frame', wx0-.1, y+.8, z1-t-.02, wx1+.1, y+.9, z1+.1, M2); box(g, 'frame', wx0-.1, y+2.8, z1-t-.02, wx1+.1, y+2.9, z1+.1, M2)
         for mx in np.linspace(wx0, wx1, 4): box(g, 'frame', mx-.04, y+.9, z1-t, mx+.04, y+2.8, z1-t+.08, M2)
     # ---- ceiling slab (hole for the stairs) + upper floor as plain slab, flat roof with parapet
     sx0, sx1, sz0, sz1 = 31.0, 35.0, 14.0, 21.0                                                                                      # stairwell (east back corner)

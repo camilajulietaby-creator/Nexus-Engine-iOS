@@ -138,3 +138,10 @@ Método: `tools/city/analysis/` (vox.py voxeliza las 40 manzanas a 0,25 m × 0,1
 - DATO: marcador "Torre de Radio" estaba sobre un patio industrial; la torre (`p`) está en (292,22). Marcador movido y "Patio Industrial" agregado.
 - Pendiente (diseño, no bug): "Quinx Machine" (67,202) cae en una torre sin interior; muchas manzanas son torres cerradas sin entrada (a,b,c,d,e,l,f); hay 5 manzanas de vías idénticas (`s`) y torres repetidas (l ×3, a/c/d ×3).
 - Pendiente: ~1 M de triángulos entre las 40 manzanas (landmarks Meshy 140k y 97k); revisar LOD/culling en el iPhone.
+
+## Análisis 2–5 del mapa (2026-12-07)
+- **Análisis 2 (alcanzabilidad/trampas):** grafo dirigido (caídas ≤3 m) → 0 trampas. Hallado: la estación de servicio (u) no tenía puerta en el local → puerta añadida. Sondas con el controlador real: depósito (puerta frontal y este), gasolinera.
+- **Análisis 3 (geometría):** los GLB de Meshy (Obra/Garaje) tenían triángulos invertidos/duplicados (huecos visibles): `orient_and_dedupe` en `write_glb` + `tools/city/fix_landmark.py` (caras hacia dentro 9724→2119 en el vóxel-test). Z-fights corregidos (suelos de Anteiku/laboratorio, franjas de vagón, toldos). Auditoría `tools/city/analysis/audit3.py`.
+- **Análisis 4 (escena):** `testSceneAudit` — 452 objetos: 0 no finitos, 0 bajo el suelo, 0 fuera del mapa; los 7 spawns (héroe, 3 investigadores, 3 civiles) se asientan en el piso (y≈0.05–0.07).
+- **Análisis 5 (final):** `editor_tests` completo en verde tras regenerar todos los bloques.
+- No verificado en dispositivo: todo lo visual (cabello, cartel/ventanas de Anteiku, hueco de landmarks, gradas).

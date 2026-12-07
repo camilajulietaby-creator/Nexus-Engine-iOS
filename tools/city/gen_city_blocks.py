@@ -104,6 +104,17 @@ def build_block(variant, seed):
     return g
 
 # ---------- glb writer ----------
+def orient_and_dedupe(p, n, idx):
+    """decimated (vertex-cluster) Meshy meshes come out with ~25 % of their triangles wound against their own normals -> back-face culled = holes seen from outside; flip those.
+       Also drops exact duplicate triangles (same vertices in the same winding: they only z-fight / cost fill rate). Box-built geometry is already consistent and is left untouched."""
+    tri = idx.reshape(-1, 3).astype(np.int64); T = p[tri].astype(np.float64); gn = np.cross(T[:, 1]-T[:, 0], T[:, 2]-T[:, 0]); vn = n[tri].astype(np.float64).sum(1)
+    d = (gn*vn).sum(1); mag = np.linalg.norm(gn, axis=1)*np.linalg.norm(vn, axis=1); flip = (mag > 1e-12) & (d < -.3*mag)
+    tri[flip] = tri[flip][:, [0, 2, 1]]
+    P = np.round(p.astype(np.float64)[tri], 3); rot = np.argmin(P[:, :, 0]*1e6+P[:, :, 1]*1e3+P[:, :, 2], axis=1)                  # canonical cyclic rotation keeps the winding
+    cyc = np.stack([(rot+k) % 3 for k in range(3)], 1); Q = np.take_along_axis(P, cyc[:, :, None], 1).reshape(len(P), 9)
+    _, first = np.unique(Q, axis=0, return_index=True); keep = np.sort(first)
+    return tri[keep].astype(np.uint32).reshape(-1)
+
 def write_glb(g, path, jpeg_max=None):
     bin_ = bytearray(); views = []; accs = []; images = []; textures = []; materials = []; meshprims = []; img_idx = {}
     def add(data, target=None):
@@ -132,6 +143,7 @@ def write_glb(g, path, jpeg_max=None):
     for mi, m in enumerate(used):
         P = g.prims[m['name']]
         p = np.array(P['p'], np.float32); n = np.array(P['n'], np.float32); uv = np.array(P['uv'], np.float32); idx = np.array(P['i'], np.uint32)
+        idx = orient_and_dedupe(p, n, idx)
         def acc(arr, ct, typ, tgt, mm=False):
             d = {'bufferView': add(arr.tobytes(), tgt), 'componentType': ct, 'count': len(arr), 'type': typ}
             if mm: d['min'] = [float(x) for x in arr.min(0)]; d['max'] = [float(x) for x in arr.max(0)]

@@ -157,3 +157,10 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 - **Quinque (CCG):** salía de la palma (eje Z de la mano de Mixamo) y cruzaba el cuerpo (a 3 cm del eje del cuerpo al caminar). Ahora va por el eje del agarre (lado del pulgar, inclinado 18° hacia los dedos), a ≥0,34 m del cuerpo y a la derecha.
 - **Kagune (Ghoul):** el origen estaba 16 cm DELANTE de la cadera (signo invertido) y asomaba por el vientre. Ahora nace 17–25 cm detrás (zona lumbar).
 - **Deformidad:** el personaje es de bloques rígidos (1 hueso por vértice, sin estiramientos: 0 triángulos deformados). Al moverse se abren huecos de hasta 8 cm en codos/rodillas; es propio del estilo bloque, no se tocó. Pendiente en dispositivo: ver el resultado visual.
+
+## Auditoría de personaje 2 (2026-12-07)
+- **Maletín (CCG):** iba pegado al hueso de la mano y apuntaba hacia arriba/adelante al mover el brazo; ahora cuelga por gravedad (siempre vertical).
+- **Quinques:** los 4 modelos (sable, reaper, bone blade, lanza) medidos en idle/caminar/ataque: a ≥0,34 m del cuerpo y a la derecha.
+- **IA de NPC:** los modelos miran a +Z pero los investigadores se orientaban 180° al revés (de espaldas al jugador al perseguir/atacar) y los civiles huían mirando al jugador. Corregido.
+- **Animación de NPC:** no tienen CharacterController, así que `Speed`/`Grounded` del animator nunca se alimentaban: se deslizaban en pose idle. Ahora `Speed`= velocidad real (3,2 / 2,4 m/s).
+- Todo cubierto por `testWeaponDump` (`NX_WDUMP=1` imprime medidas).

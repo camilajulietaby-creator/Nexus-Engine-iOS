@@ -965,11 +965,23 @@ static void testWeaponDump(){      // character audit: model on the ground, quin
       Mat4 hm; Vec3 hips{0,0,0},tt,ss; Quat rr; if(g.animationSystem().boneWorld(hero,"mixamorig:Hips",hm)){ decomposeTRS(hm,tt,rr,ss); hips=tt; } CHECK(hips.y>.5f);
       if(raw){ const Object* ob=nullptr; (void)ob; std::printf("  [%s] %s feet y %.3f object y %.3f hips y %.3f\n",fac?"CCG":"ghoul",tag,f.y,ho.position.y,hips.y); }
       for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q||!q->visible) continue; const Transform wt=gw.worldTransform(i);
-        if(fac&&q->name.rfind("Arma ",0)==0){ const Vec3 d=qrot(wt.rotation,{0,1,0}); float minD=1e9f; for(int k=3;k<12;k++){ const Vec3 pt=wt.position+d*(1.05f*k/11.f); minD=std::min(minD,std::hypot(pt.x-hips.x,pt.z-hips.z)); }
-          const Vec3 tip=wt.position+d*1.05f; const float side=dot(tip-hips,rt); if(raw) std::printf("    quinque blade: min dist to body axis %.2f, tip to the right %.2f\n",minD,side); CHECK(minD>.25f&&side>.2f); }       // used to cross the body (blade out of the palm)
+        if(fac&&q->name.rfind("Arma ",0)==0){ const Vec3 d=qrot(wt.rotation,{0,1,0}); const float bl=q->name=="Arma lanza"?1.56f:q->name=="Arma reaper"?1.19f:q->name=="Arma boneblade"?1.16f:1.05f; float minD=1e9f; for(int k=3;k<12;k++){ const Vec3 pt=wt.position+d*(bl*k/11.f); minD=std::min(minD,std::hypot(pt.x-hips.x,pt.z-hips.z)); }
+          const Vec3 tip=wt.position+d*bl; const float side=dot(tip-hips,rt); if(raw) std::printf("    quinque blade: min dist to body axis %.2f, tip to the right %.2f\n",minD,side); CHECK(minD>.25f&&side>.2f); }       // used to cross the body (blade out of the palm)
+        if(fac&&q->name=="Maletin"){ const Vec3 dn=qrot(wt.rotation,{0,-1,0}); const Vec3 c=wt.position+dn*.2f; if(raw) std::printf("    briefcase: hangs along (%.2f,%.2f,%.2f) up-comp, centre rel hips fwd %.2f right %.2f up %.2f\n",dn.x,dn.y,dn.z,dot(c-hips,fw),dot(c-hips,rt),c.y-hips.y); CHECK(dn.y<-.95f); }     // it hangs by gravity, whatever the arm does
         if(!fac&&q->name.rfind("FX ken",0)==0){ const float behind=-dot(wt.position-hips,fw); if(raw) std::printf("    kagune root %.2f m behind the hips, %.2f above\n",behind,wt.position.y-hips.y); CHECK(behind>.08f&&behind<.3f); } } };
-    check("idle"); for(int i=0;i<45;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk45"); for(int i=0;i<15;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk60"); g.playerMove(0,0);
-    g.perform("combat.attack",J("{}")); for(int i=0;i<10;i++) g.frame(1.f/60); check("attack10"); g.stop(); }
+    std::vector<std::string> ws; if(fac){ g.perform("hud.yen",J("{\"amount\":2000000000}")); for(const char* w:{"sable","reaper","boneblade","lanza"}){ if(std::string(w)!="sable") CHECK(g.perform("shop.buy",J(std::string("{\"id\":\"")+w+"\"}"))["ok"].asBool()); ws.push_back(w); } } else ws.push_back("");
+    for(const std::string& wid:ws){ if(!wid.empty()){ CHECK(g.perform("weapon.set",J("{\"id\":\""+wid+"\"}"))["ok"].asBool()); if(raw) std::printf("  weapon %s\n",wid.c_str()); for(int i=0;i<30;i++) g.frame(1.f/60); }
+      check("idle"); for(int i=0;i<45;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk45"); for(int i=0;i<15;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk60"); g.playerMove(0,0);
+      g.perform("combat.attack",J("{}")); for(int i=0;i<10;i++) g.frame(1.f/60); check("attack10"); for(int i=0;i<30;i++) g.frame(1.f/60); }
+    if(!fac){ // NPCs face where they go: investigators look at the player, civilians run away facing away
+      ObjectId inv=0, civ=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(!inv&&q->name.rfind("Enemigo",0)==0) inv=i; if(!civ&&q->name.rfind("Civil",0)==0) civ=i; }
+      g.stop(); Transform h0=gw.local(hero); h0.position={202.5f,.3f,100.f}; gw.setLocal(hero,h0); Transform ti=gw.local(inv); ti.position={202.5f,.06f,108.f}; gw.setLocal(inv,ti); Transform tc=gw.local(civ); tc.position={198.f,.06f,100.f}; gw.setLocal(civ,tc);
+      CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60); { Transform a=gw.local(inv); a.position={202.5f,.06f,108.f}; gw.setLocal(inv,a); Transform b=gw.local(civ); b.position={199.f,.06f,100.f}; gw.setLocal(civ,b); } float maxSc=0.f; for(int i=0;i<90;i++){ g.frame(1.f/60); if(anim::Animator* a2=g.animationSystem().animator(civ)) maxSc=std::max(maxSc,std::max(a2->getFloat("Speed"),a2->getFloat("GroundSpeed"))); }
+      const Vec3 pf=g.playerFeet(); auto face=[&](ObjectId o){ const Transform wt=gw.worldTransform(o); Vec3 f=qrot(wt.rotation,{0,0,1}); Vec3 d{pf.x-wt.position.x,0.f,pf.z-wt.position.z}; d=normalize(d); return dot(f,d); };
+      { anim::Animator* ai=g.animationSystem().animator(inv); anim::Animator* ac=g.animationSystem().animator(civ); CHECK(ai&&ac);
+        if(ai&&ac){ const float si=std::max(ai->getFloat("Speed"),ai->getFloat("GroundSpeed")), sc=maxSc; if(raw) std::printf("  animator speed: investigator %.2f, civilian %.2f\n",si,sc); CHECK(si>1.f&&sc>1.f); } }   // they play the walk / run clips while moving
+      const float fi=face(inv), fc=face(civ); if(raw) std::printf("  investigator faces the player: dot %.2f; civilian: dot %.2f (should be negative: runs away looking ahead)\n",fi,fc); CHECK(fi>.7f); CHECK(fc<-.7f); g.stop(); }
+    g.stop(); }
 }
 int main(){
   if(std::getenv("NX_WDUMP")){ testWeaponDump(); return 0; }

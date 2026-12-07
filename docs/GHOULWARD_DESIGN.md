@@ -104,3 +104,6 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 
 ## Device feedback on the walk-in landmarks
 - Owner confirmed on device: interiors look good; the exteriors show some holes (ragged doorway edges from the centroid cut). Fix tomorrow night (clip triangles against the door box instead of dropping them, or patch the rim), then continue with the main buildings and polish.
+
+### Doorway fix (exterior holes)
+`opt_landmark.py` now CLIPS wall triangles against the door rectangle (Sutherland-Hodgman, attributes interpolated) instead of dropping whole triangles by centroid. Lateral ray sweep across both doors: wall continuous up to the rectangle's edge, free passage inside it. Still unverified on device.

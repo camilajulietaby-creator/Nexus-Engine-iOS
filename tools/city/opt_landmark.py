@@ -59,8 +59,39 @@ def build_room(C):
         return np.concatenate(P), np.concatenate(N), np.concatenate(U), np.concatenate(I)
     return merge(floor), merge(walls)
 cx0, cx1, cy0, cy1, cz0, cz1 = C['cut']
-cen = pos[idx].mean(1); gone = (cen[:, 0] >= cx0) & (cen[:, 0] <= cx1) & (cen[:, 1] >= cy0) & (cen[:, 1] <= cy1) & (cen[:, 2] >= cz0) & (cen[:, 2] <= cz1)
-print('doorway: removed', int(gone.sum()), 'triangles'); idx = idx[~gone]; used = np.unique(idx); remap = -np.ones(len(pos), np.int64); remap[used] = np.arange(len(used)); pos, nor, uv, idx = pos[used], nor[used], uv[used], remap[idx]
+def clip_poly(poly, ax, val, keep_ge):                                                 # Sutherland-Hodgman against one axis-aligned plane; poly = list of (pos3, nor3, uv2) tuples
+    out = []
+    for k in range(len(poly)):
+        a, b = poly[k], poly[(k+1) % len(poly)]; da = a[0][ax]-val; db = b[0][ax]-val; ina = (da >= 0) if keep_ge else (da <= 0); inb = (db >= 0) if keep_ge else (db <= 0)
+        if ina: out.append(a)
+        if ina != inb:
+            t = da/(da-db); out.append(tuple(a[q]+(b[q]-a[q])*t for q in range(3)))
+    return out
+def cut_doorway(pos, nor, uv, idx, C):
+    """remove the door rectangle exactly: wall triangles are CLIPPED against it (no ragged holes from dropping whole triangles)"""
+    dax = 0 if C['door'][0] == 'x' else 2; lax = 2 if dax == 0 else 0; dlo, dhi = (cx0, cx1) if dax == 0 else (cz0, cz1); llo, lhi = (cz0, cz1) if dax == 0 else (cx0, cx1)
+    P, N, U = [pos], [nor], [uv]; keep = []; newtris = []; base = len(pos)
+    for ti, t in enumerate(idx):
+        pp = pos[t]; c = pp.mean(0)
+        if not (dlo <= c[dax] <= dhi): keep.append(t); continue
+        if pp[:, lax].max() < llo or pp[:, lax].min() > lhi or pp[:, 1].max() < cy0 or pp[:, 1].min() > cy1: keep.append(t); continue
+        rem = [(pos[v].astype(float), nor[v].astype(float), uv[v].astype(float)) for v in t]; pieces = []
+        for ax, val, ge in ((lax, llo, False), (lax, lhi, True), (1, cy0, False), (1, cy1, True)):       # the parts of the triangle outside the rectangle, one half-plane at a time
+            part = clip_poly(rem, ax, val, ge)
+            if len(part) >= 3: pieces.append(part)
+            rem = clip_poly(rem, ax, val, not ge)
+            if len(rem) < 3: break
+        for part in pieces:
+            for k in range(1, len(part)-1): newtris.append((part[0], part[k], part[k+1]))
+    if newtris:
+        np_, nn_, nu_ = [], [], []
+        for tri in newtris:
+            for v in tri: np_.append(v[0]); nn_.append(v[1]/ (np.linalg.norm(v[1])+1e-9)); nu_.append(v[2])
+        pos = np.concatenate([pos, np.array(np_, np.float32)]); nor = np.concatenate([nor, np.array(nn_, np.float32)]); uv = np.concatenate([uv, np.array(nu_, np.float32)])
+        keep += [np.array([base+3*k, base+3*k+1, base+3*k+2]) for k in range(len(newtris))]
+    return pos, nor, uv, np.array(keep, np.int64)
+n0 = len(idx); pos, nor, uv, idx = cut_doorway(pos, nor, uv, idx, C); print('doorway: clipped, triangles', n0, '->', len(idx))
+used = np.unique(idx); remap = -np.ones(len(pos), np.int64); remap[used] = np.arange(len(used)); pos, nor, uv, idx = pos[used], nor[used], uv[used], remap[idx]
 ROOM = build_room(C)
 def tex_png(base, grain, size=256, seed=1):
     r = np.random.default_rng(seed); a = np.clip(np.array(base, float)[None, None, :]+r.normal(0, grain, (size, size, 1)), 0, 255).astype(np.uint8)

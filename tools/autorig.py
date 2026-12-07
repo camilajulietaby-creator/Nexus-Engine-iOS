@@ -180,12 +180,16 @@ def transfer_weights(ref_P, ref_D, tgt_P, idx, k, off, knn=6, smooth=6, lam=0.5,
     q = tgt_P * k + off; tree = cKDTree(ref_P); dist, nn = tree.query(q, k=knn)
     h = np.maximum(dist[:, :1], 1e-4) * 1.5; w = np.exp(-(dist / h) ** 2); w /= w.sum(1, keepdims=True)
     D = np.einsum('vk,vkb->vb', w, ref_D[nn]); H = ref_P[:, 1].max() - ref_P[:, 1].min(); ok = dist[:, 0] <= tau * H
-    A = adjacency(idx, len(tgt_P)); deg = np.asarray(A.sum(1)).ravel(); deg[deg == 0] = 1; Dg = sp.diags(1 / deg); T = Dg @ A
-    if not ok.all():
-        D[~ok] = 0; fixed = D[ok].copy()
+    # work on WELDED vertices: UV seams duplicate vertices, so a limb that is its own UV island is not connected to the body by index -> diffusion never reached it (zero weights)
+    _, wid = np.unique(np.round(tgt_P, 5), axis=0, return_inverse=True); wid = wid.ravel(); nw = int(wid.max()) + 1; idxw = wid[idx]
+    cnt = np.bincount(wid[ok], minlength=nw).astype(float); okw = cnt > 0; Dw = np.zeros((nw, D.shape[1])); np.add.at(Dw, wid[ok], D[ok]); Dw[okw] /= cnt[okw, None]
+    A = adjacency(idxw, nw); deg = np.asarray(A.sum(1)).ravel(); deg[deg == 0] = 1; Dg = sp.diags(1 / deg); T = Dg @ A
+    if not okw.all():
+        fixed = Dw[okw].copy()
         for _ in range(fill_iters):
-            D = T @ D; D[ok] = fixed
-    for _ in range(smooth): D = (1 - lam) * D + lam * (T @ D)
+            Dw = T @ Dw; Dw[okw] = fixed
+    for _ in range(smooth): Dw = (1 - lam) * Dw + lam * (T @ Dw)
+    D = Dw[wid]
     return D
 
 def top4(D):
@@ -250,7 +254,15 @@ def fit(ref_path, tgt_path, knn=6, smooth=6, pose=True):
     if pose: D, Pp = pose_reference(ref, rj, ref['J'], ref['W'], q)
     else: D, Pp = np.stack([np.eye(4)] * nb), ref['P']
     rD = dense_weights(ref['J'], ref['W'], nb); Dw = transfer_weights(Pp, rD, tgt['P'], tgt['idx'], k, off, knn, smooth)
-    return dict(rj=rj, tgt=tgt, k=k, off=off, D=Dw, jointWorld=np.einsum('bij,bjk->bik', D, bindW))
+    jw = np.einsum('bij,bjk->bik', D, bindW); Dw = fix_sides(Dw, tgt['P'], [rj['nodes'][n]['name'] for n in rj['skins'][0]['joints']], jw, k, off)
+    return dict(rj=rj, tgt=tgt, k=k, off=off, D=Dw, jointWorld=jw)
+
+def fix_sides(D, P, names, jw, k, off, margin=0.03):
+    """a vertex clearly on the left of the body may not be driven by a RIGHT bone (and vice versa): weights leaked across the crotch / between the legs make one leg drag the other
+       when the legs spread. Side = sign of x relative to the midline of the two upper-leg joints (in the target's space)."""
+    li = names.index('mixamorig:LeftUpLeg'); ri = names.index('mixamorig:RightUpLeg'); lx = (jw[li][0, 3] - off[0]) / k; rx = (jw[ri][0, 3] - off[0]) / k; mid = (lx + rx) / 2; sg = 1.0 if lx > rx else -1.0
+    sx = (P[:, 0] - mid) * sg; L = np.array(['Left' in n for n in names]); R = np.array(['Right' in n for n in names]); D = D.copy()
+    D[np.ix_(sx > margin, R)] = 0; D[np.ix_(sx < -margin, L)] = 0; sm = D.sum(1, keepdims=True); return D / np.maximum(sm, 1e-9)
 
 def autorig(ref_path, tgt_path, out_path, knn=6, smooth=6, pose=True):
     f = fit(ref_path, tgt_path, knn, smooth, pose); J, W = top4(f['D'])

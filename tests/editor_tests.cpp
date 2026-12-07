@@ -972,7 +972,12 @@ static void testWeaponDump(){      // character audit: model on the ground, quin
     std::vector<std::string> ws; if(fac){ g.perform("hud.yen",J("{\"amount\":2000000000}")); for(const char* w:{"sable","reaper","boneblade","lanza"}){ if(std::string(w)!="sable") CHECK(g.perform("shop.buy",J(std::string("{\"id\":\"")+w+"\"}"))["ok"].asBool()); ws.push_back(w); } } else ws.push_back("");
     for(const std::string& wid:ws){ if(!wid.empty()){ CHECK(g.perform("weapon.set",J("{\"id\":\""+wid+"\"}"))["ok"].asBool()); if(raw) std::printf("  weapon %s\n",wid.c_str()); for(int i=0;i<30;i++) g.frame(1.f/60); }
       check("idle"); for(int i=0;i<45;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk45"); for(int i=0;i<15;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk60"); g.playerMove(0,0);
-      g.perform("combat.attack",J("{}")); for(int i=0;i<10;i++) g.frame(1.f/60); check("attack10"); for(int i=0;i<30;i++) g.frame(1.f/60); }
+      g.perform("combat.attack",J("{}")); for(int i=0;i<10;i++) g.frame(1.f/60); check("attack10");
+      if(!fac){ // the ghoul's strike effect leaves the kagune on the back, and the tentacles flare
+        Mat4 hm; Vec3 hips{0,0,0},tt,ss; Quat rr; if(g.animationSystem().boneWorld(hero,"mixamorig:Hips",hm)){ decomposeTRS(hm,tt,rr,ss); hips=tt; } const float hh=g.playerHeading(); const Vec3 fw{-std::sin(hh),0.f,-std::cos(hh)};
+        bool fxOk=false, flare=false; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q||!q->visible) continue; if(q->name=="FX whip"){ const Vec3 pw=gw.worldTransform(i).position; const float behind=-dot(pw-hips,fw); if(raw) std::printf("    whip effect starts %.2f m behind the hips, %.2f above\n",behind,pw.y-hips.y); fxOk=behind>.1f&&pw.y>hips.y+.2f; }
+          if(q->name=="FX ken1"){ if(auto* an=g.animationSystem().animator(i)) flare=an->currentClipName()=="Flare"; } }
+        CHECK(fxOk); CHECK(flare); } for(int i=0;i<30;i++) g.frame(1.f/60); }
     if(!fac){ // NPCs face where they go: investigators look at the player, civilians run away facing away
       ObjectId inv=0, civ=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(!inv&&q->name.rfind("Enemigo",0)==0) inv=i; if(!civ&&q->name.rfind("Civil",0)==0) civ=i; }
       g.stop(); Transform h0=gw.local(hero); h0.position={202.5f,.3f,100.f}; gw.setLocal(hero,h0); Transform ti=gw.local(inv); ti.position={202.5f,.06f,108.f}; gw.setLocal(inv,ti); Transform tc=gw.local(civ); tc.position={198.f,.06f,100.f}; gw.setLocal(civ,tc);

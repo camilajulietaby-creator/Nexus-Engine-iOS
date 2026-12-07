@@ -98,6 +98,12 @@ void Editor::combatStart(){
     Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); }
   if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
 
+Vec3 Editor::strikeOrigin(const std::string& fx,const Vec3& feet,float heading){
+  if(hud_.faction!="ghoul"||kagT_<.5f||(fx!="whip"&&fx!="claws"&&fx!="spikes")) return feet;                // (the shield stays on the chest)
+  const Quat rq=Quat::fromAxisAngle({0,1,0},heading); const Vec3 off=fx=="whip"?Vec3{.30f,.45f,0.f}:fx=="spikes"?Vec3{.0f,.5f,0.f}:Vec3{0.f,.1f,0.f};   // whip: over the right shoulder
+  const Vec3 o=kagRoot_+rq.rotate(off); return Vec3{o.x,o.y-1.f,o.z}; }                                      // showFx adds 1 m of height
+void Editor::kagFlare(){ if(hud_.faction!="ghoul") return; kagFlareT_=.5f;
+  for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; const Object* ko=w_.find(it->second); if(!ko||!ko->visible) continue; if(auto* an=animationSystem().animator(it->second)){ anim::PlayOptions po; po.fade=.08f; po.loop=anim::PlayLoop::Once; an->play("Flare",po); } } }
 bool Editor::lineOfSight(const Vec3& a,const Vec3& b,ObjectId ia,ObjectId ib){
   if(!sim_) return true; const Vec3 d{b.x-a.x,0.f,b.z-a.z}; const float l=length(d); if(l<1e-3f) return true; const Vec3 u=d*(1.f/l);
   for(float hgt:{.5f,1.1f}){ phys::SceneRayHit hh; if(sim_->raycast(Ray{Vec3{a.x,a.y+hgt,a.z},u},l,hh,0xFFFFFFFFu,ia)&&hh.object!=ib&&hh.object!=ia&&hh.object!=0){ const Object* ho=w_.find(hh.object); if(ho&&(ho->name.rfind("Enemigo",0)==0||ho->name.rfind("Civil",0)==0||ho->player.has_value()||(rig_&&hh.object==rig_->objectId()))) continue; return false; } }
@@ -121,7 +127,7 @@ Json Editor::combatAttack(){
   const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon"); if(hud_.weapon!=wd->id){ hud_.weapon=wd->id; hud_.ammo=wd->ammo; }
   if(wd->ammo>0){ if(hud_.ammo<=0){ hud_.ammo=wd->ammo; attackCd_=1.5f; return cfail("recargando"); } hud_.ammo--; }
   attackCd_=wd->cd; hud_.combatT=0.f; if(wd->guard) guardT_=1.5f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
-  const int st=weaponStage(); const Vec3 p=rig_->feet(); showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),wd->baseReach>0?(wd->baseReach*kStageReach[st-1])/wd->baseReach:1.f,.25f);
+  const int st=weaponStage(); const Vec3 p=rig_->feet(); kagFlare(); showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,strikeOrigin(wd->fx,p,rig_->heading()),rig_->heading(),wd->baseReach>0?(wd->baseReach*kStageReach[st-1])/wd->baseReach:1.f,.25f);
   float dmg=0.f; bool killed=false; Json j=strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult(),&dmg,&killed); j.set("damage",dmg); if(killed) j.set("killed",true); j.set("weapon",wd->id); return j; }
 
 Json Editor::combatAbility(int slot){
@@ -130,7 +136,7 @@ Json Editor::combatAbility(int slot){
   if(hud_.stamina<kAb[slot-1].stam) return cfail("sin aguante"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
   hud_.stamina-=kAb[slot-1].stam; abCd_[slot-1]=kAb[slot-1].cd; Json j=cok(); j.set("ability",kAb[slot-1].name); const int st=weaponStage(); const Vec3 p=rig_->feet(); float dmg=0.f; bool killed=false;
   if(slot==1||slot==2){ hud_.combatT=0.f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
-    showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),slot==1?1.2f:1.5f,.3f);
+    kagFlare(); showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,strikeOrigin(wd->fx,p,rig_->heading()),rig_->heading(),slot==1?1.2f:1.5f,.3f);
     Json r=slot==1?strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult()*2.2f,&dmg,&killed):strike(*this,foes_,w_,hud_,*wd,st,false,p,rig_->heading(),hudDamageMult()*1.3f,&dmg,&killed,180.f,6);
     j.set("hits",r["hits"].asInt()); j.set("damage",dmg); if(killed) j.set("killed",true); }
   else if(slot==3){ hud_.furyT=6.f; }
@@ -141,7 +147,7 @@ Json Editor::combatAbility(int slot){
 Json Editor::combatSpecial(){
   if(!playing_||!rig_||!rig_->active()) return cfail("press Play first"); if(hud_.essence<100.f) return cfail("the gauge must be full"); if(!hud_.drawn||drawT_>0.f) return cfail("equip your weapon first"); const WeaponDef* wd=current(hud_); if(!wd) return cfail("no weapon");
   const int st=weaponStage(); const Vec3 p=rig_->feet(); hud_.combatT=0.f; hud_.essence=0.f; attackCd_=.8f; if(auto* an=animationSystem().animator(rig_->objectId())) an->setTrigger("Attack");
-  showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,p,rig_->heading(),1.6f,.45f);
+  kagFlare(); showFx(*this,w_,fxIds_,fxShown_,fxT_,wd->fx,strikeOrigin(wd->fx,p,rig_->heading()),rig_->heading(),1.6f,.45f);
   float dmg=0.f; bool killed=false; Json j=strike(*this,foes_,w_,hud_,*wd,st,true,p,rig_->heading(),hudDamageMult(),&dmg,&killed); j.set("damage",dmg); j.set("special",true); if(killed) j.set("killed",true); return j; }
 
 Json Editor::combatEat(){
@@ -154,11 +160,12 @@ Json Editor::combatEat(){
 void Editor::combatTick(float dt){
   if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; if(drawT_>0.f) drawT_-=dt; if(auraT_>0.f) auraT_-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
+  if(kagFlareT_>0.f){ kagFlareT_-=dt; if(kagFlareT_<=0.f) for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it!=fxIds_.end()) if(auto* an=animationSystem().animator(it->second)) an->stopDirect(); } }
   if(hud_.faction=="ghoul"&&hud_.drawn) kagT_=std::min(1.f,kagT_+dt*3.f); else kagT_=std::max(0.f,kagT_-dt*4.f);   // the kagune grows out of the lower back / retracts into it
   for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0')&&kagT_>0.001f;
     if(want){ Transform kt; const float hd=rig_->heading(); const Quat rq=Quat::fromAxisAngle({0,1,0},hd); Vec3 base{p.x,p.y+.95f,p.z}; Mat4 hm; Vec3 ht,hs; Quat hr;
       if(animationSystem().boneWorld(rig_->objectId(),"mixamorig:Hips",hm)&&decomposeTRS(hm,ht,hr,hs)) base=ht;                       /* plugged into the lower back: hips bone, pushed behind and slightly up */
-      kt.position=base+rq.rotate({0.f,.10f,.17f});   /* the kagune frame's +z is BEHIND the player (tentacles sweep back); it used to be -.16, i.e. 16 cm in FRONT of the hips, poking out of the belly */ kt.rotation=rq; kt.scale={kagT_,kagT_,kagT_}; w_.setLocal(it->second,kt); }
+      kt.position=base+rq.rotate({0.f,.10f,.17f}); kagRoot_=kt.position;   /* the kagune frame's +z is BEHIND the player (tentacles sweep back); it used to be -.16, i.e. 16 cm in FRONT of the hips, poking out of the belly */ kt.rotation=rq; kt.scale={kagT_,kagT_,kagT_}; w_.setLocal(it->second,kt); }
     if(ko->visible!=want){ ko->visible=want; w_.touch(); } }
   if(caseId_){ Object* co=w_.find(caseId_); if(co){ const bool wantC=hud_.faction=="investigator"; Mat4 lm; Vec3 centre{};
       if(wantC&&animationSystem().boneWorld(rig_->objectId(),"mixamorig:LeftHand",lm)){ Vec3 t,s; Quat r; if(decomposeTRS(lm,t,r,s)){ Transform ct; const Quat body=w_.worldTransform(rig_->objectId()).rotation; ct.rotation=body*Quat::fromAxisAngle({0,1,0},1.5707963f); ct.position=t+Vec3{0.f,-.02f,0.f}; w_.setLocal(caseId_,ct); centre=ct.position+Vec3{0.f,-.2f,0.f}; } }   // briefcase hangs from the left hand by gravity (it used to be glued to the hand bone, so it pointed up / forward whenever the arm swung)

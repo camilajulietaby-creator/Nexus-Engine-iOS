@@ -164,3 +164,8 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 - **IA de NPC:** los modelos miran a +Z pero los investigadores se orientaban 180° al revés (de espaldas al jugador al perseguir/atacar) y los civiles huían mirando al jugador. Corregido.
 - **Animación de NPC:** no tienen CharacterController, así que `Speed`/`Grounded` del animator nunca se alimentaban: se deslizaban en pose idle. Ahora `Speed`= velocidad real (3,2 / 2,4 m/s).
 - Todo cubierto por `testWeaponDump` (`NX_WDUMP=1` imprime medidas).
+
+## El golpe sale de los tentáculos (2026-12-07)
+- Los efectos de ataque del Ghoul (látigo, garras, púas) ya no nacen en el pecho: `Editor::strikeOrigin` los saca de la raíz del kagune (espalda; el látigo por encima del hombro derecho). El escudo sigue en el pecho.
+- Al atacar, el kagune dibujado reproduce su clip `Flare` (0,5 s) y vuelve a `Sway` (`Editor::kagFlare`).
+- Test: el látigo arranca ≥0,1 m detrás de la cadera y por encima de ella, y el kagune está en `Flare`.

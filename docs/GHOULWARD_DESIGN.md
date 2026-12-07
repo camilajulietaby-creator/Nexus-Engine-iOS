@@ -107,3 +107,6 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 
 ### Doorway fix (exterior holes)
 `opt_landmark.py` now CLIPS wall triangles against the door rectangle (Sutherland-Hodgman, attributes interpolated) instead of dropping whole triangles by centroid. Lateral ray sweep across both doors: wall continuous up to the rectangle's edge, free passage inside it. Still unverified on device.
+
+## Wooden table (garage)
+`tools/furniture/gen_table.py` -> `assets/models/Mesa_Madera.glb` (1.6 x 0.8 m, top at 0.75 m, 4 legs + apron, 800 KB): procedural wood PBR (albedo with planks/rings/knots, metallic-roughness, normal map). `placeCityBlock` places it inside the garage at the far end from the door (landmark local x = -9.6, rotated 90 deg) with a mesh collider. Procedural wood is a first pass; a Meshy/scanned table can replace it later.

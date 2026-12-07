@@ -98,10 +98,57 @@ def build_k(seed):
     g.lights.append(dict(pos=[16.0, y+2.2, 14.0], color=[1.0, .85, .6], intensity=22.0, range=8.0, kind='lamp'))
     g.lights.append(dict(pos=[22.5, yu+2.3, 22.5], color=[1.0, .85, .62], intensity=26.0, range=10.0, kind='lamp'))                  # the upper floor had no light of its own                    # warm light behind the counter
     # ---- exterior: awning over the door, sign board, bench by the window, pavement planters
-    box(g, 'awning', 10.0, y+3.0, z1, x1, y+3.5, z1+1.6, M2, top=('awning', Z0)); box(g, 'signk', 14.0, y+3.55, z1+1.6, 32.0, y+4.0, z1+1.65, Z2)
+    box(g, 'awning', 10.0, y+3.0, z1, x1, y+3.5, z1+1.6, M2, top=('awning', Z0))
     g.lights.append(dict(pos=[23.0, y+3.2, z1+1.2], color=[.55, 1.0, .7], intensity=34.0, range=11.0, kind='neon'))
     box(g, 'darkwood', 12.5, H, z1+.7, 18.0, H+.45, z1+1.2, M2, top=('darkwood', Z0)); box(g, 'darkwood', 12.5, H+.45, z1+.9, 18.0, H+.95, z1+1.0, M2)
     cyl(g, 'concrete', 8.5, 37.0, .5, H, H+.5, 10, top='concrete'); cyl(g, 'plant', 8.5, 37.0, .45, H+.5, H+1.3, 8, top='plant')
+    # ================= Anteiku details (sign, glass, curtains, window boxes, interior props, loft furniture) =================
+    g.mat('asign', base='anteiku_sign_albedo.jpg', em='anteiku_sign_emissive.jpg', rough=.6, metal=0.0, emissive=[1, 1, 1], estrength=3.5); g.mat('amenu', base='anteiku_menu_albedo.jpg', rough=.9, metal=0.0)
+    colmat(g, 'glass', [.72, .86, .94], .05, 0.0, alpha=.16); colmat(g, 'curtain', [.78, .72, .58], .9); colmat(g, 'rug', [.36, .09, .09], .95); colmat(g, 'art1', [.2, .42, .58], .8); colmat(g, 'art2', [.72, .42, .2], .8)
+    colmat(g, 'art3', [.3, .52, .34], .8); colmat(g, 'pastry', [.8, .55, .28], .7); colmat(g, 'book1', [.5, .15, .15], .8); colmat(g, 'book2', [.15, .3, .5], .8); colmat(g, 'book3', [.75, .65, .3], .8); colmat(g, 'sofa', [.42, .2, .16], .85)
+    colmat(g, 'clockface', [.92, .9, .84], .5); colmat(g, 'cup', [.94, .93, .9], .35); colmat(g, 'coffee', [.16, .09, .05], .3)
+    def qz(key, x0_, x1_, ya, yb, z, face=1, u0=0.0, u1=1.0):                                  # vertical quad on a z=const plane
+        P = [(x0_, ya, z), (x1_, ya, z), (x1_, yb, z), (x0_, yb, z)]; P = P if face > 0 else [(x1_, ya, z), (x0_, ya, z), (x0_, yb, z), (x1_, yb, z)]; g.quad(key, P, [(u0, 1), (u1, 1), (u1, 0), (u0, 0)] if face > 0 else [(u1, 1), (u0, 1), (u0, 0), (u1, 0)])
+    def qx(key, za, zb, ya, yb, x, face=1, u0=0.0, u1=1.0):                                    # vertical quad on an x=const plane
+        P = [(x, ya, zb), (x, ya, za), (x, yb, za), (x, yb, zb)]; P = P if face > 0 else [(x, ya, za), (x, ya, zb), (x, yb, zb), (x, yb, za)]; g.quad(key, P, [(u0, 1), (u1, 1), (u1, 0), (u0, 0)])
+    # front sign board (above the awning) + blade sign at the east corner
+    box(g, 'darkwood', 18.2, y+3.5, z1+1.45, 27.8, y+5.45, z1+1.6, M2); qz('asign', 18.35, 27.65, y+3.65, y+5.3, z1+1.605)
+    for bx in (19.0, 27.0): box(g, 'metal', bx-.05, y+3.5, z1+1.0, bx+.05, y+3.7, z1+1.45, M2)                                         # brackets to the awning
+    box(g, 'metal', x1+.35, y+4.2, z1, x1+.4, y+4.25, z1+1.9, M2); box(g, 'metal', x1+.3, y+4.2, z1, x1+.45, y+4.3, z1+.06, M2)         # blade arm
+    qx('asign', z1+.1, z1+1.7, y+3.1, y+4.15, x1+.37, +1, 0.01, .33); qx('asign', z1+.1, z1+1.7, y+3.1, y+4.15, x1+.37, -1, 0.01, .33)
+    # glass in every window opening (ground floor + loft)
+    for (wx0, wx1) in ((12.5, 18.5), (27.0, 33.0)): qz('glass', wx0, wx1, y+.9, y+2.8, z1-t/2)
+    qx('glass', 14.0, 18.0, y+1.0, y+2.7, x0+t/2); qx('glass', 24.0, 28.0, y+1.0, y+2.7, x0+t/2); qx('glass', 14.0, 18.0, y+1.0, y+2.7, x1-t/2); qx('glass', 24.0, 28.0, y+1.0, y+2.7, x1-t/2); qz('glass', 27.0, 31.0, y+1.1, y+2.6, z0+t/2)
+    qz('glass', 15.0, 18.0, yu+.9, yu+2.2, z1-t/2); qz('glass', 27.0, 30.0, yu+.9, yu+2.2, z1-t/2); qx('glass', 16.0, 19.0, yu+.9, yu+2.2, x0+t/2); qx('glass', 16.0, 19.0, yu+.9, yu+2.2, x1-t/2)
+    # window boxes with flowers under the front windows, curtains + valance inside
+    for (wx0, wx1) in ((12.5, 18.5), (27.0, 33.0)):
+        box(g, 'darkwood', wx0, y+.45, z1, wx1, y+.85, z1+.4, M2, top=('coffee', Z0))
+        for fx in np.arange(wx0+.3, wx1, .5): cyl(g, 'plant', fx, z1+.2, .13, y+.85, y+1.1, 6, top='plant'); cyl(g, 'awning' if int(fx*2) % 2 else 'pastry', fx, z1+.2, .07, y+1.1, y+1.2, 6, top='pastry')
+        box(g, 'curtain', wx0, y+2.55, z1-t-.28, wx1, y+2.8, z1-t-.05, M2); box(g, 'curtain', wx0, y+1.0, z1-t-.22, wx0+.7, y+2.55, z1-t-.05, M2); box(g, 'curtain', wx1-.7, y+1.0, z1-t-.22, wx1, y+2.55, z1-t-.05, M2)
+    # menu chalkboard on the back wall, framed pictures on the east wall, wall clock over the door, coat rack
+    box(g, 'frame', 21.0, y+1.2, z0+t, 22.5, y+2.7, z0+t+.05, M2); qz('amenu', 21.05, 22.45, y+1.25, y+2.65, z0+t+.056)
+    for (pz, cm) in ((19.0, 'art1'), (21.2, 'art2'), (23.2, 'art3')):
+        box(g, 'frame', x1-t-.06, y+1.6, pz, x1-t, y+2.5, pz+1.4, M2); qx(cm, pz+.1, pz+1.3, y+1.7, y+2.4, x1-t-.065, -1)
+    box(g, 'frame', 22.45, y+3.0, z1-t-.08, 23.05, y+3.6, z1-t-.02, M2); box(g, 'clockface', 22.5, y+3.05, z1-t-.1, 23.0, y+3.55, z1-t-.08, M2); box(g, 'metal', 22.74, y+3.3, z1-t-.11, 22.76, y+3.5, z1-t-.1, M2); box(g, 'metal', 22.74, y+3.29, z1-t-.11, 22.9, y+3.31, z1-t-.1, M2)
+    cyl(g, 'metal', 25.2, 32.9, .03, y+.08, y+1.9, 6); cyl(g, 'metal', 25.2, 32.9, .22, y+.08, y+.12, 8, top='metal')
+    for (hx, hz) in ((.12, 0), (-.12, 0), (0, .12), (0, -.12)): box(g, 'metal', 25.2+hx-.015, y+1.8, 32.9+hz-.015, 25.2+hx+.015, y+1.9, 32.9+hz+.015, M2)
+    # counter props: pastry display case (glass), cash register; a rug in the dining room; cups on the tables
+    box(g, 'darkwood', 14.0, y+1.1, 18.0, 16.6, y+1.14, 18.8, M2); box(g, 'glass', 14.0, y+1.14, 18.0, 16.6, y+1.55, 18.8, M2)
+    for k in range(6): cyl(g, 'pastry', 14.3+k*.4, 18.4, .1, y+1.14, y+1.24, 8, top='pastry')
+    box(g, 'metal', 18.0, y+1.1, 18.2, 18.8, y+1.3, 18.8, M2); box(g, 'metal', 18.2, y+1.3, 18.45, 18.6, y+1.55, 18.5, M2)
+    box(g, 'rug', 18.0, y+.08, 24.5, 27.5, y+.095, 32.0, M2, top=('rug', Z0))
+    for (tx, tz) in ((16.0, 27.0), (22.5, 29.5), (29.0, 28.5), (26.0, 23.0), (20.0, 23.0)): cyl(g, 'cup', tx+.15, tz+.1, .05, y+.77, y+.83, 8, top='coffee'); cyl(g, 'cup', tx-.2, tz-.12, .05, y+.77, y+.83, 8, top='coffee')
+    # bookshelf in the back-east corner with books, potted plant on the counter, hanging plants
+    box(g, 'darkwood', 33.0, y+.08, z0+t, 35.5, y+2.4, z0+t+.4, M2)
+    for sy_ in (.6, 1.2, 1.8):
+        box(g, 'darkwood', 33.0, y+sy_, z0+t, 35.5, y+sy_+.04, z0+t+.42, M2)
+        for k, bxx in enumerate(np.arange(33.1, 35.4, .13)): box(g, ('book1', 'book2', 'book3')[(k+int(sy_*5)) % 3], bxx, y+sy_+.04, z0+t+.05, bxx+.1, y+sy_+.04+.28+.04*(k % 3), z0+t+.35, M2)
+    cyl(g, 'barrel', 19.4, 21.0, .2, y+1.1, y+1.25, 8); cyl(g, 'plant', 19.4, 21.0, .26, y+1.25, y+1.75, 8, top='plant')
+    for (hx, hz) in ((12.0, 31.0), (34.0, 31.0), (34.0, 25.0)): cyl(g, 'frame', hx, hz, .012, y+3.3, yc, 4); cyl(g, 'barrel', hx, hz, .16, y+3.1, y+3.3, 8); cyl(g, 'plant', hx, hz, .3, y+2.6, y+3.1, 8, top='plant')
+    # loft furniture (keep x 28..36 / z 10..14 clear: that is where the stairs come out)
+    box(g, 'sofa', 11.0, yu+.05, 13.0, 13.6, yu+.5, 14.2, M2, top=('sofa', Z0)); box(g, 'sofa', 11.0, yu+.5, 12.7, 13.6, yu+1.05, 13.0, M2); box(g, 'darkwood', 11.6, yu+.05, 15.0, 13.0, yu+.4, 16.0, M2, top=('darkwood', Z0))
+    box(g, 'rug', 10.8, yu+.05, 14.4, 14.0, yu+.065, 17.4, M2, top=('rug', Z0)); box(g, 'darkwood', 20.0, yu+.05, 10.4, 25.0, yu+.45, 12.2, M2, top=('cream', Z0)); box(g, 'cream', 20.0, yu+.45, 10.4, 25.0, yu+.7, 12.2, M2); box(g, 'darkwood', 20.0, yu+.05, 10.4, 25.0, yu+1.0, 10.55, M2)
+    box(g, 'darkwood', 15.0, yu+.05, 10.4, 17.5, yu+2.2, 11.0, M2); box(g, 'darkwood', 27.0, yu+.05, 22.0, 28.0, yu+.8, 24.0, M2, top=('darkwood', Z0))
     g.signs = []                                                                                                                     # hanging signs come from the editor's sign tables, none needed here
     return g
 

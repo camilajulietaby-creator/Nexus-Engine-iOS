@@ -119,7 +119,8 @@ def write_glb(g, path, jpeg_max=None):
     for m in used:
         mt = {'name': m['name'], 'doubleSided': False}; pbr = {'metallicFactor': m.get('metal', 0.0), 'roughnessFactor': m.get('rough', .8)}
         if 'base' in m: pbr['baseColorTexture'] = {'index': tex(m['base'])}
-        if 'color' in m: pbr['baseColorFactor'] = list(m['color'])+[1.0]
+        if 'color' in m: pbr['baseColorFactor'] = list(m['color'])+[m.get('alpha', 1.0)]
+        if 'alpha' in m: mt['alphaMode'] = 'BLEND'; mt['doubleSided'] = True                                       # window glass
         if 'mr' in m: pbr['metallicRoughnessTexture'] = {'index': tex(m['mr'])}
         if 'nrm' in m: mt['normalTexture'] = {'index': tex(m['nrm'])}
         if m.get('mask'): mt['alphaMode'] = 'MASK'; mt['alphaCutoff'] = .5; mt['doubleSided'] = True                 # neon strokes: the base texture's alpha cuts the shape out of the quad

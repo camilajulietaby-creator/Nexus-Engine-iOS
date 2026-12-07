@@ -158,6 +158,12 @@ def emblem(g, cx, cy, z, s, face=1):
         q([(x0+nx, y0+ny), (x1+nx, y1+ny), (x1-nx, y1-ny), (x0-nx, y0-ny)])
     q([(-.1, -1.5), (.1, -1.5), (.1, 1.5), (-.1, 1.5)]); q([(-.55, -.1), (.55, -.1), (.55, .1), (-.55, .1)])
 
+def eagle(g, cx, cy, z, size, face=1):
+    """CCG eagle (tex/eagle_*.png, own design) as a MASKED emissive quad on the wall plane z=const; size = side in metres"""
+    h = size/2; P = [(cx-h, cy-h, z), (cx+h, cy-h, z), (cx+h, cy+h, z), (cx-h, cy+h, z)]; uv = [(0, 1), (1, 1), (1, 0), (0, 0)]
+    if face < 0: P = [(cx+h, cy-h, z), (cx-h, cy-h, z), (cx-h, cy+h, z), (cx+h, cy+h, z)]
+    g.quad('eagle', P, uv)
+
 def build_n(seed):                                                  # Cuartel de Investigadores: podium with a walk-in lobby + glass office tower
     import gen_city_facades as FA
     r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
@@ -165,6 +171,7 @@ def build_n(seed):                                                  # Cuartel de
     colmat(g, 'hq', [.5, .53, .58], .7); colmat(g, 'hqdark', [.14, .16, .2], .5, .4); colmat(g, 'lfloor', [.22, .23, .26], .35, .3); colmat(g, 'desk', [.3, .32, .36], .4, .5)
     colmat(g, 'metal', [.2, .2, .22], .4, .8); colmat(g, 'bench', [.12, .14, .18], .6); colmat(g, 'ceil', [.8, .82, .85], .9); colmat(g, 'lift', [.55, .58, .6], .3, .9)
     glowmat(g, 'emb', [.55, .9, 1.0], 6.0); glowmat(g, 'panel', [.8, .9, 1.0], 4.0)
+    g.mat('eagle', base='eagle_albedo.png', em='eagle_emissive.png', emissive=[1, 1, 1], estrength=9.0, rough=.4, metal=0.0, mask=True)
     y = H; x0, z0, x1, z1 = 9.0, 9.0, 36.0, 36.0; hp = 5.0; t = .35
     box(g, 'lfloor', x0, y, z0, x1, y+.08, z1, M2, top=('lfloor', lambda a, b: (a/2, b/2)))                                         # lobby floor
     wall(g, 'hq', 'x', z1-t, t, x0, x1, y, y+hp, [(18.0, 27.0, y, y+3.8), (11.0, 15.5, y+.6, y+3.6), (29.5, 34.0, y+.6, y+3.6)])  # front: wide entrance + 2 windows
@@ -178,14 +185,15 @@ def build_n(seed):                                                  # Cuartel de
         box(g, 'metal', tx-.05, y+.08, 19.0, tx+.05, y+1.1, 20.4, M2); box(g, 'panel', tx-.03, y+1.1, 19.0, tx+.03, y+1.14, 20.4, M2)
     for (bx, bz) in ((11.0, 24.0), (11.0, 28.0), (32.0, 24.0), (32.0, 28.0)): box(g, 'bench', bx, y+.08, bz, bx+1.0, y+.5, bz+2.2, M2, top=('bench', Z0))   # waiting benches
     box(g, 'lift', 20.0, y+.08, z0+t, 25.0, y+3.2, z0+t+.1, M2); box(g, 'hqdark', 22.4, y+.08, z0+t+.1, 22.6, y+3.2, z0+t+.15, M2)  # elevator doors on the back wall
-    emblem(g, 22.5, y+3.9, z0+t+.05, 1.1, +1)                                                                                        # big emblem on the lobby back wall (faces the entrance)
+    eagle(g, 22.5, y+3.5, z0+t+.05, 2.6, +1)                                                                                        # big emblem on the lobby back wall (faces the entrance)
     g.lights.append(dict(pos=[22.5, y+4.4, 22.0], color=[.8, .92, 1.0], intensity=34.0, range=14.0, kind='lamp')); g.lights.append(dict(pos=[22.5, y+3.2, 16.0], color=[.7, .9, 1.0], intensity=22.0, range=9.0, kind='neon'))
     # tower above the podium + rooftop
     top = FA.building(g, r, 13.0, 13.0, 32.0, 31.0, y+hp+.4, 9, 'curtain', tint=(.42, .5, .6))
     for (px0, pz0, px1, pz1) in ((13.0, 13.0, 32.0, 13.25), (13.0, 30.75, 32.0, 31.0), (13.0, 13.0, 13.25, 31.0), (31.75, 13.0, 32.0, 31.0)): box(g, 'concrete', px0, top, pz0, px1, top+1.0, pz1, T4)
     from gen_city_blocks2 import rooftop; rooftop(g, r, 13.0, 13.0, 32.0, 31.0, top+1.0, 1, True)
+    eagle(g, 22.5, top-6.2, 31.07, 8.0, +1); g.lights.append(dict(pos=[22.5, top-6.2, 36.5], color=[.9, .95, 1.0], intensity=30.0, range=14.0, kind='neon'))   # giant neon eagle on the tower front
     # outside: plinth with the emblem in front of the entrance, flag poles
-    box(g, 'hq', 17.0, H, 37.2, 28.0, H+3.2, 37.6, M2, top=('hqdark', Z0)); emblem(g, 22.5, H+1.8, 37.62, .85, +1)
+    box(g, 'hq', 17.0, H, 37.2, 28.0, H+3.2, 37.6, M2, top=('hqdark', Z0)); eagle(g, 22.5, H+1.7, 37.62, 2.8, +1)
     for fx in (14.0, 31.0): cyl(g, 'metal', fx, 37.6, .07, H, H+6.0, 6); box(g, 'hqdark', fx, H+4.6, 37.55, fx+1.4, H+5.9, 37.6, M2)
     g.signs = []
     return g

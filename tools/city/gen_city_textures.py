@@ -109,30 +109,62 @@ def signs():
 
 # ---------- road tile 45 m x 45 m (2048 px = 2.2 cm/px) ----------
 def road():
-    N = 2048; px = N/45.0; r = rng(3)
-    base = np.ones((N, N, 3), np.float32)*hexc('#2b2d31'); n = noise(N, 1.6, 31); g = noise(N, .15, 32)
-    alb = base*(.7+.6*n[..., None])*(.85+.3*g[..., None]); rough = .22+.25*noise(N, 1.2, 33)
-    pud = noise(N, 2.8, 34); puddle = np.clip((pud-.5)*7, 0, 1); alb *= (1-.35*puddle[..., None]); rough = rough*(1-puddle)+.04*puddle        # wet puddles: dark + mirror-like
-    im = Image.fromarray((np.clip(alb, 0, 1)*255).astype(np.uint8)); d = ImageDraw.Draw(im); m = lambda v: int(v*px)
-    road_w = 6.0; sw = 3.0                                                                                   # road half-width (to the tile edge) 6 m, sidewalk 3 m inside it
-    white, yellow = (214, 214, 208), (222, 178, 50)
-    for side in range(4):                                                                                    # edge lines + centre dashes along each tile edge
-        pass
-    # centre line of the street runs ON the tile edge: dashed, 0.15 m inside each tile
-    def dash(x0, y0, x1, y1, w, col):
-        d.rectangle([m(x0), m(y0), m(x1), m(y1)], fill=col)
-    for t in np.arange(10.0, 35.0, 4.0):                                                                     # (corners 0..10 and 35..45 are the intersection)
+    """asphalt with real wear: aggregate grain, polished tyre tracks, cracks, patches, manholes, oil stains, puddles, worn paint. Writes albedo, metal/rough and a NORMAL map (jpg, 2048 px = 2.2 cm/px)"""
+    N = 2048; px = N/45.0; r = rng(3); yy, xx = np.mgrid[0:N, 0:N]; X = xx/px; Y = yy/px                               # X, Y in metres across the tile
+    m = lambda v: int(v*px)
+    grain = np.random.default_rng(7).random((N, N)).astype(np.float32); coarse = noise(N, 1.6, 31); mid = noise(N, 2.4, 36); low = noise(N, .15, 32)
+    height = .55*grain+.35*noise(N, 0.7, 37)+.1*mid                                                                  # relief of the stone aggregate
+    alb = np.ones((N, N, 3), np.float32)*hexc('#34363a')*(.62+.5*coarse[..., None])*(.88+.24*low[..., None])*(.8+.4*grain[..., None])
+    rough = .78-.22*coarse+.12*grain
+    d_edge = np.minimum(np.minimum(X, 45-X), np.minimum(Y, 45-Y))                                                   # distance to the nearest tile edge (the street centre line lies ON the edge)
+    # tyre tracks: two polished dark bands in each lane (lane = 6 m strip along every tile edge, driving lane centred 3 m from the edge)
+    lane = (d_edge < 6.0)
+    for off in (2.3, 3.7):
+        tr = np.exp(-((d_edge-off)/.32)**2)*lane; tr *= (.55+.45*noise(N, .9, 38))
+        alb *= (1-.28*tr)[..., None]; rough -= .22*tr; height -= .12*tr
+    # drainage gutter next to the kerb (the sidewalk platform starts 6 m in) and kerb dirt
+    gut = np.exp(-((d_edge-5.5)/.35)**2); alb *= (1-.35*gut)[..., None]; rough += .08*gut
+    # patches of newer, darker asphalt with a sharp edge and a small step
+    pm = np.zeros((N, N), np.float32)
+    for k in range(9):
+        cx, cy = r.uniform(1, 44), r.uniform(1, 44)
+        if min(cx, 45-cx, cy, 45-cy) > 5.8: continue
+        w, h = r.uniform(.8, 2.6), r.uniform(.8, 3.2); pm = np.maximum(pm, ((abs(X-cx) < w/2)&(abs(Y-cy) < h/2)).astype(np.float32))
+    alb *= (1-.22*pm)[..., None]; height += .18*pm; rough += .05*pm
+    # cracks: random-walk polylines with branches, thin dark lines that sink into the relief
+    ck = Image.new('L', (N, N), 0); dk = ImageDraw.Draw(ck)
+    for k in range(34):
+        x, y = r.uniform(0, 45), r.uniform(0, 45); a = r.uniform(0, 6.283); w = 3
+        if min(x, 45-x, y, 45-y) > 5.8: x = r.choice([r.uniform(.2, 5.8), r.uniform(39.2, 44.8)]); 
+        for st in range(int(r.integers(25, 70))):
+            a += r.normal(0, .35); nx, ny = x+np.cos(a)*.18, y+np.sin(a)*.18; dk.line([(m(x), m(y)), (m(nx), m(ny))], fill=255, width=w); x, y = nx, ny
+            if r.random() < .06: bx, by, ba = x, y, a+r.choice([-1, 1])*.8; [dk.line([(m(bx), m(by)), (m(bx+np.cos(ba)*.15), m(by+np.sin(ba)*.15))], fill=255, width=2) for _ in range(1)]
+    ckm = np.asarray(ck.filter(ImageFilter.GaussianBlur(1.0)), np.float32)/255; alb *= (1-.6*ckm)[..., None]; height -= .8*ckm; rough += .1*ckm
+    # manholes + drain grates on the lanes
+    for (cx, cy) in ((3.0, 20.0), (42.0, 28.0), (17.0, 3.2), (30.0, 41.8), (3.4, 36.0)):
+        dd = np.sqrt((X-cx)**2+(Y-cy)**2); disk = (dd < .42); ring = (dd > .36)&(dd < .44); sp = ((np.abs(((X-cx)*np.cos(.6)+(Y-cy)*np.sin(.6))*7) % 1 < .2)&disk)
+        alb = np.where(disk[..., None], hexc('#3f3b38')*(.8+.4*grain[..., None]), alb); alb = np.where(ring[..., None], alb*.5, alb); height = np.where(disk, .30+.05*sp, height); height = np.where(ring, .05, height); rough = np.where(disk, .45, rough)
+    # oil stains: dark glossy blotches in the tyre tracks
+    oil = np.clip((noise(N, 2.9, 39)-.6)*5, 0, 1)*lane*(np.exp(-((d_edge-3)/1.5)**2)); alb *= (1-.4*oil)[..., None]; rough = rough*(1-oil)+.1*oil
+    # puddles: very smooth, darker, mirror-like
+    pud = noise(N, 2.8, 34); puddle = np.clip((pud-.52)*8, 0, 1)*(1-pm)*(1-.7*gut); alb *= (1-.38*puddle[..., None]); rough = rough*(1-puddle)+.035*puddle; height = height*(1-puddle)+.45*puddle
+    # paint (existing layout), worn: eroded by noise, edges slightly irregular, glossier than asphalt
+    paint = Image.new('L', (N, N), 0); d = ImageDraw.Draw(paint); yellow = 1; white = 2; pm2 = Image.new('L', (N, N), 0); d2 = ImageDraw.Draw(pm2)
+    def dash(x0, y0, x1, y1, col): (d if col == 'y' else d2).rectangle([m(x0), m(y0), m(x1), m(y1)], fill=255)
+    for t in np.arange(10.0, 35.0, 4.0):
         for e in (0, 1):
-            ee = 0.0 if e == 0 else 45-.15
-            dash(ee, t, ee+.15, t+2.0, .15, yellow); dash(t, ee, t+2.0, ee+.15, .15, yellow)
-    for side in range(4):                                                                                    # crosswalks across each arm, in the middle of the side
+            ee = 0.0 if e == 0 else 45-.15; dash(ee, t, ee+.15, t+2.0, 'y'); dash(t, ee, t+2.0, ee+.15, 'y')
+    for side in range(4):
         for k in range(9):
-            a = 14.5+k*1.8
-            dash(0.6, a, 5.4, a+.9, 0, white); dash(45-5.4, a, 45-.6, a+.9, 0, white); dash(a, 0.6, a+.9, 5.4, 0, white); dash(a, 45-5.4, a+.9, 45-.6, 0, white)
-    for e in (0, 1):                                                                                         # stop lines
-        pass
-    a = np.asarray(im, np.float32)/255; a *= (1-.12*noise(N, .5, 35)[..., None]); rr = np.where(np.asarray(im, np.float32).sum(2) > 300, np.minimum(rough, .35), rough)
-    save(a, 'road_albedo.jpg'); mr = np.zeros((N, N, 3), np.float32); mr[..., 1] = np.clip(rr, 0.02, 1); save(mr, 'road_mr.jpg')
+            a = 14.5+k*1.8; dash(0.6, a, 5.4, a+.9, 'w'); dash(45-5.4, a, 45-.6, a+.9, 'w'); dash(a, 0.6, a+.9, 5.4, 'w'); dash(a, 45-5.4, a+.9, 45-.6, 'w')
+    wear = np.clip((noise(N, 1.2, 40)*.7+grain*.5-.18)*2.2, 0, 1); wear *= (1-.55*noise(N, 2.4, 41))
+    py = np.asarray(paint.filter(ImageFilter.GaussianBlur(.8)), np.float32)/255*wear; pw = np.asarray(pm2.filter(ImageFilter.GaussianBlur(.8)), np.float32)/255*wear
+    alb = alb*(1-py[..., None])+py[..., None]*hexc('#d8b238')*(.75+.35*grain[..., None]); alb = alb*(1-pw[..., None])+pw[..., None]*hexc('#d8d8d0')*(.75+.35*grain[..., None])
+    pa = np.maximum(py, pw); rough = rough*(1-pa)+.42*pa; height += .06*pa
+    # normal map from the height field (aggregate, cracks, patches, manholes, paint thickness)
+    hh = height*1.0; gx = (np.roll(hh, -1, 1)-np.roll(hh, 1, 1))*7.0; gy = (np.roll(hh, -1, 0)-np.roll(hh, 1, 0))*7.0
+    nrm = np.dstack([-gx, -gy, np.ones_like(gx)]); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
+    save(alb, 'road_albedo.jpg'); mr = np.zeros((N, N, 3), np.float32); mr[..., 1] = np.clip(rough, 0.03, 1); save(mr, 'road_mr.jpg'); Image.fromarray((np.clip(nrm*.5+.5, 0, 1)*255+.5).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(OUT+'road_normal.jpg', quality=80)
 def roof(seed=51):
     N = 512; yy, xx = np.mgrid[0:N, 0:N]; n = noise(N, 1.8, seed); a = np.ones((N, N, 3), np.float32)*hexc('#4a4f58')*(.8+.4*n[..., None])
     row = (yy % 32); a *= (.82+.18*np.sin(row/32*np.pi))[..., None]; a[(row < 2)] *= .55; stag = ((yy//32) % 2)*16; a[(((xx+stag) % 32) < 2)] *= .7; save(a, 'roof_albedo.jpg')

@@ -33,7 +33,7 @@ def box(g, mk, x0, y0, z0, x1, y1, z1, uvf, top=None, bottom=None, sides=(True, 
 
 def base_tile(g):
     """road tile + sidewalk platform + four lamps (shared by every block variant); returns the sidewalk height"""
-    g.mat('road', base='road_albedo.jpg', mr='road_mr.jpg', rough=1.0, metal=1.0)
+    g.mat('road', base='road_albedo.jpg', mr='road_mr.jpg', nrm='road_normal.jpg', rough=1.0, metal=1.0)
     g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0); g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0)
     g.mat('metal', color=[.18, .19, .21], rough=.45, metal=.8)
     g.mat('lampglow', color=[.0, .0, .0], emissive=[1.0, .86, .62], estrength=6.0)
@@ -122,6 +122,7 @@ def write_glb(g, path, jpeg_max=None):
         if 'color' in m: pbr['baseColorFactor'] = list(m['color'])+[1.0]
         if 'mr' in m: pbr['metallicRoughnessTexture'] = {'index': tex(m['mr'])}
         if 'nrm' in m: mt['normalTexture'] = {'index': tex(m['nrm'])}
+        if m.get('mask'): mt['alphaMode'] = 'MASK'; mt['alphaCutoff'] = .5; mt['doubleSided'] = True                 # neon strokes: the base texture's alpha cuts the shape out of the quad
         mt['pbrMetallicRoughness'] = pbr
         if 'em' in m: mt['emissiveTexture'] = {'index': tex(m['em'])}
         if 'emissive' in m: mt['emissiveFactor'] = list(m['emissive'])

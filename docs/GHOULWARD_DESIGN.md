@@ -110,3 +110,8 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 
 ## Wooden table (garage)
 `tools/furniture/gen_table.py` -> `assets/models/Mesa_Madera.glb` (1.6 x 0.8 m, top at 0.75 m, 4 legs + apron, 800 KB): procedural wood PBR (albedo with planks/rings/knots, metallic-roughness, normal map). `placeCityBlock` places it inside the garage at the far end from the door (landmark local x = -9.6, rotated 90 deg) with a mesh collider. Procedural wood is a first pass; a Meshy/scanned table can replace it later.
+
+## CCG eagle + better streets
+- CCG emblem is now a neon-white heraldic eagle (own design): `tools/city/gen_ccg_eagle.py` -> `tex/eagle_albedo.png` (RGBA, alpha = strokes, glTF alphaMode MASK) + `tex/eagle_emissive.png`. Placed in `build_n` (Cuartel de Investigadores): lobby back wall (2.6 m), plinth in front of the entrance (2.8 m) and a giant 8 m eagle on the tower front, plus one extra white light. Writer: `mask=True` materials -> `alphaMode MASK`.
+- Streets: `gen_city_textures.road()` rewritten: asphalt aggregate grain, polished tyre tracks, gutters, patches, cracks, manholes, oil stains, puddles, worn paint, + a normal map (`road_normal.jpg`, 1024 px) wired into `base_tile` ('nrm'). All blocks regenerated (each ~4.4 MB now); Ghoul Ward GPU textures 396 MB (< 520 MB test limit).
+- Unverified on device: eagle size/brightness, normal-map strength on the road (may need tuning), performance.

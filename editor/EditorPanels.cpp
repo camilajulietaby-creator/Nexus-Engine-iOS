@@ -275,6 +275,7 @@ void Editor::registerBuiltinActions(){
   reg("hud.preset","HUD: restore default HUDs","HUD","",[this](const Json&){ hudDefaultLayout(); hudLoaded_=true; std::string e; return res(hudSaveLayout(&e),e); },hasProject);
   reg("combat.attack","Combat: attack","Combat","",[this](const Json&){ return combatAttack(); });
   reg("combat.ability","Combat: ability","Combat","",[this](const Json& a){ return combatAbility(a["slot"].asInt(0)); });
+  reg("combat.guard","Combat: hold guard","Combat","",[this](const Json& a){ const Json& d=a["down"]; return combatGuard(d.isBool()?d.asBool():(d.isNull()?true:d.asInt(1)!=0)); });
   reg("combat.special","Combat: special burst","Combat","",[this](const Json&){ return combatSpecial(); });
   reg("weapon.set","Weapon: equip","Combat","",[this](const Json& a){ return weaponSet(a["id"].asString()); });
   reg("weapon.next","Weapon: next","Combat","",[this](const Json&){ return weaponNext(); });

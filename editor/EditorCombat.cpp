@@ -92,12 +92,17 @@ static void showFx(Editor& ed,World& w,std::map<std::string,ObjectId>& ids,Objec
   Object* o=w.find(it->second); if(!o) return; o->visible=true; Transform tr; tr.position={at.x,at.y+1.0f,at.z}; tr.rotation=Quat::fromAxisAngle({0,1,0},heading); tr.scale={scale,scale,scale}; w.setLocal(it->second,tr); w.touch(); shown=it->second; t=secs; (void)ed; }
 
 void Editor::combatStart(){
-  foes_.clear(); attackCd_=0.f; guardT_=dodgeT_=0.f; for(float& c:abCd_) c=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear(); armIds_.clear(); caseId_=0; drawT_=auraT_=0.f;
+  foes_.clear(); attackCd_=0.f; guardT_=dodgeT_=0.f; guardHeld_=false; kagBall_=0.f; for(float& c:abCd_) c=0.f; fxT_=0.f; fxShown_=0; fxIds_.clear(); armIds_.clear(); caseId_=0; drawT_=auraT_=0.f;
   for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->model) continue; if(o->name.rfind("FX ",0)==0){ fxIds_[o->name.substr(3)]=id; continue; } if(o->name.rfind("Arma ",0)==0){ armIds_[o->name.substr(5)]=id; continue; } if(o->name=="Maletin"){ caseId_=id; continue; }
     const bool civ=o->name.rfind("Civil",0)==0, foe=o->name.rfind("Enemigo",0)==0; if(!civ&&!foe) continue;
     Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); }
   if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
 
+Json Editor::combatGuard(bool down){ Json j=Json::object();
+  if(!rig_||!playing_){ guardHeld_=false; j.set("ok",false); return j; }
+  if(down&&!guardHeld_&&hud_.stamina>5.f){ guardHeld_=true; const Vec3 p=rig_->feet(); if(hud_.faction=="ghoul"&&hud_.drawn){ kagFlareT_=0.f; showFx(*this,w_,fxIds_,fxShown_,fxT_,"shield",strikeOrigin("shield",p,rig_->heading()),rig_->heading(),1.2f,.35f); } }
+  if(!down) guardHeld_=false;
+  j.set("ok",true); j.set("guarding",guardHeld_); return j; }
 Vec3 Editor::strikeOrigin(const std::string& fx,const Vec3& feet,float heading){
   if(hud_.faction!="ghoul"||kagT_<.5f||(fx!="whip"&&fx!="claws"&&fx!="spikes"&&fx!="shield")) return feet;
   const Quat rq=Quat::fromAxisAngle({0,1,0},heading); const Vec3 off=fx=="whip"?Vec3{.30f,.45f,0.f}:fx=="spikes"?Vec3{.0f,.5f,0.f}:fx=="shield"?Vec3{0.f,.2f,0.f}:Vec3{0.f,.1f,0.f};   // whip: over the right shoulder
@@ -161,7 +166,8 @@ void Editor::combatTick(float dt){
   if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; if(drawT_>0.f) drawT_-=dt; if(auraT_>0.f) auraT_-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
   if(kagFlareT_>0.f){ kagFlareT_-=dt; if(kagFlareT_<=0.f) for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it!=fxIds_.end()) if(auto* an=animationSystem().animator(it->second)) an->stopDirect(); } }
-  if(hud_.faction=="ghoul"&&guardT_>0.f) kagBall_=std::min(1.f,kagBall_+dt*8.f); else kagBall_=std::max(0.f,kagBall_-dt*4.f);   // guarding: the kagune bunches into a small bundle on the back
+  if(guardHeld_){ hud_.stamina=std::max(0.f,hud_.stamina-6.f*dt); if(hud_.stamina<=0.f) guardHeld_=false; }   // holding the guard costs stamina
+  if(hud_.faction=="ghoul"&&(guardT_>0.f||guardHeld_)) kagBall_=std::min(1.f,kagBall_+dt*8.f); else kagBall_=std::max(0.f,kagBall_-dt*4.f);   // guarding: the kagune bunches into a small bundle on the back
   if(hud_.faction=="ghoul"&&hud_.drawn) kagT_=std::min(1.f,kagT_+dt*3.f); else kagT_=std::max(0.f,kagT_-dt*4.f);   // the kagune grows out of the lower back / retracts into it
   for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0')&&kagT_>0.001f;
     if(want){ Transform kt; const float hd=rig_->heading(); const Quat rq=Quat::fromAxisAngle({0,1,0},hd); Vec3 base{p.x,p.y+.95f,p.z}; Mat4 hm; Vec3 ht,hs; Quat hr;

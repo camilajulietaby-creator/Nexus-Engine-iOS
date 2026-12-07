@@ -948,6 +948,16 @@ static void testSceneAudit(){
     g.stop(); put(hero,{4.5f,.4f,112.5f}); put(civ,{3.f,.06f,112.5f}); CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60); put(civ,{3.f,.06f,112.5f}); for(int i=0;i<300;i++) g.frame(1.f/60);
     const Vec3 cp=gw.worldTransform(civ).position; std::printf("  civilian fleeing towards the map edge: x %.2f\n",cp.x); CHECK(cp.x>=.4f);
   }
+  if(const char* lf=std::getenv("NX_HUDJSON")){ std::ofstream(lf)<<g.hudLayoutJson().dump(); }
+  { const std::string lay=g.hudLayoutJson().dump(); CHECK(lay.find("btnGuard")!=std::string::npos); CHECK(lay.find("\"hold\":true")!=std::string::npos); CHECK(lay.find("btnBlock")==std::string::npos);
+    // every main-screen widget fits inside the smallest landscape phone (667 x 375 pt) and no two buttons overlap
+    Json L; std::string pe; CHECK(Json::parse(lay,L,&pe)); const Json* main=nullptr; for(size_t i=0;i<L["screens"].size();i++) if(L["screens"].at(i)["id"].asString()=="main") main=&L["screens"].at(i);
+    CHECK(main!=nullptr); if(main){ struct R4{ std::string id; float x,y,w,h; bool btn; }; std::vector<R4> rs; const float W=667.f,H=375.f; const Json& ws=(*main)["widgets"];
+      for(size_t i=0;i<ws.size();i++){ const Json& w=ws.at(i); const std::string a=w["anchor"].asString(); const float x=w["x"].asFloat(),y=w["y"].asFloat(),ww=w["w"].asFloat(),hh=w["h"].asFloat(); float ox=x,oy=y;
+        if(a=="topRight"){ ox=W+x-ww; oy=y; } else if(a=="bottomCenter"){ ox=W/2+x-ww/2; oy=H+y-hh; } else if(a=="bottomRight"){ ox=W+x-ww; oy=H+y-hh; } else if(a=="bottomLeft"){ oy=H+y-hh; } else if(a=="center"){ ox=W/2+x-ww/2; oy=H/2+y-hh/2; }
+        rs.push_back({w["id"].asString(),ox,oy,ww,hh,w["type"].asString()=="button"}); }
+      for(size_t i=0;i<rs.size();i++){ const R4& a=rs[i]; if(a.x<0||a.y<0||a.x+a.w>W||a.y+a.h>H){ std::printf("  HUD widget off screen: %s\n",a.id.c_str()); CHECK(false); }
+        for(size_t k=i+1;k<rs.size();k++){ const R4& b=rs[k]; if(!(a.btn&&b.btn)) continue; if(std::min(a.x+a.w,b.x+b.w)-std::max(a.x,b.x)>2.f&&std::min(a.y+a.h,b.y+b.h)-std::max(a.y,b.y)>2.f){ std::printf("  HUD buttons overlap: %s / %s\n",a.id.c_str(),b.id.c_str()); CHECK(false); } } } } }   // the hold-to-guard button replaces the timed one
   g.stop();
 }
 static void testWeaponDump(){      // character audit: model on the ground, quinque in the hand pointing away from the body, kagune rooted behind the hips (NX_WDUMP=1 also prints raw bone data)
@@ -982,7 +992,12 @@ static void testWeaponDump(){      // character audit: model on the ground, quin
         CHECK(g.perform("weapon.set",J("{\"id\":\"escudo\"}"))["ok"].asBool()); for(int i=0;i<90;i++) g.frame(1.f/60); g.perform("combat.attack",J("{}")); for(int i=0;i<24;i++) g.frame(1.f/60);
         for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->visible&&q->name=="FX ken1"){ const Transform kw=gw.worldTransform(i); const float wd=kw.scale.x*3.76f, ht=kw.scale.y*2.61f, dp=kw.scale.z*1.75f; if(raw) std::printf("    guard bundle: %.2f m wide, %.2f tall, %.2f deep (scale %.2f %.2f %.2f)\n",wd,ht,dp,kw.scale.x,kw.scale.y,kw.scale.z); CHECK(wd<.5f&&ht<.5f&&dp<.2f); Mat4 hm2; Vec3 hp2=hips,t2,s2; Quat r2; if(g.animationSystem().boneWorld(hero,"mixamorig:Hips",hm2)){ decomposeTRS(hm2,t2,r2,s2); hp2=t2; } const float h2=g.playerHeading(); const Vec3 fw2{-std::sin(h2),0.f,-std::cos(h2)}; const float behind=-dot(kw.position-hp2,fw2); if(raw) std::printf("    bundle root %.2f m behind the hips\n",behind); CHECK(behind>.1f&&behind<.3f); } }
         for(int i=0;i<150;i++) g.frame(1.f/60);
-        for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->visible&&q->name=="FX ken1"){ const Transform kw=gw.worldTransform(i); if(raw) std::printf("    after the guard: scale %.2f\n",kw.scale.x); CHECK(kw.scale.x>.95f); } } } for(int i=0;i<30;i++) g.frame(1.f/60); }
+        for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->visible&&q->name=="FX ken1"){ const Transform kw=gw.worldTransform(i); if(raw) std::printf("    after the guard: scale %.2f\n",kw.scale.x); CHECK(kw.scale.x>.95f); } }
+        // hold-to-guard button: bundle while held (longer than the timed guard), opens when released
+        { auto kscale=[&]()->float{ for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->visible&&q->name=="FX ken1") return gw.worldTransform(i).scale.x; } return -1.f; };
+          for(int i=0;i<30;i++) g.frame(1.f/60); const float st0=g.hudStats().stamina; CHECK(g.perform("combat.guard",J("{\"down\":true}"))["guarding"].asBool());
+          for(int i=0;i<240;i++) g.frame(1.f/60); const float held=kscale(), st1=g.hudStats().stamina; if(raw) std::printf("    held 4 s: kagune scale %.2f, stamina %.1f -> %.1f\n",held,st0,st1); CHECK(held>0&&held<.2f); CHECK(st1<st0-10.f);
+          CHECK(!g.perform("combat.guard",J("{\"down\":false}"))["guarding"].asBool()); for(int i=0;i<60;i++) g.frame(1.f/60); const float rel=kscale(); if(raw) std::printf("    released: kagune scale %.2f\n",rel); CHECK(rel>.95f); } } for(int i=0;i<30;i++) g.frame(1.f/60); }
     if(!fac){ // NPCs face where they go: investigators look at the player, civilians run away facing away
       ObjectId inv=0, civ=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(!inv&&q->name.rfind("Enemigo",0)==0) inv=i; if(!civ&&q->name.rfind("Civil",0)==0) civ=i; }
       g.stop(); Transform h0=gw.local(hero); h0.position={202.5f,.3f,100.f}; gw.setLocal(hero,h0); Transform ti=gw.local(inv); ti.position={202.5f,.06f,108.f}; gw.setLocal(inv,ti); Transform tc=gw.local(civ); tc.position={198.f,.06f,100.f}; gw.setLocal(civ,tc);

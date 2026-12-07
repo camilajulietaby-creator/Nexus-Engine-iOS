@@ -173,3 +173,7 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 ## Guardia del kagune: bollito en la espalda (2026-12-07)
 - Al protegerse (`guardT_>0`: Koukaku al atacar, o el bloqueo) el kagune se encoge a un bulto en la espalda (escala 0,12 × 0,15 × 0,06 con suavizado): ≈0,45 m de ancho (el ancho del cuerpo), 0,39 de alto y 0,11 de fondo, a 0,17 m detrás de la cadera: no atraviesa el torso ni sobresale de la silueta. Al terminar la guardia vuelve a escala 1.
 - El efecto del escudo también sale de la espalda (`strikeOrigin`).
+
+## Botón de guardia (mantener) y auditoría del HUD (2026-12-07)
+- **Guardia manteniendo pulsado:** nuevo botón `btnGuard` (🛡 GUARDIA, `combat.guard {down}`) reemplaza al temporizado BLOQ. Pulsado: el kagune se junta en el bollito (y sale el escudo); soltado/cancelado/arrastrado fuera: se abre. Cuesta 6 de aguante/s (regeneración pausada) y se suelta solo al llegar a 0; reduce el daño recibido al 30 %. iOS: `GameHudView` envía `down=true` en touchDown y `down=false` en touchUp/Cancel/DragExit para botones con `"hold":true`. Los `Hud/hud.json` guardados se migran (btnBlock → btnGuard).
+- **Bug de HUD:** `btnKen2` estaba en y=352 (fuera de pantalla en móviles de 375/390 pt de alto: no se podía cambiar al Ken2). Ahora junto a Ken1 (x=64, y=300); migración para layouts guardados. Test: todos los widgets de la pantalla principal caben en 667×375 y ningún botón se solapa.

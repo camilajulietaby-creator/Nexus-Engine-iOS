@@ -157,6 +157,7 @@ public:
   Vec3 strikeOrigin(const std::string& fx,const Vec3& feet,float heading);   // where the weapon effect starts: ghoul effects leave the kagune on the back (feet position otherwise)
   void kagFlare();                                                       // the drawn kagune plays its Flare clip while attacking
   bool lineOfSight(const Vec3& from,const Vec3& to,ObjectId ignoreA=0,ObjectId ignoreB=0);   // false when solid geometry lies between the two points (chest height)
+  Json combatGuard(bool down);                                            // hold-to-guard (the touch button sends down=true on press, false on release)
   Json combatAttack(); Json combatEat(); void combatTick(float dt); void combatStart(); Json combatJson();
   // weapons: ghoul kagune (latigo, garras, escudo, puas) / investigator gear (hoja, lanza, pistola, martillo). Stage 1/2 = Ken1 (base, free) / Ken2 (30000 RC). Gauge 100 = special burst.
   std::string weaponsLabel()const; int weaponStage()const;
@@ -321,7 +322,7 @@ private:
   struct DragStart { ObjectId id; Transform world, local; };
   std::vector<DragStart> dragStart_; Vec3 dragPivot_{}; Quat dragOrient_{}; bool dragGrouped_=false;
   float tapPx_=0, tapPy_=0; bool inUndo_=false;
-  std::vector<Foe> foes_; Vec3 kagRoot_{0,0,0}; float kagBall_=0.f; float kagFlareT_=0.f; float attackCd_=0.f, guardT_=0.f, fxT_=0.f, dodgeT_=0.f, abCd_[5]={0,0,0,0,0}; int foeCounter_=0; std::map<std::string,ObjectId> fxIds_, armIds_; ObjectId fxShown_=0, caseId_=0, auraId_=0; float drawT_=0.f, auraT_=0.f, kagT_=0.f;
+  std::vector<Foe> foes_; Vec3 kagRoot_{0,0,0}; float kagBall_=0.f; bool guardHeld_=false; float kagFlareT_=0.f; float attackCd_=0.f, guardT_=0.f, fxT_=0.f, dodgeT_=0.f, abCd_[5]={0,0,0,0,0}; int foeCounter_=0; std::map<std::string,ObjectId> fxIds_, armIds_; ObjectId fxShown_=0, caseId_=0, auraId_=0; float drawT_=0.f, auraT_=0.f, kagT_=0.f;
   HudStats hud_; Json hudScreens_=Json::array(); bool hudLoaded_=false, hudRun_=false;
   std::unique_ptr<PlayerRig> rig_;                              // Play-mode character + camera (only while playing, only when a Player object exists)
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;

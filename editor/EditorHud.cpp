@@ -31,14 +31,14 @@ void Editor::hudTick(float dt){
   h.safe=false; if(rig_&&rig_->active()){ const Vec3 p=rig_->feet(); for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||o->name.find("zona segura")==std::string::npos) continue; const Vec3 q=w_.worldTransform(id).position; const float dx=q.x-p.x, dz=q.z-p.z; if(dx*dx+dz*dz<22.f*22.f){ h.safe=true; break; } } }
   if(h.faction=="ghoul"){ float d=100.f/720.f; if(h.sprint) d*=1.5f; if(fighting) d*=2.f; if(h.safe) d*=.25f; h.hunger=std::max(0.f,h.hunger-d*dt); }
   const float sreg=(h.faction!="ghoul"||h.hunger>30.f)?18.f:(h.hunger>10.f?12.6f:0.f);
-  if(h.sprint) h.stamina=std::max(0.f,h.stamina-12.f*dt); else h.stamina=std::min(h.staminaMax,h.stamina+sreg*dt);
+  if(h.sprint) h.stamina=std::max(0.f,h.stamina-12.f*dt); else if(!guardHeld_) h.stamina=std::min(h.staminaMax,h.stamina+sreg*dt);
   const bool starving=h.faction=="ghoul"&&h.hunger<10.f;
   if(starving){ if(h.hp>h.hpMax*.1f) h.hp=std::max(h.hpMax*.1f,h.hp-h.hpMax*.004f*dt); }
   else if(h.hp<h.hpMax&&(h.faction!="ghoul"||h.hunger>=30.f)) h.hp=std::min(h.hpMax,h.hp+h.hpMax*(h.safe?.02f:.005f)*dt);
   if(h.combatT>10.f) h.essence=std::max(0.f,h.essence-1.5f*dt);
 }
 
-void Editor::hudDamage(float raw){ HudStats& h=hud_; if(dodgeT_>0.f) return; if(guardT_>0.f){ raw*=.3f; h.essence=std::min(100.f,h.essence+2.f); } h.hp-=raw*hudDefense(); h.combatT=0.f;
+void Editor::hudDamage(float raw){ HudStats& h=hud_; if(dodgeT_>0.f) return; if(guardT_>0.f||guardHeld_){ raw*=.3f; h.essence=std::min(100.f,h.essence+2.f); } h.hp-=raw*hudDefense(); h.combatT=0.f;
   if(h.hp<=0.f){ h.deaths++; h.hp=h.hpMax*.5f; h.hunger=std::max(h.hunger,30.f); h.stamina=h.staminaMax; h.dead=true; h.drawn=false; } else h.dead=false; }   // dying costs nothing: no RC, yen or gauge is lost
 void Editor::hudAddExp(float amount){ HudStats& h=hud_; h.exp+=amount; while(h.exp>=hudExpNext()){ h.exp-=hudExpNext(); h.level++; h.points+=3; h.hpMax=100.f+10.f*(h.level-1)+15.f*h.focus[0]; h.hp=h.hpMax; } }
 
@@ -51,6 +51,8 @@ static Json T(const char* id,const char* text,const char* anchor,int x,int y,int
 static Json Bt(const char* id,const char* text,const char* action,int stat,int x,int y){
   Json j=Json::object(); j.set("id",id); j.set("type","button"); j.set("text",text); j.set("action",action); Json a=Json::object(); a.set("stat",stat); j.set("args",a);
   j.set("anchor","center"); j.set("x",x); j.set("y",y); j.set("w",190); j.set("h",34); j.set("visible",true); return j; }
+// hold-to-guard button: pressed = the kagune bunches up / the guard is up, released = it opens again (the touch client sends {down:true/false})
+static Json guardButton(){ Json b=Bt("btnGuard","🛡","combat.guard",0,-12,150); b.set("style","round"); b.set("caption","GUARDIA"); b.set("anchor","topRight"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); b.set("hold",true); return b; }
 void Editor::hudDefaultLayout(){
   hudScreens_=Json::array();
   Json main=Json::object(); main.set("id","main"); main.set("name","HUD principal"); main.set("visible",true); Json mw=Json::array();
@@ -65,8 +67,8 @@ void Editor::hudDefaultLayout(){
   { Json b=Bt("btnMenu","☰","hud.screen",0,12,196); b.set("style","round"); b.set("caption","MENÚ"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); Json a=Json::object(); a.set("id","menu"); a.set("value",true); b.set("args",a); mw.push(b); }
   { Json b=Bt("btnWeapon","🗡","weapon.equip",0,12,248); b.set("style","round"); b.set("caption","EQUIPAR"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); mw.push(b); }
   { Json b=Bt("btnSwap","🔁","weapon.next",0,64,248); b.set("style","round"); b.set("caption","CAMBIAR"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); mw.push(b); }
-  for(int k=1;k<=2;k++){ Json b=Bt(k==1?"btnKen1":"btnKen2","🕷",  "ken.set",0,12,300+(k-1)*52); b.set("style","round"); b.set("caption",k==1?"Ken1":"Ken2"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); Json a=Json::object(); a.set("stage",k); b.set("args",a); b.set("needKey",k==1?"ken1ok":"ken2ok"); b.set("needMin",1); mw.push(b); }
-  R("btnBlock","🛡","BLOQ.","combat.ability",5,"topRight",-12,150,46,"cd5",4.f); R("btnDodge","💨","ESQ.","combat.ability",4,"topRight",-12,200,46,"cd4",2.5f);
+  for(int k=1;k<=2;k++){ Json b=Bt(k==1?"btnKen1":"btnKen2","🕷",  "ken.set",0,12+(k-1)*52,300); b.set("style","round"); b.set("caption",k==1?"Ken1":"Ken2"); b.set("anchor","topLeft"); b.set("w",46); b.set("h",46); b.set("color","#7a3cff"); Json a=Json::object(); a.set("stage",k); b.set("args",a); b.set("needKey",k==1?"ken1ok":"ken2ok"); b.set("needMin",1); mw.push(b); }
+  mw.push(guardButton()); R("btnDodge","💨","ESQ.","combat.ability",4,"topRight",-12,200,46,"cd4",2.5f);
   R("btnHeavy","💥","FUERTE","combat.ability",1,"bottomCenter",-135,-12,46,"cd1",3.5f); R("btnSweep","🌀","BARRIDA","combat.ability",2,"bottomCenter",-81,-12,46,"cd2",5.f);
   R("btnFury","🔥","FURIA","combat.ability",3,"bottomCenter",-27,-12,46,"cd3",14.f);
   { Json b=Bt("btnSpecial","✨","combat.special",0,27,-12); b.set("style","round"); b.set("caption","ESPECIAL"); b.set("anchor","bottomCenter"); b.set("w",46); b.set("h",46); b.set("color","#c026d3"); b.set("needKey","essence"); b.set("needMin",100); mw.push(b); }
@@ -86,7 +88,12 @@ bool Editor::hudLoadLayout(std::string* err){
   if(project_.root().empty()) return true;
   std::ifstream in(project_.abs("Hud/hud.json")); if(!in) return true;
   std::stringstream ss; ss<<in.rdbuf(); Json j; std::string pe; if(!Json::parse(ss.str(),j,&pe)||!j["screens"].isArray()||j["screens"].size()==0){ if(err)*err="Hud/hud.json is not valid: "+pe; return false; }
-  hudScreens_=j["screens"]; return true; }
+  hudScreens_=j["screens"];
+  { // saved layouts from before the hold button: the timed "BLOQ." ability button becomes the hold-to-guard one
+    Json fixed=Json::array(); for(size_t i=0;i<hudScreens_.size();i++){ Json sc=hudScreens_.at(i); if(sc["widgets"].isArray()){ Json ws=Json::array(); for(size_t k=0;k<sc["widgets"].size();k++){ const Json& wd=sc["widgets"].at(k); if(wd["id"].asString()=="btnBlock"){ Json g=guardButton(); g.set("x",wd["x"]); g.set("y",wd["y"]); g.set("anchor",wd["anchor"]); ws.push(g); } else if(wd["id"].asString()=="btnKen2"&&wd["y"].asInt(0)>=340){ Json k2=wd; k2.set("x",64); k2.set("y",300); ws.push(k2); }   /* it sat at y=352: off the screen on 375/390 pt tall phones */
+ else ws.push(wd); } sc.set("widgets",ws); } fixed.push(sc); }
+    hudScreens_=fixed; }
+  return true; }
 bool Editor::hudSaveLayout(std::string* err){
   if(project_.root().empty()){ if(err)*err="open a project first"; return false; }
   std::error_code ec; fs::create_directories(project_.abs("Hud"),ec); Json j=Json::object(); j.set("version",1); j.set("screens",hudScreens_);

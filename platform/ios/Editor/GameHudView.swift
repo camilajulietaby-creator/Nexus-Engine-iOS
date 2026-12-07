@@ -71,7 +71,12 @@ final class GameHudView: UIView {
           let o = UILabel(); o.tag = 11; o.backgroundColor = UIColor.black.withAlphaComponent(0.6); o.textColor = .white; o.textAlignment = .center; o.font = .monospacedDigitSystemFont(ofSize: 15, weight: .bold); o.isHidden = true; o.isUserInteractionEnabled = false; b.addSubview(o)
         } else { b.setTitle(sp.str("text"), for: .normal); b.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold); b.backgroundColor = UIColor.black.withAlphaComponent(0.65); b.layer.cornerRadius = 8 }
         let action = sp.str("action"), args = sp["args"] as? JSONObject ?? [:]
-        b.addAction(UIAction { [weak self] _ in self?.onAction?(action, args) }, for: .touchUpInside); v.addSubview(b)
+        if sp.bool("hold") {   // hold button: the action is sent with down=true while the finger is on it and down=false when it lifts, leaves or is cancelled
+          var dn = args; dn["down"] = true; var up = args; up["down"] = false
+          b.addAction(UIAction { [weak self] _ in self?.onAction?(action, dn) }, for: [.touchDown])
+          b.addAction(UIAction { [weak self] _ in self?.onAction?(action, up) }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+        } else { b.addAction(UIAction { [weak self] _ in self?.onAction?(action, args) }, for: .touchUpInside) }
+        v.addSubview(b)
       }
       addSubview(v); items.append(Item(spec: sp, view: v, fill: fillV, label: lab))
     }

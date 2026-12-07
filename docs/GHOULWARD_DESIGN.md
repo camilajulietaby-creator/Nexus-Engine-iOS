@@ -115,3 +115,11 @@ Everything here uses ORIGINAL names and assets: it is not a copy of Tokyo Ghoul 
 - CCG emblem is now a neon-white heraldic eagle (own design): `tools/city/gen_ccg_eagle.py` -> `tex/eagle_albedo.png` (RGBA, alpha = strokes, glTF alphaMode MASK) + `tex/eagle_emissive.png`. Placed in `build_n` (Cuartel de Investigadores): lobby back wall (2.6 m), plinth in front of the entrance (2.8 m) and a giant 8 m eagle on the tower front, plus one extra white light. Writer: `mask=True` materials -> `alphaMode MASK`.
 - Streets: `gen_city_textures.road()` rewritten: asphalt aggregate grain, polished tyre tracks, gutters, patches, cracks, manholes, oil stains, puddles, worn paint, + a normal map (`road_normal.jpg`, 1024 px) wired into `base_tile` ('nrm'). All blocks regenerated (each ~4.4 MB now); Ghoul Ward GPU textures 396 MB (< 520 MB test limit).
 - Unverified on device: eagle size/brightness, normal-map strength on the road (may need tuning), performance.
+
+## Anteiku (block k) inspection with the real character controller
+Test `testAnteikuStairs` places the hero in the Ghoul Ward Anteiku block and drives it with `playerMove` (so it uses the real capsule controller, step offset 0.35 m; steps are 0.25 m).
+- BUG found: the stairs reached only y = 2.67 m of 4.7 m. The upper-room floor slab covered the stairwell, so the head hit its underside. Fixed: the slab now has the stairwell cut out.
+- BUG found: the counter arm left only a 0.8 m strip to the back-room door. Moved 0.8 m south (strip 1.6 m).
+- The upper floor had no light: one added (block now has the maximum 10 lights).
+- Checks now in the test: front door -> inside, stairs -> upper floor (4.7 m), back-room door reachable, upper floor walkable.
+- Not checked on device: visuals of the interior, stair feel with the real run/walk animations, tables blocking the straight path from the door (a table stands 2.5 m inside it).

@@ -70,13 +70,15 @@ def build_k(seed):
     wall(g, 'cream', 'x', z0, t, x0, x1, yu, yu+hu, []); wall(g, 'cream', 'z', x0, t, z0, z1, yu, yu+hu, [(16.0, 19.0, yu+.9, yu+2.2)]); wall(g, 'cream', 'z', x1-t, t, z0, z1, yu, yu+hu, [(16.0, 19.0, yu+.9, yu+2.2)])
     box(g, 'ceil', x0, yu+hu, z0, x1, yu+hu+.3, z1, M2, top=('roofk', lambda x, z: (x/3, z/3)))                                       # roof slab
     for (px0, pz0, px1, pz1) in ((x0, z0, x1, z0+.25), (x0, z1-.25, x1, z1), (x0, z0, x0+.25, z1), (x1-.25, z0, x1, z1)): box(g, 'concrete', px0, yu+hu+.3, pz0, px1, yu+hu+1.0, pz1, T4)
-    box(g, 'floor', x0+t, yu, z0+t, x1-t, yu+.05, z1-t, M2, top=('floor', lambda x, z: (x/1.2, z/1.2)))                                # upper room floor (empty loft: space for apartments later)
+    UF = lambda x, z: (x/1.2, z/1.2)                                                                                                  # upper room floor (empty loft); it must NOT cover the stairwell or the stairs run into its underside
+    box(g, 'floor', x0+t, yu, z0+t, x1-t, yu+.05, sz0, M2, top=('floor', UF)); box(g, 'floor', x0+t, yu, sz1, x1-t, yu+.05, z1-t, M2, top=('floor', UF))
+    box(g, 'floor', x0+t, yu, sz0, sx0, yu+.05, sz1, M2, top=('floor', UF)); box(g, 'floor', sx1, yu, sz0, x1-t, yu+.05, sz1, M2, top=('floor', UF))
     # ---- stairs: 18 steps rising along -z... from z=21 (bottom, y) to z=14 (top, yc+.3)
     n = 18; rise = (hf+.3)/n; run = (sz1-sz0)/n
     for k in range(n): box(g, 'darkwood', sx0, y, sz1-(k+1)*run, sx1, y+(k+1)*rise, sz1-k*run, M2, top=('darkwood', Z0))
     box(g, 'darkwood', sx0, y+.08, sz1-.04, sx0+.08, y+1.0, sz1, M2)
     # ---- counter + back shelves (west side, near back wall) and back room partition
-    box(g, 'counter', 12.0, y+.08, 17.0, 13.2, y+1.1, 27.0, M2, top=('darkwood', Z0)); box(g, 'counter', 12.0, y+.08, 17.0, 20.0, y+1.1, 18.2, M2, top=('darkwood', Z0))
+    box(g, 'counter', 12.0, y+.08, 17.0, 13.2, y+1.1, 27.0, M2, top=('darkwood', Z0)); box(g, 'counter', 12.0, y+.08, 17.8, 20.0, y+1.1, 19.0, M2, top=('darkwood', Z0))
     box(g, 'brass', 12.0, y+1.1, 17.0, 12.1, y+1.16, 27.0, M2)
     for sy_ in (1.4, 2.0, 2.6):                                                                                                      # shelves along the back wall behind the counter
         box(g, 'darkwood', x0+t, y+sy_, 11.5, x0+t+.35, y+sy_+.05, 15.8, M2, top=('darkwood', Z0))
@@ -93,7 +95,8 @@ def build_k(seed):
         cyl(g, 'frame', fx, fz, .04, yc-.5, yc, 6)
         for a in (0, 1.5708, 3.1416, 4.7124): box(g, 'darkwood', fx+np.cos(a)*.1-(.55 if abs(np.cos(a)) > .5 else .08), yc-.52, fz+np.sin(a)*.1-(.55 if abs(np.sin(a)) > .5 else .08), fx+np.cos(a)*.1+(.55 if abs(np.cos(a)) > .5 else .08), yc-.5, fz+np.sin(a)*.1+(.55 if abs(np.sin(a)) > .5 else .08), M2)
     for (px, pz) in ((11.2, 34.0-.9), (35.0, 34.0-.9)): cyl(g, 'barrel', px, pz, .3, y+.08, y+.5, 8); cyl(g, 'plant', px, pz, .38, y+.5, y+1.3, 8, top='plant')   # potted plants by the door
-    g.lights.append(dict(pos=[16.0, y+2.2, 14.0], color=[1.0, .85, .6], intensity=22.0, range=8.0, kind='lamp'))                    # warm light behind the counter
+    g.lights.append(dict(pos=[16.0, y+2.2, 14.0], color=[1.0, .85, .6], intensity=22.0, range=8.0, kind='lamp'))
+    g.lights.append(dict(pos=[22.5, yu+2.3, 22.5], color=[1.0, .85, .62], intensity=26.0, range=10.0, kind='lamp'))                  # the upper floor had no light of its own                    # warm light behind the counter
     # ---- exterior: awning over the door, sign board, bench by the window, pavement planters
     box(g, 'awning', 10.0, y+3.0, z1, x1, y+3.5, z1+1.6, M2, top=('awning', Z0)); box(g, 'signk', 14.0, y+3.55, z1+1.6, 32.0, y+4.0, z1+1.65, Z2)
     g.lights.append(dict(pos=[23.0, y+3.2, z1+1.2], color=[.55, 1.0, .7], intensity=34.0, range=11.0, kind='neon'))

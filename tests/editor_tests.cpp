@@ -741,6 +741,24 @@ static void testPerformanceEditor(){
   CHECK(ed.perform("performance.device",J("{\"thermal\":\"nominal\",\"lowPower\":true}"))["ok"].asBool()); for(int i=0;i<5;i++) ed.frame(1.f/60); CHECK(ed.panel("performance")["targetFps"].asInt()==30&&ed.panel("performance")["throttledByPower"].asBool());
   CHECK(ed.perform("performance.configure",J("{\"enabled\":false}"))["ok"].asBool()); CHECK(E.renderer.settings.renderScale==baseScale&&E.renderer.settings.ssr.enabled==baseSsr&&!ed.panel("performance")["enabled"].asBool());   // disabling restores the user's settings
 }
+static void testAnteikuStairs(){
+  std::printf("editor: Anteiku stairs\n");
+  Env G("ed_stairs"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
+  CHECK(g.perform("template.ghoulward",J("{}"))["ok"].asBool());
+  Vec3 org{0,0,0}; ObjectId hero=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(q->name.rfind("City Block k ",0)==0) org=gw.worldTransform(i).position; if(q->player.has_value()) hero=i; }
+  CHECK(hero!=0); std::printf("  anteiku block origin (%.1f, %.1f, %.1f)\n",org.x,org.y,org.z);
+  auto probe=[&](const char* what,float rx,float ry,float rz,float ix,float iy,float secs,float& endRx,float& endY,float& endRz){
+    g.stop(); Transform t=gw.local(hero); t.position={org.x+rx,org.y+ry,org.z+rz}; gw.setLocal(hero,t);
+    CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60);
+    for(int i=0;i<(int)(60*secs);i++){ g.playerMove(ix,iy); g.frame(1.f/60); } Vec3 f=g.playerFeet(); g.playerMove(0,0); endRx=f.x-org.x; endY=f.y; endRz=f.z-org.z;
+    std::printf("  %-34s start rel (%.1f, %.2f, %.1f) -> end rel (%.1f, y %.2f, %.1f)\n",what,rx,ry,rz,endRx,endY,endRz); };
+  float ex,ey,ez;
+  probe("front door -> inside (23.3, 37 -> -z)",23.3f,.3f,37.5f,0,-1,5,ex,ey,ez); CHECK(ez<31.f&&ey<.7f);                                        // walks in through the door, not stuck outside
+  probe("up the stairs (33, 22.6 -> -z)",33.f,.3f,22.6f,0,-1,14,ex,ey,ez); CHECK(ey>4.5f);                                                    // reaches the upper floor (4.7 m)
+  probe("back room door (18, 16.6 -> -z)",18.f,.3f,16.6f,0,-1,4,ex,ey,ez); CHECK(ez<13.f);                                                    // the counter no longer blocks the way to the back room
+  probe("upper floor walk -x (30, 12.5)",30.f,4.8f,12.5f,-1,0,6,ex,ey,ez); CHECK(ey>4.5f);                                                    // upper floor is walkable and does not drop the player
+  g.stop();
+}
 static void testOptimizationEditor(){
   std::printf("editor: optimization (visibility, LOD, memory, AA, profiles)\n");
   Env E("ed_opt"); Editor& ed=E.ed; RenderSettings& s=E.renderer.settings;
@@ -856,6 +874,7 @@ static void testWindSway(){
   ed.stop(); Quat q=w.local(a).rotation; CHECK(near(q.x,rest.x)&&near(q.y,rest.y)&&near(q.z,rest.z)&&near(q.w,rest.w));                                     // Stop restores the rest pose
 }
 int main(){
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway();
+  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); return 0; }
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

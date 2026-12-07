@@ -177,3 +177,7 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 ## Botón de guardia (mantener) y auditoría del HUD (2026-12-07)
 - **Guardia manteniendo pulsado:** nuevo botón `btnGuard` (🛡 GUARDIA, `combat.guard {down}`) reemplaza al temporizado BLOQ. Pulsado: el kagune se junta en el bollito (y sale el escudo); soltado/cancelado/arrastrado fuera: se abre. Cuesta 6 de aguante/s (regeneración pausada) y se suelta solo al llegar a 0; reduce el daño recibido al 30 %. iOS: `GameHudView` envía `down=true` en touchDown y `down=false` en touchUp/Cancel/DragExit para botones con `"hold":true`. Los `Hud/hud.json` guardados se migran (btnBlock → btnGuard).
 - **Bug de HUD:** `btnKen2` estaba en y=352 (fuera de pantalla en móviles de 375/390 pt de alto: no se podía cambiar al Ken2). Ahora junto a Ken1 (x=64, y=300); migración para layouts guardados. Test: todos los widgets de la pantalla principal caben en 667×375 y ningún botón se solapa.
+
+## Reglas de supervivencia (2026-12-07)
+- **Bug:** `PlayerRig::setSpeedScale` no se llamaba nunca: el hambre (×0,92 / ×0,78) y los puntos de enfoque de velocidad (+3 % c/u) no cambiaban la velocidad real, y el aguante no limitaba correr. Ahora `hudTick` aplica la escala cada frame; sin aguante (≤0,5) solo se camina hasta recuperar 20; el umbral de "sprint" es relativo a la velocidad de carrera escalada.
+- Medido (m/s): normal 3,98 · sin aguante 2,35 · hambriento 3,66 · famélico 3,11 · +5 puntos de velocidad 4,60. `testSurvivalRules`. Nueva acción de prueba `hud.setstat`.

@@ -960,6 +960,20 @@ static void testSceneAudit(){
         for(size_t k=i+1;k<rs.size();k++){ const R4& b=rs[k]; if(!(a.btn&&b.btn)) continue; if(std::min(a.x+a.w,b.x+b.w)-std::max(a.x,b.x)>2.f&&std::min(a.y+a.h,b.y+b.h)-std::max(a.y,b.y)>2.f){ std::printf("  HUD buttons overlap: %s / %s\n",a.id.c_str(),b.id.c_str()); CHECK(false); } } } } }   // the hold-to-guard button replaces the timed one
   g.stop();
 }
+static void testSurvivalRules(){
+  std::printf("editor: hunger / stamina / focus really change the speed\n");
+  Env G("ed_surv"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
+  CHECK(g.perform("template.ghoulward",J("{}"))["ok"].asBool()); g.perform("hud.faction",J("{\"value\":\"ghoul\"}"));
+  ObjectId hero=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->player.has_value()) hero=i; }
+  auto run=[&](float stamina,float hunger,int speedPoints)->float{ g.stop(); Transform t=gw.local(hero); t.position={150.f,.3f,91.f}; gw.setLocal(hero,t); CHECK(g.play()); for(int i=0;i<40;i++) g.frame(1.f/60);
+    g.perform("hud.setstat",J("{\"stat\":\"stamina\",\"value\":"+std::to_string(stamina)+"}")); g.perform("hud.setstat",J("{\"stat\":\"hunger\",\"value\":"+std::to_string(hunger)+"}"));
+    if(speedPoints) g.perform("hud.exp",J("{\"amount\":100000}")); for(int i=0;i<speedPoints;i++) g.perform("hud.spend",J("{\"stat\":1}"));
+    for(int i=0;i<30;i++){ g.playerMove(-1,0); g.frame(1.f/60); } const Vec3 a=g.playerFeet(); for(int i=0;i<60;i++){ g.playerMove(-1,0); g.frame(1.f/60); } const Vec3 b=g.playerFeet(); g.playerMove(0,0); return std::hypot(b.x-a.x,b.z-a.z); };
+  const float full=run(100.f,100.f,0), tired=run(0.f,100.f,0), hungry=run(100.f,20.f,0), starving=run(100.f,5.f,0);
+  std::printf("  m/s: full %.2f | no stamina %.2f | hungry %.2f | starving %.2f\n",full,tired,hungry,starving);
+  CHECK(full>3.5f); CHECK(tired<full*.75f); CHECK(hungry<full*.97f&&hungry>full*.85f); CHECK(starving<full*.85f&&starving>full*.65f);
+  const float fast=run(100.f,100.f,5); std::printf("  5 speed focus points: %.2f m/s\n",fast); CHECK(fast>full*1.08f);
+  g.stop(); }
 static void testWeaponDump(){      // character audit: model on the ground, quinque in the hand pointing away from the body, kagune rooted behind the hips (NX_WDUMP=1 also prints raw bone data)
   std::printf("editor: character audit (floating, quinque grip, kagune root)\n");
   const bool raw=std::getenv("NX_WDUMP")!=nullptr;
@@ -1010,8 +1024,8 @@ static void testWeaponDump(){      // character audit: model on the ground, quin
 }
 int main(){
   if(std::getenv("NX_WDUMP")){ testWeaponDump(); return 0; }
-  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); testWeaponDump(); return 0; }
+  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); testWeaponDump(); testSurvivalRules(); return 0; }
   testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs(); testMapFixes();
-  testSceneAudit(); testWeaponDump();
+  testSceneAudit(); testWeaponDump(); testSurvivalRules();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

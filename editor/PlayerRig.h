@@ -39,13 +39,15 @@ public:
   bool swimming()const{ return swimming_; }
   void setHold(bool h){ hold_=h; }                     // frozen in place (no gravity, no input) while the scenery is still loading
   bool held()const{ return hold_; }
+  void setSprintLock(bool l){ sprintLock_=l; }           // out of stamina: no running (walk speed only)
+  float sprintThreshold()const{ return .85f*speedScale_*pc_.runSpeed; }   // m/s above which the player counts as sprinting
   void setSpeedScale(float s){ speedScale_=s; }          // HUD rules: hunger / focus change the walk + run speed
   ObjectId objectId()const{ return id_; }
   float speedNow()const;                               // horizontal m/s of the last physics step
 private:
   void step(float fixedDt); void updateSwim();
   float speedFor(float magnitude)const;
-  World* w_=nullptr; phys::ScenePhysics* sp_=nullptr; phys::CharacterController* cc_=nullptr; ObjectId id_=0; int preStep_=0; float speedScale_=1.f;
+  World* w_=nullptr; phys::ScenePhysics* sp_=nullptr; phys::CharacterController* cc_=nullptr; ObjectId id_=0; int preStep_=0; float speedScale_=1.f; bool sprintLock_=false;
   float footOff_=0;                                    // height of the object's origin above the model's lowest point (autoFit): the capsule's feet are the MODEL bottom
   PlayerC pc_; PlayerCameraMode mode_=PlayerCameraMode::Third; float height_=1.8f, radius_=.3f;
   float mx_=0, my_=0, heading_=0, camYaw_=0, camPitch_=-.3f, camOffset_=0, distance_=4.f; const water::WaterSystem* water_=nullptr; bool swimming_=false; float swimTilt_=0.f, surfaceY_=0.f; bool jumpReq_=false, hold_=false; Vec3 wish_{}; Vec3 start_{};   // start_: where Play began (void failsafe returns here)

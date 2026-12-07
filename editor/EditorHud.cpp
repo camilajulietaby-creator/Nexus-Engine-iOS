@@ -27,11 +27,13 @@ int Editor::hudExpNext()const{ return (int)(100.0*std::pow((double)hud_.level,1.
 void Editor::hudTick(float dt){
   HudStats& h=hud_; if(dt<=0.f) return; h.hpMax=100.f+10.f*(h.level-1)+15.f*h.focus[0]; h.hp=std::min(h.hp,h.hpMax);
   h.combatT+=dt; const bool fighting=h.combatT<8.f;
-  h.sprint=rig_&&rig_->active()&&rig_->speedNow()>5.5f;
+  h.sprint=rig_&&rig_->active()&&rig_->speedNow()>rig_->sprintThreshold();
   h.safe=false; if(rig_&&rig_->active()){ const Vec3 p=rig_->feet(); for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||o->name.find("zona segura")==std::string::npos) continue; const Vec3 q=w_.worldTransform(id).position; const float dx=q.x-p.x, dz=q.z-p.z; if(dx*dx+dz*dz<22.f*22.f){ h.safe=true; break; } } }
   if(h.faction=="ghoul"){ float d=100.f/720.f; if(h.sprint) d*=1.5f; if(fighting) d*=2.f; if(h.safe) d*=.25f; h.hunger=std::max(0.f,h.hunger-d*dt); }
   const float sreg=(h.faction!="ghoul"||h.hunger>30.f)?18.f:(h.hunger>10.f?12.6f:0.f);
   if(h.sprint) h.stamina=std::max(0.f,h.stamina-12.f*dt); else if(!guardHeld_) h.stamina=std::min(h.staminaMax,h.stamina+sreg*dt);
+  if(h.stamina<=.5f) sprintLock_=true; else if(h.stamina>=20.f) sprintLock_=false;                  // exhausted: walk until 20 stamina is back
+  if(rig_&&rig_->active()){ rig_->setSpeedScale(hudSpeedMult()); rig_->setSprintLock(sprintLock_); }   // hunger and the speed focus points used to have NO effect on the real speed
   const bool starving=h.faction=="ghoul"&&h.hunger<10.f;
   if(starving){ if(h.hp>h.hpMax*.1f) h.hp=std::max(h.hpMax*.1f,h.hp-h.hpMax*.004f*dt); }
   else if(h.hp<h.hpMax&&(h.faction!="ghoul"||h.hunger>=30.f)) h.hp=std::min(h.hpMax,h.hp+h.hpMax*(h.safe?.02f:.005f)*dt);

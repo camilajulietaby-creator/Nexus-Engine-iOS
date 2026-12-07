@@ -109,6 +109,19 @@ class Mesh:
     def quad(s, key, pts, uvs, joint):
         Pm = s.prims[key]; p = np.array(pts, np.float32); n = np.cross(p[1]-p[0], p[3]-p[0]); n /= max(np.linalg.norm(n), 1e-9); b = len(Pm['p'])
         Pm['p'] += [list(x) for x in p]; Pm['n'] += [list(n)]*4; Pm['uv'] += [list(u) for u in uvs]; Pm['j'] += [joint]*4; Pm['i'] += [b, b+1, b+2, b, b+2, b+3]
+def add_scanned_hair(m, path, scale=.33, bottom_y=.55, up=.15, back=-.02):
+    """Meshy hair (decimated by tools/models/glb_optimize.py) rigidly skinned to the Head joint. Source is ~1.3 m wide, so it is scaled down to a head-sized cap:
+       its rim (y = bottom_y) lands `up` above the Head joint, centred on the head; the fringe points +z (the face side)."""
+    d = open(path, 'rb').read(); l = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20+l]); bn = d[20+l+8:]
+    def acc(i):
+        a = j['accessors'][i]; bv = j['bufferViews'][a['bufferView']]; nc = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[a['type']]; dt = {5126: np.float32, 5125: np.uint32}[a['componentType']]
+        return np.frombuffer(bn, dt, a['count']*nc, bv.get('byteOffset', 0)).reshape(a['count'], nc)
+    pr = j['meshes'][0]['primitives'][0]; pos = acc(pr['attributes']['POSITION']).astype(np.float64); nor = acc(pr['attributes']['NORMAL']); uv = acc(pr['attributes']['TEXCOORD_0']); idx = acc(pr['indices'])[:, 0]
+    bv = j['bufferViews'][j['images'][0]['bufferView']]; tex = bn[bv.get('byteOffset', 0):][:bv['byteLength']]
+    head = P('Head'); pos = (pos-np.array([0, bottom_y, 0]))*scale+np.array([0, up, back])+head
+    m.mat('hairmesh', (1, 1, 1), 'hairmesh.jpg'); m.png['hairmesh.jpg'] = tex; Pm = m.prims['hairmesh']; b = len(Pm['p'])
+    Pm['p'] += pos.tolist(); Pm['n'] += nor.tolist(); Pm['uv'] += [[u, 1-v] for u, v in uv]; Pm['j'] += [JIDX['Head']]*len(pos); Pm['i'] += (idx+b).tolist()   # uv.y is flipped again when written
+
 def obox(m, center, yax, size, joint, mats, zhint=(0, 0, 1), uv=None):
     """oriented box: local y along `yax`; size (sx, sy, sz); mats = dict face->key for faces '+z','-z','+x','-x','+y','-y' (default 'skin')"""
     y = np.array(yax, float); y /= np.linalg.norm(y); z = np.array(zhint, float); x = np.cross(y, z)
@@ -140,8 +153,9 @@ def build(var):
     hs = .32; hc = head+np.array([0, .125, 0]); obox(m, hc, (0, 1, 0), (hs, hs, hs), JIDX['Head'], {'*': 'skin'})
     f = hs*.5+.0015; fs = hs*.5*.98; m.quad('face', [(hc[0]-fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]-fs, hc[2]+f), (hc[0]+fs, hc[1]+fs, hc[2]+f), (hc[0]-fs, hc[1]+fs, hc[2]+f)], [(0, 0), (1, 0), (1, 1), (0, 1)], JIDX['Head'])
     hh = var.get('hair_style', 'short'); H = JIDX['Head']; hz = hc[2]; X = lambda dx, dy, dz: hc+np.array([dx, dy, dz])
-    obox(m, X(0, hs/2+.02, -.01), (0, 1, 0), (hs+.03, .075, hs+.04), H, {'*': 'hair'})                       # cap
-    obox(m, X(0, .03, -hs/2-.012), (0, 1, 0), (hs+.03, hs*.8, .035), H, {'*': 'hair'})                         # back of the head
+    if hh == 'scanned': add_scanned_hair(m, HERE+os.sep+'hair'+os.sep+'hair_meshy_20k.glb')
+    else: obox(m, X(0, hs/2+.02, -.01), (0, 1, 0), (hs+.03, .075, hs+.04), H, {'*': 'hair'})                       # cap
+    if hh != 'scanned': obox(m, X(0, .03, -hs/2-.012), (0, 1, 0), (hs+.03, hs*.8, .035), H, {'*': 'hair'})                         # back of the head
     if hh == 'long': obox(m, X(0, -.1, -hs/2-.02), (0, 1, 0), (hs+.04, hs*1.3, .045), H, {'*': 'hair'})
     if hh == 'tuft': obox(m, X(.03, hs/2+.09, .02), (0, 1, 0), (.1, .1, .1), H, {'*': 'hair'})
     if hh == 'long_fringe':                                                                                     # the player's look: long black hair, curtains, fringe over one eye
@@ -173,9 +187,9 @@ def write(m, path):
         if not m.prims[key]['i']: continue
         pbr = {'baseColorFactor': list(color)+[1.0], 'metallicFactor': 0.0, 'roughnessFactor': .85}
         if tex:
-            if tex not in texid: images.append({'bufferView': add(m.png[tex]), 'mimeType': 'image/png', 'name': tex}); textures.append({'source': len(images)-1, 'sampler': 0}); texid[tex] = len(textures)-1
+            if tex not in texid: images.append({'bufferView': add(m.png[tex]), 'mimeType': 'image/jpeg' if m.png[tex][:2] == b'\xff\xd8' else 'image/png', 'name': tex}); textures.append({'source': len(images)-1, 'sampler': 0}); texid[tex] = len(textures)-1
             pbr['baseColorTexture'] = {'index': texid[tex]}
-        materials.append({'name': key, 'pbrMetallicRoughness': pbr, 'doubleSided': False})
+        materials.append({'name': key, 'pbrMetallicRoughness': pbr, 'doubleSided': key == 'hairmesh'})
         Pm = m.prims[key]; pos = np.array(Pm['p'], np.float32); nor = np.array(Pm['n'], np.float32); uv = np.array(Pm['uv'], np.float32); uv[:, 1] = 1-uv[:, 1]
         jn = np.zeros((len(pos), 4), np.uint16); jn[:, 0] = np.array(Pm['j'], np.uint16); wt = np.zeros((len(pos), 4), np.float32); wt[:, 0] = 1.0
         prims.append({'attributes': {'POSITION': acc(pos, 5126, 'VEC3', 34962, True), 'NORMAL': acc(nor, 5126, 'VEC3', 34962), 'TEXCOORD_0': acc(uv, 5126, 'VEC2', 34962), 'JOINTS_0': acc(jn, 5123, 'VEC4', 34962), 'WEIGHTS_0': acc(wt, 5126, 'VEC4', 34962)},
@@ -193,7 +207,7 @@ def write(m, path):
 
 C = lambda r, g, b: (r/255, g/255, b/255)
 VARS = {
- 'Block_Ghoul': dict(skin=C(236, 222, 190), shirt=C(22, 22, 26), sleeve=C(22, 22, 26), pants=C(16, 16, 20), shoes=C(20, 20, 24), hair=C(18, 16, 20), face='face1_ghoul.jpg', torso='player', hair_style='long_fringe', forearm='skin'),
+ 'Block_Ghoul': dict(skin=C(236, 222, 190), shirt=C(22, 22, 26), sleeve=C(22, 22, 26), pants=C(16, 16, 20), shoes=C(20, 20, 24), hair=C(18, 16, 20), face='face1_ghoul.jpg', torso='player', hair_style='scanned', forearm='skin'),
  'Block_CCG': dict(skin=C(235, 200, 170), shirt=C(26, 30, 44), sleeve=C(26, 30, 44), pants=C(26, 30, 44), shoes=C(14, 14, 16), hair=C(20, 18, 22), face='face2_ccg.jpg', torso='ccg', hair_style='short'),
  'Block_Civil': dict(skin=C(245, 210, 180), shirt=C(52, 110, 190), sleeve=C(52, 110, 190), pants=C(190, 170, 130), shoes=C(70, 50, 40), hair=C(90, 55, 30), face='face3_civil.jpg', torso='civil', hair_style='short', forearm='skin'),
  'Block_Civil2': dict(skin=C(210, 160, 125), shirt=C(200, 70, 80), sleeve=C(200, 70, 80), pants=C(60, 60, 80), shoes=C(240, 240, 240), hair=C(30, 20, 18), face='face4_civil2.jpg', torso='civil', hair_style='long', forearm='skin'),

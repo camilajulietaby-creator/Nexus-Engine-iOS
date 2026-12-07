@@ -123,3 +123,8 @@ Test `testAnteikuStairs` places the hero in the Ghoul Ward Anteiku block and dri
 - The upper floor had no light: one added (block now has the maximum 10 lights).
 - Checks now in the test: front door -> inside, stairs -> upper floor (4.7 m), back-room door reachable, upper floor walkable.
 - Not checked on device: visuals of the interior, stair feel with the real run/walk animations, tables blocking the straight path from the door (a table stands 2.5 m inside it).
+
+## Pelo de Meshy/Rodin en el héroe (2026-12-07)
+- Fuente: pelo "flequillo + rodete" generado en Hyper3D Rodin (1.000.000 triángulos, 1,3 m de ancho). `tools/models/glb_optimize.py` lo bajó a ~19.000 triángulos y textura 1024 (guardado en `tools/char/hair/hair_meshy_20k.glb`, <1 MB).
+- `gen_blocky.py`: `hair_style='scanned'` (héroe) escala el pelo a ~0,33, apoya el borde 0,15 m sobre el hueso Head y lo skinea rígido al joint Head (se mueve con la cabeza, sin código de motor). Los pelos de bloque quedan para CCG/civiles.
+- Sin verificar en el iPhone: ubicación/tamaño (parámetros `scale`, `up`, `back` en `add_scanned_hair`), color (la textura trae brillos horneados), doble cara para mechones finos.

@@ -930,11 +930,21 @@ static void testSceneAudit(){
     ObjectId inv=0, civ=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(!inv&&q->name.rfind("Enemigo",0)==0) inv=i; if(!civ&&q->name.rfind("Civil",0)==0) civ=i; }
     CHECK(inv!=0&&civ!=0); g.stop();
     auto put=[&](ObjectId o,Vec3 p){ Transform t=gw.local(o); t.position=p; gw.setLocal(o,t); };
-    put(hero,{wh.x+8.f,.4f,wh.z+30.f}); put(inv,{wh.x+8.f,.06f,wh.z+41.f}); put(civ,{3.f,.06f,112.5f});
+    // the warehouse front wall is at z 30.7..31.0 (solid at x 10.5; the roller door is x 13..20)
+    put(hero,{wh.x+10.5f,.4f,wh.z+24.f}); put(inv,{wh.x+10.5f,.06f,wh.z+36.f}); put(civ,{3.f,.06f,112.5f});
     CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60);
-    put(hero,{wh.x+8.f,.4f,wh.z+30.f}); put(civ,{3.f,.06f,112.5f}); put(inv,{wh.x+8.f,.06f,wh.z+41.f});
-    for(int i=0;i<90;i++) g.frame(1.f/60);
-    const Vec3 ip=gw.worldTransform(inv).position; std::printf("  investigator behind the warehouse wall: z %.2f (wall at about z+35.9)\n",ip.z-wh.z); CHECK(ip.z-wh.z>36.f);
+    put(hero,{wh.x+10.5f,.4f,wh.z+24.f}); put(civ,{3.f,.06f,112.5f}); put(inv,{wh.x+10.5f,.06f,wh.z+36.f});
+    for(int i=0;i<150;i++) g.frame(1.f/60);
+    const Vec3 ip=gw.worldTransform(inv).position; std::printf("  investigator outside the warehouse wall: z %.2f (wall z 31.0)\n",ip.z-wh.z); CHECK(ip.z-wh.z>30.9f);
+    { // attacks do not go through walls
+      g.stop(); put(hero,{wh.x+10.5f,.4f,wh.z+32.4f}); put(inv,{wh.x+10.5f,.06f,wh.z+29.2f}); CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60);
+      if(!g.hudStats().drawn) g.perform("weapon.equip",J("{}")); for(int i=0;i<60;i++){ g.playerMove(0,-1); g.frame(1.f/60); } g.playerMove(0,0); g.frame(1.f/60);
+      std::printf("  hero (%.1f,%.1f) heading %.2f, foe z %.1f\n",g.playerFeet().x-wh.x,g.playerFeet().z-wh.z,g.playerHeading(),gw.worldTransform(inv).position.z-wh.z);
+      const bool throughWall=g.perform("combat.attack",J("{}"))["hit"].asBool(); std::printf("  whip through the wall: %s\n",throughWall?"HIT (bug)":"no hit");
+      CHECK(!throughWall);
+      g.stop(); put(hero,{wh.x+10.5f,.4f,wh.z+28.f}); put(inv,{wh.x+10.5f,.06f,wh.z+25.f}); CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60);
+      if(!g.hudStats().drawn) g.perform("weapon.equip",J("{}")); for(int i=0;i<30;i++){ g.playerMove(0,-1); g.frame(1.f/60); } g.playerMove(0,0); g.frame(1.f/60); put(inv,{g.playerFeet().x,.06f,g.playerFeet().z-3.f});
+      const bool open=g.perform("combat.attack",J("{}"))["hit"].asBool(); std::printf("  whip with a clear line: %s\n",open?"hit":"MISS (bug)"); CHECK(open); }
     g.stop(); put(hero,{4.5f,.4f,112.5f}); put(civ,{3.f,.06f,112.5f}); CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60); put(civ,{3.f,.06f,112.5f}); for(int i=0;i<300;i++) g.frame(1.f/60);
     const Vec3 cp=gw.worldTransform(civ).position; std::printf("  civilian fleeing towards the map edge: x %.2f\n",cp.x); CHECK(cp.x>=.4f);
   }

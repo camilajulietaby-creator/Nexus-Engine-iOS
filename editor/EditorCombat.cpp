@@ -98,14 +98,19 @@ void Editor::combatStart(){
     Foe f; f.id=id; f.civilian=civ; f.hpMax=f.hp=civ?25.f:40.f; foes_.push_back(f); }
   if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
 
+bool Editor::lineOfSight(const Vec3& a,const Vec3& b,ObjectId ia,ObjectId ib){
+  if(!sim_) return true; const Vec3 d{b.x-a.x,0.f,b.z-a.z}; const float l=length(d); if(l<1e-3f) return true; const Vec3 u=d*(1.f/l);
+  for(float hgt:{.5f,1.1f}){ phys::SceneRayHit hh; if(sim_->raycast(Ray{Vec3{a.x,a.y+hgt,a.z},u},l,hh,0xFFFFFFFFu,ia)&&hh.object!=ib&&hh.object!=ia&&hh.object!=0){ const Object* ho=w_.find(hh.object); if(ho&&(ho->name.rfind("Enemigo",0)==0||ho->name.rfind("Civil",0)==0||ho->player.has_value()||(rig_&&hh.object==rig_->objectId()))) continue; return false; } }
+  return true; }
+
 // one attack: hits up to maxTargets foes inside reach and the cone, nearest first. `burst` = special: all around, x3 damage, uses the whole essence gauge.
 static Json strike(Editor& ed,std::vector<Editor::Foe>& foes,World& w,Editor::HudStats& h,const WeaponDef& wd,int stage,bool burst,const Vec3& p,float heading,float dmgMult,float* outDmg,bool* anyKilled,float arcOverride=-1.f,int maxOverride=0){
   const float reach=wd.baseReach*kStageReach[stage-1]*(burst?1.4f:1.f), cosA=std::cos((arcOverride>=0.f?arcOverride:wd.halfArcDeg)*kPi/180.f); const Vec3 fw=fwd(heading);
-  std::vector<std::pair<float,Editor::Foe*>> cand; for(auto& f:foes){ if(f.dead) continue; const Vec3 q=w.worldTransform(f.id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=length(d); if(l>reach||l<1e-4f) continue; if(!burst&&dot(d*(1.f/l),fw)<cosA) continue; cand.push_back({l,&f}); }
+  std::vector<std::pair<float,Editor::Foe*>> cand; for(auto& f:foes){ if(f.dead) continue; const Vec3 q=w.worldTransform(f.id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=length(d); if(l>reach||l<1e-4f) continue; if(!ed.lineOfSight(p,q,0,f.id)) continue; if(!burst&&dot(d*(1.f/l),fw)<cosA) continue; cand.push_back({l,&f}); }
   std::sort(cand.begin(),cand.end(),[](auto& a,auto& b){ return a.first<b.first; }); const int maxT=burst?6:(maxOverride>0?maxOverride:wd.maxTargets); int hits=0; float total=0.f;
   for(auto& c:cand){ if(hits>=maxT) break; Editor::Foe* f=c.second; const float dmg=wd.dmg*kStageDmg[stage-1]*dmgMult*(burst?3.f:1.f); f->hp-=dmg; total+=dmg; hits++;
     if(auto* an=ed.animationSystem().animator(f->id)) an->setTrigger("Hit");
-    const Vec3 q=w.worldTransform(f->id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=std::max(length(d),1e-3f); Transform t=w.local(f->id); t.position=t.position+d*((burst?1.2f:.4f)/l); w.setLocal(f->id,t);
+    const Vec3 q=w.worldTransform(f->id).position; Vec3 d{q.x-p.x,0.f,q.z-p.z}; const float l=std::max(length(d),1e-3f); { const Vec3 kb=d*((burst?1.2f:.4f)/l); if(ed.lineOfSight(q,q+kb*1.3f,f->id,0)){ Transform t=w.local(f->id); t.position=t.position+kb; w.setLocal(f->id,t); } }
     if(!burst) h.essence=std::min(100.f,h.essence+4.f);
     if(f->hp<=0.f){ f->hp=0.f; f->dead=true; *anyKilled=true; if(auto* an=ed.animationSystem().animator(f->id)) an->setTrigger("Death");
       ed.hudAddExp(f->civilian?10.f:30.f); { static const int kYen[2]={6500,9000}; h.yen+=kYen[(unsigned)(h.kills*5+(int)f->id)%2]; } if(!f->civilian){ static const int kDrop[3]={500,800,1400}; h.rc+=kDrop[(unsigned)(h.kills*7+(int)f->id)%3]; } h.kills++; /* every NPC drops 6500 or 9000 yen; ghouls / investigators also drop RC */ if(f->civilian) h.rep-=2; else if(h.faction=="ghoul") h.rep+=1; } }

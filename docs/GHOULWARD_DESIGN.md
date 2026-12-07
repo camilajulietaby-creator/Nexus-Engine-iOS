@@ -149,4 +149,4 @@ Método: `tools/city/analysis/` (vox.py voxeliza las 40 manzanas a 0,25 m × 0,1
 ## Análisis 6 (2026-12-07)
 - Voxelización regenerada con los bloques actuales: 0 trampas; alcanzabilidad con salto (≤1,2 m) idéntica a la de caminar → no hay atajos a techos; lo único elevado >2,5 m accesible es el piso alto de Anteiku (514 m²).
 - **Bug de IA corregido:** investigadores y civiles se movían en línea recta atravesando paredes y los civiles huían fuera del mapa. Ahora el paso se valida con rayos (rodilla/pecho/cabeza), se desliza por la pared y se limita al rectángulo de la ciudad (`stepAround` en EditorCombat.cpp). Tests en `testSceneAudit`.
-- Pendiente conocido: el retroceso por golpe (0,4 m / 1,2 m del especial) no comprueba paredes.
+- Análisis 7: los golpes ya no atraviesan paredes (`Editor::lineOfSight`, rayos a 0,5 y 1,1 m) y el retroceso por golpe no empuja al enemigo a través de una pared. Probado contra la pared del depósito (con línea libre sí pega).

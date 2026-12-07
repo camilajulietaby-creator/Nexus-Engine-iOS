@@ -154,6 +154,7 @@ public:
   struct Foe { ObjectId id=0; float hp=40.f, hpMax=40.f, atkCd=0.f; bool dead=false, civilian=false, eaten=false; };
   ObjectId spawnFoe(bool civilian,const Vec3& pos,std::string* err=nullptr);
   Json combatAbility(int slot); float abilityCd(int i)const{ return i>=0&&i<5?abCd_[i]:0.f; }   // slots 1..5: fuerte, barrida, furia, esquiva, bloqueo
+  bool lineOfSight(const Vec3& from,const Vec3& to,ObjectId ignoreA=0,ObjectId ignoreB=0);   // false when solid geometry lies between the two points (chest height)
   Json combatAttack(); Json combatEat(); void combatTick(float dt); void combatStart(); Json combatJson();
   // weapons: ghoul kagune (latigo, garras, escudo, puas) / investigator gear (hoja, lanza, pistola, martillo). Stage 1/2 = Ken1 (base, free) / Ken2 (30000 RC). Gauge 100 = special burst.
   std::string weaponsLabel()const; int weaponStage()const;

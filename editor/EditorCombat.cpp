@@ -99,8 +99,8 @@ void Editor::combatStart(){
   if(const WeaponDef* w=current(hud_)){ hud_.weapon=w->id; hud_.ammo=w->ammo; } }
 
 Vec3 Editor::strikeOrigin(const std::string& fx,const Vec3& feet,float heading){
-  if(hud_.faction!="ghoul"||kagT_<.5f||(fx!="whip"&&fx!="claws"&&fx!="spikes")) return feet;                // (the shield stays on the chest)
-  const Quat rq=Quat::fromAxisAngle({0,1,0},heading); const Vec3 off=fx=="whip"?Vec3{.30f,.45f,0.f}:fx=="spikes"?Vec3{.0f,.5f,0.f}:Vec3{0.f,.1f,0.f};   // whip: over the right shoulder
+  if(hud_.faction!="ghoul"||kagT_<.5f||(fx!="whip"&&fx!="claws"&&fx!="spikes"&&fx!="shield")) return feet;
+  const Quat rq=Quat::fromAxisAngle({0,1,0},heading); const Vec3 off=fx=="whip"?Vec3{.30f,.45f,0.f}:fx=="spikes"?Vec3{.0f,.5f,0.f}:fx=="shield"?Vec3{0.f,.2f,0.f}:Vec3{0.f,.1f,0.f};   // whip: over the right shoulder
   const Vec3 o=kagRoot_+rq.rotate(off); return Vec3{o.x,o.y-1.f,o.z}; }                                      // showFx adds 1 m of height
 void Editor::kagFlare(){ if(hud_.faction!="ghoul") return; kagFlareT_=.5f;
   for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; const Object* ko=w_.find(it->second); if(!ko||!ko->visible) continue; if(auto* an=animationSystem().animator(it->second)){ anim::PlayOptions po; po.fade=.08f; po.loop=anim::PlayLoop::Once; an->play("Flare",po); } } }
@@ -161,11 +161,12 @@ void Editor::combatTick(float dt){
   if(attackCd_>0.f) attackCd_-=dt; if(guardT_>0.f) guardT_-=dt; if(dodgeT_>0.f) dodgeT_-=dt; if(hud_.furyT>0.f) hud_.furyT-=dt; if(drawT_>0.f) drawT_-=dt; if(auraT_>0.f) auraT_-=dt; for(float& c:abCd_) if(c>0.f) c=std::max(0.f,c-dt); if(fxT_>0.f){ fxT_-=dt; if(fxT_<=0.f&&fxShown_){ if(Object* o=w_.find(fxShown_)) o->visible=false; w_.touch(); fxShown_=0; } } if(!rig_||!rig_->active()) return; rig_->setSpeedScale(hudSpeedMult());
   const Vec3 p=rig_->feet();
   if(kagFlareT_>0.f){ kagFlareT_-=dt; if(kagFlareT_<=0.f) for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it!=fxIds_.end()) if(auto* an=animationSystem().animator(it->second)) an->stopDirect(); } }
+  if(hud_.faction=="ghoul"&&guardT_>0.f) kagBall_=std::min(1.f,kagBall_+dt*8.f); else kagBall_=std::max(0.f,kagBall_-dt*4.f);   // guarding: the kagune bunches into a small bundle on the back
   if(hud_.faction=="ghoul"&&hud_.drawn) kagT_=std::min(1.f,kagT_+dt*3.f); else kagT_=std::max(0.f,kagT_-dt*4.f);   // the kagune grows out of the lower back / retracts into it
   for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; Object* ko=w_.find(it->second); if(!ko) continue; const bool want=hud_.faction=="ghoul"&&hud_.form==(k[3]-'0')&&kagT_>0.001f;
     if(want){ Transform kt; const float hd=rig_->heading(); const Quat rq=Quat::fromAxisAngle({0,1,0},hd); Vec3 base{p.x,p.y+.95f,p.z}; Mat4 hm; Vec3 ht,hs; Quat hr;
       if(animationSystem().boneWorld(rig_->objectId(),"mixamorig:Hips",hm)&&decomposeTRS(hm,ht,hr,hs)) base=ht;                       /* plugged into the lower back: hips bone, pushed behind and slightly up */
-      kt.position=base+rq.rotate({0.f,.10f,.17f}); kagRoot_=kt.position;   /* the kagune frame's +z is BEHIND the player (tentacles sweep back); it used to be -.16, i.e. 16 cm in FRONT of the hips, poking out of the belly */ kt.rotation=rq; kt.scale={kagT_,kagT_,kagT_}; w_.setLocal(it->second,kt); }
+      kt.position=base+rq.rotate({0.f,.10f,.17f}); kagRoot_=kt.position;   /* the kagune frame's +z is BEHIND the player (tentacles sweep back); it used to be -.16, i.e. 16 cm in FRONT of the hips, poking out of the belly */ kt.rotation=rq; { const float b=kagBall_*kagBall_*(3.f-2.f*kagBall_); const float sx=1.f+(.12f-1.f)*b, sy=1.f+(.15f-1.f)*b, sz=1.f+(.06f-1.f)*b; kt.scale={kagT_*sx,kagT_*sy,kagT_*sz}; }   /* bundle: about 0.23 m wide (body width), 0.4 m tall, 0.1 m deep behind the back: it neither crosses the body nor sticks out of its silhouette */ w_.setLocal(it->second,kt); }
     if(ko->visible!=want){ ko->visible=want; w_.touch(); } }
   if(caseId_){ Object* co=w_.find(caseId_); if(co){ const bool wantC=hud_.faction=="investigator"; Mat4 lm; Vec3 centre{};
       if(wantC&&animationSystem().boneWorld(rig_->objectId(),"mixamorig:LeftHand",lm)){ Vec3 t,s; Quat r; if(decomposeTRS(lm,t,r,s)){ Transform ct; const Quat body=w_.worldTransform(rig_->objectId()).rotation; ct.rotation=body*Quat::fromAxisAngle({0,1,0},1.5707963f); ct.position=t+Vec3{0.f,-.02f,0.f}; w_.setLocal(caseId_,ct); centre=ct.position+Vec3{0.f,-.2f,0.f}; } }   // briefcase hangs from the left hand by gravity (it used to be glued to the hand bone, so it pointed up / forward whenever the arm swung)

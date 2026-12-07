@@ -169,3 +169,7 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 - Los efectos de ataque del Ghoul (látigo, garras, púas) ya no nacen en el pecho: `Editor::strikeOrigin` los saca de la raíz del kagune (espalda; el látigo por encima del hombro derecho). El escudo sigue en el pecho.
 - Al atacar, el kagune dibujado reproduce su clip `Flare` (0,5 s) y vuelve a `Sway` (`Editor::kagFlare`).
 - Test: el látigo arranca ≥0,1 m detrás de la cadera y por encima de ella, y el kagune está en `Flare`.
+
+## Guardia del kagune: bollito en la espalda (2026-12-07)
+- Al protegerse (`guardT_>0`: Koukaku al atacar, o el bloqueo) el kagune se encoge a un bulto en la espalda (escala 0,12 × 0,15 × 0,06 con suavizado): ≈0,45 m de ancho (el ancho del cuerpo), 0,39 de alto y 0,11 de fondo, a 0,17 m detrás de la cadera: no atraviesa el torso ni sobresale de la silueta. Al terminar la guardia vuelve a escala 1.
+- El efecto del escudo también sale de la espalda (`strikeOrigin`).

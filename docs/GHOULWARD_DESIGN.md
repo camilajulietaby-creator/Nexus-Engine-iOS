@@ -150,3 +150,10 @@ Método: `tools/city/analysis/` (vox.py voxeliza las 40 manzanas a 0,25 m × 0,1
 - Voxelización regenerada con los bloques actuales: 0 trampas; alcanzabilidad con salto (≤1,2 m) idéntica a la de caminar → no hay atajos a techos; lo único elevado >2,5 m accesible es el piso alto de Anteiku (514 m²).
 - **Bug de IA corregido:** investigadores y civiles se movían en línea recta atravesando paredes y los civiles huían fuera del mapa. Ahora el paso se valida con rayos (rodilla/pecho/cabeza), se desliza por la pared y se limita al rectángulo de la ciudad (`stepAround` en EditorCombat.cpp). Tests en `testSceneAudit`.
 - Análisis 7: los golpes ya no atraviesan paredes (`Editor::lineOfSight`, rayos a 0,5 y 1,1 m) y el retroceso por golpe no empuja al enemigo a través de una pared. Probado contra la pared del depósito (con línea libre sí pega).
+
+## Auditoría de personaje: CCG / Ghoul (2026-12-07)
+Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_WDUMP=1` imprime datos crudos).
+- **Personaje flotando 0,5 m:** si el modelo del héroe aún no estaba cargado al pulsar Play, `autoFit` veía la caja de 1 m por defecto (cápsula de 1 m, modelo 0,5 m sobre el suelo). `PlayerRig::start` ahora hace `sync()` + `waitIdle()` antes de medir.
+- **Quinque (CCG):** salía de la palma (eje Z de la mano de Mixamo) y cruzaba el cuerpo (a 3 cm del eje del cuerpo al caminar). Ahora va por el eje del agarre (lado del pulgar, inclinado 18° hacia los dedos), a ≥0,34 m del cuerpo y a la derecha.
+- **Kagune (Ghoul):** el origen estaba 16 cm DELANTE de la cadera (signo invertido) y asomaba por el vientre. Ahora nace 17–25 cm detrás (zona lumbar).
+- **Deformidad:** el personaje es de bloques rígidos (1 hueso por vértice, sin estiramientos: 0 triángulos deformados). Al moverse se abren huecos de hasta 8 cm en codos/rodillas; es propio del estilo bloque, no se tocó. Pendiente en dispositivo: ver el resultado visual.

@@ -13,6 +13,7 @@ bool PlayerRig::start(World& w,phys::ScenePhysics& sp,std::string* err){
   for(ObjectId id:w.allIds()){ const Object* o=w.find(id); if(o&&o->player&&w.effectiveVisible(id)){ id_=id; break; } }
   if(!id_){ if(err) *err="no object with a Player component"; return false; }
   { const Object& o=*w.find(id_); pc_=*o.player; if(o.collider) w.removeComponent(id_,"Collider"); if(o.rigidbody) w.removeComponent(id_,"Rigidbody"); }
+  w.sync(); w.assets().waitIdle(std::chrono::milliseconds(5000));                    // the hero model must be loaded to know its bounds: otherwise autoFit saw the 1 m placeholder box (capsule 1 m tall, character floating 0.5 m above the ground)
   w.refreshTransforms(); Transform wt=w.worldTransform(id_);
   phys::CharacterDesc d;
   if(pc_.autoFit){ AABB b=w.localBounds(id_); const Vec3 sc{std::fabs(wt.scale.x),std::fabs(wt.scale.y),std::fabs(wt.scale.z)};

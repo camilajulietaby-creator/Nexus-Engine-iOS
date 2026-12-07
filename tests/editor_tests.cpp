@@ -950,9 +950,31 @@ static void testSceneAudit(){
   }
   g.stop();
 }
+static void testWeaponDump(){      // character audit: model on the ground, quinque in the hand pointing away from the body, kagune rooted behind the hips (NX_WDUMP=1 also prints raw bone data)
+  std::printf("editor: character audit (floating, quinque grip, kagune root)\n");
+  const bool raw=std::getenv("NX_WDUMP")!=nullptr;
+  for(int fac=0;fac<2;fac++){
+    Env G(fac?"ed_chaud_i":"ed_chaud_g"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
+    CHECK(g.perform("template.ghoulward",J("{}"))["ok"].asBool()); g.perform("hud.faction",J(fac?"{\"value\":\"investigator\"}":"{\"value\":\"ghoul\"}"));
+    ObjectId hero=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(q&&q->player.has_value()) hero=i; }
+    Transform t=gw.local(hero); t.position={202.5f,.3f,90.f}; gw.setLocal(hero,t); CHECK(g.play()); for(int i=0;i<60;i++) g.frame(1.f/60);
+    if(!g.hudStats().drawn) g.perform("weapon.equip",J("{}")); for(int i=0;i<90;i++) g.frame(1.f/60);
+    auto qrot=[](const Quat& q,Vec3 v){ Vec3 u{q.x,q.y,q.z}; Vec3 c1=cross(u,v)+v*q.w; return v+cross(u,c1)*2.f; };
+    auto check=[&](const char* tag){ const Vec3 f=g.playerFeet(); const float h=g.playerHeading(); const Vec3 fw{-std::sin(h),0.f,-std::cos(h)}, rt{std::cos(h),0.f,-std::sin(h)};
+      const Transform ho=gw.worldTransform(hero); CHECK(std::fabs(ho.position.y-f.y)<.1f);                      // the model stands on the capsule: no more floating .5 m
+      Mat4 hm; Vec3 hips{0,0,0},tt,ss; Quat rr; if(g.animationSystem().boneWorld(hero,"mixamorig:Hips",hm)){ decomposeTRS(hm,tt,rr,ss); hips=tt; } CHECK(hips.y>.5f);
+      if(raw){ const Object* ob=nullptr; (void)ob; std::printf("  [%s] %s feet y %.3f object y %.3f hips y %.3f\n",fac?"CCG":"ghoul",tag,f.y,ho.position.y,hips.y); }
+      for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q||!q->visible) continue; const Transform wt=gw.worldTransform(i);
+        if(fac&&q->name.rfind("Arma ",0)==0){ const Vec3 d=qrot(wt.rotation,{0,1,0}); float minD=1e9f; for(int k=3;k<12;k++){ const Vec3 pt=wt.position+d*(1.05f*k/11.f); minD=std::min(minD,std::hypot(pt.x-hips.x,pt.z-hips.z)); }
+          const Vec3 tip=wt.position+d*1.05f; const float side=dot(tip-hips,rt); if(raw) std::printf("    quinque blade: min dist to body axis %.2f, tip to the right %.2f\n",minD,side); CHECK(minD>.25f&&side>.2f); }       // used to cross the body (blade out of the palm)
+        if(!fac&&q->name.rfind("FX ken",0)==0){ const float behind=-dot(wt.position-hips,fw); if(raw) std::printf("    kagune root %.2f m behind the hips, %.2f above\n",behind,wt.position.y-hips.y); CHECK(behind>.08f&&behind<.3f); } } };
+    check("idle"); for(int i=0;i<45;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk45"); for(int i=0;i<15;i++){ g.playerMove(0,-1); g.frame(1.f/60); } check("walk60"); g.playerMove(0,0);
+    g.perform("combat.attack",J("{}")); for(int i=0;i<10;i++) g.frame(1.f/60); check("attack10"); g.stop(); }
+}
 int main(){
-  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); return 0; }
+  if(std::getenv("NX_WDUMP")){ testWeaponDump(); return 0; }
+  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); testWeaponDump(); return 0; }
   testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs(); testMapFixes();
-  testSceneAudit();
+  testSceneAudit(); testWeaponDump();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

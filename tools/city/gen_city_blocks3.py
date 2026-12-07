@@ -336,8 +336,10 @@ def build_q(seed):                                                  # Estadio de
     for k in range(n):
         d0, d1 = k*step, (k+1)*step; h = (k+1)*hs; xa, xb, za, zb = fx0-d1, fx1+d1, fz0-d1, fz1+d1; xa0, xb0, za0, zb0 = fx0-d0, fx1+d0, fz0-d0, fz1+d0
         sk = 'seat' if k % 2 else 'seat2'
-        box(g, 'stand', xa, y, za, xb, y+h, za0, M2, top=(sk, Z0)); box(g, 'stand', xa, y, zb0, xb, y+h, zb, M2, top=(sk, Z0))
-        box(g, 'stand', xa, y, za0, xa0, y+h, zb0, M2, top=(sk, Z0)); box(g, 'stand', xb0, y, za0, xb, y+h, zb0, M2, top=(sk, Z0))
+        for (ax0, ax1) in ((xa, 19.5), (25.5, xb)):                                                                                  # north / south stands, split by a 6 m aisle at each gate (the 0.6 m risers are not walkable from outside)
+            box(g, 'stand', ax0, y, za, ax1, y+h, za0, M2, top=(sk, Z0)); box(g, 'stand', ax0, y, zb0, ax1, y+h, zb, M2, top=(sk, Z0))
+        for (bz0, bz1) in ((za0, 19.5), (25.5, zb0)):                                                                                # west / east stands, same aisle
+            box(g, 'stand', xa, y, bz0, xa0, y+h, bz1, M2, top=(sk, Z0)); box(g, 'stand', xb0, y, bz0, xb, y+h, bz1, M2, top=(sk, Z0))
     ox0, ox1, oz0, oz1 = fx0-n*step-.4, fx1+n*step+.4, fz0-n*step-.4, fz1+n*step+.4; ht = 5.6; t = .4
     wall(g, 'stand', 'x', oz0, t, ox0, ox1, y, y+ht, [(20.0, 25.0, y, y+3.4)]); wall(g, 'stand', 'x', oz1-t, t, ox0, ox1, y, y+ht, [(20.0, 25.0, y, y+3.4)])      # north & south gates
     wall(g, 'stand', 'z', ox0, t, oz0, oz1, y, y+ht, [(20.0, 25.0, y, y+3.0)]); wall(g, 'stand', 'z', ox1-t, t, oz0, oz1, y, y+ht, [(20.0, 25.0, y, y+3.0)])

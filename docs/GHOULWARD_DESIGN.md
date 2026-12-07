@@ -128,3 +128,13 @@ Test `testAnteikuStairs` places the hero in the Ghoul Ward Anteiku block and dri
 - Fuente: pelo "flequillo + rodete" generado en Hyper3D Rodin (1.000.000 triángulos, 1,3 m de ancho). `tools/models/glb_optimize.py` lo bajó a ~19.000 triángulos y textura 1024 (guardado en `tools/char/hair/hair_meshy_20k.glb`, <1 MB).
 - `gen_blocky.py`: `hair_style='scanned'` (héroe) escala el pelo a ~0,33, apoya el borde 0,15 m sobre el hueso Head y lo skinea rígido al joint Head (se mueve con la cabeza, sin código de motor). Los pelos de bloque quedan para CCG/civiles.
 - Sin verificar en el iPhone: ubicación/tamaño (parámetros `scale`, `up`, `back` en `add_scanned_hair`), color (la textura trae brillos horneados), doble cara para mechones finos.
+
+## Análisis profundo del mapa (2026-12-07)
+Método: `tools/city/analysis/` (vox.py voxeliza las 40 manzanas a 0,25 m × 0,1 m, nav.py busca suelos con 1,9 m de altura libre y hace un BFS con escalón máx. .3 m desde el spawn) + sondas con el controlador real en `testMapFixes` (tests/editor_tests.cpp).
+- BUG grave: la valla de las vías (x=3 de cada manzana `s`) tenía el travesaño a 1,95 m: la cápsula de 1,8 m no pasaba y el mapa quedaba partido en dos (CCG al oeste / Ghoul al este). El análisis estático no lo vio (usaba 1,7 m de altura libre); lo encontró la sonda dinámica. Travesaño subido a 2,45 m.
+- BUG: la Arena de Duelo (`q`) era inalcanzable: gradas con escalones de 0,6 m (límite .35) y las puertas daban contra la grada más alta. Pasillos de 6 m en cada puerta.
+- BUG: la plataforma de la estación (0,95 m) no tenía escaleras: 4 escalones en cada extremo (los escalones necesitan `top=` en `box()`, si no solo hay laterales y no se camina).
+- BUG: el mapa no tenía borde (se podía caminar al vacío): 4 muros invisibles de 40 m ("Limite ...") en `buildGhoulWard`.
+- DATO: marcador "Torre de Radio" estaba sobre un patio industrial; la torre (`p`) está en (292,22). Marcador movido y "Patio Industrial" agregado.
+- Pendiente (diseño, no bug): "Quinx Machine" (67,202) cae en una torre sin interior; muchas manzanas son torres cerradas sin entrada (a,b,c,d,e,l,f); hay 5 manzanas de vías idénticas (`s`) y torres repetidas (l ×3, a/c/d ×3).
+- Pendiente: ~1 M de triángulos entre las 40 manzanas (landmarks Meshy 140k y 97k); revisar LOD/culling en el iPhone.

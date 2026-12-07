@@ -877,8 +877,35 @@ static void testWindSway(){
   vs.windStrength=0.f; for(int i=0;i<1800;i++) ed.simulate(1.f/60.f); Vec3 dc=w.local(a).rotation.rotate({0,-1,0}); CHECK(std::fabs(dc.x)<.12f);       // breeze only: small motion
   ed.stop(); Quat q=w.local(a).rotation; CHECK(near(q.x,rest.x)&&near(q.y,rest.y)&&near(q.z,rest.z)&&near(q.w,rest.w));                                     // Stop restores the rest pose
 }
+static void testMapFixes(){
+  std::printf("editor: map fixes (arena gates, platform steps, map edge)\n");
+  Env G("ed_mapfix"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
+  CHECK(g.perform("template.ghoulward",J("{}"))["ok"].asBool());
+  Vec3 arena{0,0,0}, track{0,0,0}; ObjectId hero=0; int walls=0; for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q) continue; if(q->name.rfind("City Block q ",0)==0) arena=gw.worldTransform(i).position; if(q->name.rfind("City Block s ",0)==0&&track.x==0) track=gw.worldTransform(i).position; if(q->player.has_value()) hero=i; if(q->name.rfind("Limite ",0)==0) walls++; }
+  CHECK(hero!=0); CHECK(walls==4);
+  auto probe=[&](const char* what,Vec3 org,float rx,float ry,float rz,float ix,float iy,float secs,float& ex,float& ey,float& ez){
+    g.stop(); Transform t=gw.local(hero); t.position={org.x+rx,org.y+ry,org.z+rz}; gw.setLocal(hero,t);
+    CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60);
+    for(int i=0;i<(int)(60*secs);i++){ g.playerMove(ix,iy); g.frame(1.f/60); if(std::getenv("NX_TRACE")&&i%12==0){ Vec3 q=g.playerFeet(); std::printf("    t=%.2f (%.2f, %.2f, %.2f)\n",i/60.f,q.x-org.x,q.y,q.z-org.z); } } Vec3 f=g.playerFeet(); g.playerMove(0,0); ex=f.x-org.x; ey=f.y; ez=f.z-org.z;
+    std::printf("  %-34s start (%.1f, %.2f, %.1f) -> end (%.1f, y %.2f, %.1f)\n",what,rx,ry,rz,ex,ey,ez); };
+  float ex,ey,ez;
+  probe("arena north gate -> pitch",arena,22.5f,.3f,2.5f,0,1,6,ex,ey,ez); CHECK(ez>16.f);                       // walks through the gate and the aisle onto the pitch
+  probe("arena west gate -> pitch",arena,2.5f,.3f,22.5f,-1,0,6,ex,ey,ez); CHECK(ex>16.f);
+  probe("platform steps (35.8, 44.6 -> -z)",track,35.8f,.3f,44.6f,0,-1,3,ex,ey,ez); CHECK(ey>.8f);               // the 0.95 m platform can be climbed
+  probe("cross the tracks at the car gap",track,1.5f,.3f,22.5f,-1,0,11,ex,ey,ez); CHECK(ex>32.f);                  // west -> east between the two train cars (the only way between the factions)
+  probe("cross the tracks past the platform",track,1.5f,.3f,44.3f,-1,0,16,ex,ey,ez); CHECK(ex>41.f);
+  { auto walkTo=[&](const char* what,float sx,float sz,float tx,float tz,float maxSecs){                                     // real controller, steering along the street to the goal
+      g.stop(); Transform t=gw.local(hero); t.position={sx,.3f,sz}; gw.setLocal(hero,t); CHECK(g.play()); for(int i=0;i<30;i++) g.frame(1.f/60);
+      float secs=0; bool got=false; for(int i=0;i<(int)(60*maxSecs);i++){ Vec3 f=g.playerFeet(); const float dx=tx-f.x, dz=tz-f.z, d=std::sqrt(dx*dx+dz*dz); if(d<2.5f){ got=true; break; } g.playerMove(-dx/d,dz/d); g.frame(1.f/60); secs=i/60.f; }
+      g.playerMove(0,0); Vec3 f=g.playerFeet(); std::printf("  walk %-30s (%.0f,%.0f) -> (%.0f,%.0f): %s after %.1f s, ended at (%.1f, %.2f, %.1f)\n",what,sx,sz,tx,tz,got?"ARRIVED":"STUCK",secs,f.x,f.y,f.z); CHECK(got); };
+    walkTo("ghoul spawn -> CCG street",202.5f,91.f,90.f,91.f,60.f);                                       // across the whole ward and the tracks
+    walkTo("CCG street -> lab corner",90.f,90.f,90.f,157.5f,40.f);
+    walkTo("ghoul spawn -> east edge street",202.5f,90.f,337.5f,90.f,60.f); }
+  { Vec3 o{0,0,0}; probe("map edge west (x 6 -> -x)",o,6.f,.3f,112.5f,1,0,5,ex,ey,ez); CHECK(ex>-.5f&&ey>-1.f); }   // the invisible wall stops the player at the edge
+  g.stop();
+}
 int main(){
-  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); return 0; }
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs();
+  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); return 0; }
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs(); testMapFixes();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

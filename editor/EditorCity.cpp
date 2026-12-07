@@ -40,9 +40,11 @@ bool Editor::buildGhoulWard(std::string* err){
   struct M{ const char* name; float x,z; }; static const M marks[]={
     {"CCG HeadQuarters",112.5f,22.5f},{"Laboratorio CCG",112.5f,157.5f},{"Tienda de Quinques",67.5f,157.5f},{"Quinx Machine",67.5f,202.5f},{"Spawn CCG",67.5f,112.5f},
     {"Anteiku - Cafe refugio (zona segura)",202.5f,67.5f},{"Heart Exchange",202.5f,112.5f},{"Mercado negro",247.5f,112.5f},{"Arena de Duelo",292.5f,112.5f},
-    {"Construction Site",247.5f,22.5f},{"Garaje - Jefe",247.5f,202.5f},{"Estacion de servicio",202.5f,157.5f},{"Torre de Radio",292.5f,202.5f},{"Mister's Warehouse",202.5f,22.5f},
-    {"Cirujano Kakuhou",337.5f,202.5f},{"Mask Studio",202.5f,202.5f},{"Spawn Ghoul",202.5f,90.f},{"Spawn de civiles",247.5f,90.f},{"Estacion de tren",157.5f,112.5f}};
+    {"Construction Site",247.5f,22.5f},{"Garaje - Jefe",247.5f,202.5f},{"Estacion de servicio",202.5f,157.5f},{"Torre de Radio",292.5f,22.5f},{"Mister's Warehouse",202.5f,22.5f},
+    {"Cirujano Kakuhou",337.5f,202.5f},{"Mask Studio",202.5f,202.5f},{"Patio Industrial",292.5f,202.5f},{"Spawn Ghoul",202.5f,90.f},{"Spawn de civiles",247.5f,90.f},{"Estacion de tren",157.5f,112.5f}};
   for(const M& m:marks){ ObjectId o=w_.create(m.name); Transform t; t.position={m.x,1.f,m.z}; w_.setLocal(o,t); }
+  { struct Wl{ const char* n; float x,z,sx,sz; }; static const Wl walls[]={{"Limite oeste",-1.5f,112.5f,3.f,231.f},{"Limite este",361.5f,112.5f,3.f,231.f},{"Limite norte",180.f,-1.5f,366.f,3.f},{"Limite sur",180.f,226.5f,366.f,3.f}};   /* invisible 40 m walls: nobody walks off the edge of the ward into the void */
+    for(const Wl& wl:walls){ ObjectId o=w_.create(wl.n); Transform t; t.position={wl.x,20.f,wl.z}; w_.setLocal(o,t); std::string ce; if(w_.addComponent(o,"Collider",&ce)){ w_.setProperty(o,"Collider","shape",Json("box")); Json sz=Json::array(); sz.push(Json(wl.sx)); sz.push(Json(40.f)); sz.push(Json(wl.sz)); w_.setProperty(o,"Collider","size",sz); } } }
   { ObjectId env=w_.create("Ambiente (hora del dia)"); std::string ee; if(addEnvironment(env,&ee)){ setProperty(env,"Environment","timeOfDay",Json(21.5f),&ee); setProperty(env,"Environment","dayLengthMinutes",Json(0.f),&ee); } }   // the ward starts at night (change it in the HUD tab)
   ObjectId hero=importBundledCharacter("Block_Ghoul.glb",&e); if(!hero){ endGroup(); return fail("hero: "+e); }
   for(const Vec3& fp:{Vec3{222.f,.06f,90.f},Vec3{236.f,.06f,90.f},Vec3{250.f,.06f,90.f}}){ if(!spawnFoe(false,fp,&e)){ endGroup(); return fail("enemy: "+e); } }   // investigators that hunt you

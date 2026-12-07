@@ -26,13 +26,15 @@ def build_s(seed):                                                  # Vias de Tr
         for wz in (z0+2.5, z0+5.0, z0+14.0, z0+16.5):
             for wx in (cx-1.3, cx+1.3): box(g, 'wheel', wx-.1, y+.4, wz-.35, wx+.1, y+1.1, wz+.35, M2)
     box(g, 'concrete', 33.6, y, 8.0, 39.0, y+.95, 40.0, T4, top=('paving', lambda a, b: (a/3, b/3))); box(g, 'edge', 33.6, y+.95, 8.0, 34.0, y+.97, 40.0, M2)  # platform + yellow edge
+    for k in range(4): box(g, 'concrete', 34.6, y, 43.0-k, 37.0, y+.2375*(k+1), 44.0-k, T4, top=('paving', lambda a, b: (a/3, b/3)))                                        # steps up to the platform (it is .95 m high: the controller steps .35 m)
+    for k in range(4): box(g, 'concrete', 34.6, y, 4.0+k, 37.0, y+.2375*(k+1), 5.0+k, T4, top=('paving', lambda a, b: (a/3, b/3)))                                            # and at the north end
     for sz in (11.0, 21.0, 31.0): box(g, 'pole', 37.5, y+.95, sz, 37.7, y+3.6, sz+.2, M2)
     box(g, 'concrete', 35.0, y+3.6, 10.0, 39.0, y+3.8, 34.0, T4, top=('paving', lambda a, b: (a/3, b/3)))                             # shelter roof
     for pz in np.arange(5.0, 45.0, 15.0):                                                                                          # catenary poles between the tracks + wires
         box(g, 'pole', 22.3, y, pz, 22.7, y+7.0, pz+.4, M2); box(g, 'pole', 14.0, y+6.6, pz+.05, 31.0, y+6.8, pz+.3, M2)
     for tx in (15.0, 30.0): box(g, 'wire', tx-.02, y+5.6, 0.0, tx+.02, y+5.64, 45.0, M2)
-    for fz in np.arange(0.0, 45.0, 2.0): box(g, 'fence', 3.0, y, fz, 3.08, y+2.0, fz+.08, M2)
-    box(g, 'fence', 3.0, y+1.9, 0.0, 3.08, y+2.0, 45.0, M2)
+    for fz in np.arange(0.0, 45.0, 2.0): box(g, 'fence', 3.0, y, fz, 3.08, y+2.6, fz+.08, M2)
+    box(g, 'fence', 3.0, y+2.45, 0.0, 3.08, y+2.55, 45.0, M2)                                                                      # top rail ABOVE head height (2.0 m rail blocked the 1.8 m capsule: the whole west side of the ward was walled off)
     g.lights.append(dict(pos=[37.0, y+3.3, 15.0], color=[.9, .95, 1.0], intensity=40.0, range=12.0, kind='lamp')); g.lights.append(dict(pos=[37.0, y+3.3, 30.0], color=[.9, .95, 1.0], intensity=40.0, range=12.0, kind='lamp'))
     g.lights.append(dict(pos=[22.5, y+6.0, 22.5], color=[1.0, .9, .6], intensity=30.0, range=14.0, kind='lamp'))
     g.lights.append(dict(pos=[22.5, y+6.0, 6.0], color=[1.0, .9, .6], intensity=30.0, range=14.0, kind='lamp'))

@@ -2,3 +2,4 @@ build*/
 *.o
 *.xcodeproj/
 DerivedData/
+__pycache__/

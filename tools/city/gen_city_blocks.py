@@ -33,8 +33,8 @@ def box(g, mk, x0, y0, z0, x1, y1, z1, uvf, top=None, bottom=None, sides=(True, 
 
 def base_tile(g):
     """road tile + sidewalk platform + four lamps (shared by every block variant); returns the sidewalk height"""
-    g.mat('road', base='road_albedo.jpg', mr='road_mr.jpg', nrm='road_normal.jpg', rough=1.0, metal=1.0)
-    g.mat('paving', base='paving_albedo.jpg', rough=.8, metal=0.0); g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0)
+    g.mat('road', base='road_albedo.jpg', mr='road_mr.jpg', nrm='road_normal.jpg', rough=.4, metal=1.0)   # wet asphalt: lower roughness factor = sharp neon reflections (SSR / probes)
+    g.mat('paving', base='paving_albedo.jpg', rough=.5, metal=0.0); g.mat('concrete', base='concrete_albedo.jpg', rough=.85, metal=0.0)
     g.mat('metal', color=[.18, .19, .21], rough=.45, metal=.8)
     g.mat('lampglow', color=[.0, .0, .0], emissive=[1.0, .86, .62], estrength=6.0)
     g.mat('shop', base='shop_albedo.jpg', mr='shop_mr.jpg', em='shop_emissive.jpg', rough=1.0, metal=1.0, emissive=[1, 1, 1], estrength=2.0)

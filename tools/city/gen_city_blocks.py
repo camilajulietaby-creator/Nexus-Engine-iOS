@@ -55,6 +55,8 @@ def base_tile(g):
         g.lights.append(dict(pos=[float(pos[0]), float(pos[1]-.4), float(pos[2])], color=[1.0, .82, .55], intensity=110.0, range=20.0, kind='lamp'))
     return H
 
+MEGA_H = {'a': [280], 'b': [200, 260], 'c': [130, 190, 240, 160], 'd': [170, 310, 220]}   # tower heights (m above the ground) per lot; 0/None = old low-rise
+
 def build_block(variant, seed):
     r = np.random.default_rng(seed); g = Glb(); H = base_tile(g)
     # --- building layouts inside the lot 9..36 (27 x 27)
@@ -65,6 +67,8 @@ def build_block(variant, seed):
     styles = ['office', 'apartment', 'tile', 'dark']; sign_names = list(ATLAS['rects'].keys())
     for bi, (x0, z0, x1, z1) in enumerate(lots):
         st = styles[(seed+bi*3) % 4]; fl = int(r.integers(5, 14)) if variant != 'c' else int(r.integers(4, 9)); gh = 4.5; top = gh+fl*3.5; y0 = H
+        mega = MEGA_H.get(variant); mega = mega[bi % len(mega)] if mega else None
+        if mega: fl = 8; top = gh+fl*3.5
         off_u, off_v = r.random()*18, r.random()*28; fk = 'fac_'+st
         def uvf(face, a, b, base=0.0): return ((a+base+off_u)/18.0, (b-y0-gh+off_v)/28.0)
         # shop ground floor: UV along the wall / 18 m, v from the strip (0..1 over 4.5 m)
@@ -76,16 +80,20 @@ def build_block(variant, seed):
         # ground floor shopfront (4.5 m) on the two street-facing sides, concrete on the other two
         box(g, 'shop', x0, y0, z0, x1, y0+gh, z1, lambda f, a, b: ((a+off_u)/18.0, (b-y0)/gh*.0+ (b-y0)/gh))
         # slab between ground and first floor + parapet on the roof
+        if mega:
+            import mega as MG; MG.megatower(g, r, (x0, z0, x1, z1), y0+gh+fl*3.5, mega, fk, ATLAS, ['cyan', 'mag', 'cyan', 'amber'][bi % 4])
         pt = .6; box(g, 'concrete', x0-.15, y0+gh-.25, z0-.15, x1+.15, y0+gh+.05, z1+.15, lambda f, a, b: (a/4, b/4))
         for (px0, pz0, px1, pz1) in ((x0, z0, x1, z0+.25), (x0, z1-.25, x1, z1), (x0, z0, x0+.25, z1), (x1-.25, z0, x1, z1)):
+            if mega: break
             box(g, 'concrete', px0, y0+gh+fl*3.5, pz0, px1, y0+gh+fl*3.5+pt, pz1, lambda f, a, b: (a/4, b/4), top=('concrete', lambda x, z: (x/4, z/4)))
-        # rooftop equipment
-        for k in range(int(r.integers(2, 5))):
-            ex, ez = r.uniform(x0+1.5, x1-3.5), r.uniform(z0+1.5, z1-3.5); w, d, h = r.uniform(1.2, 2.6), r.uniform(1.0, 2.0), r.uniform(.8, 2.0)
-            box(g, 'metal', ex, y0+gh+fl*3.5, ez, ex+w, y0+gh+fl*3.5+h, ez+d, lambda f, a, b: (a, b), top=('metal', lambda x, z: (x, z)))
-        if r.random() < .6:
-            ax, az = (x0+x1)/2, (z0+z1)/2; box(g, 'metal', ax-.06, y0+gh+fl*3.5, az-.06, ax+.06, y0+gh+fl*3.5+9, az+.06, lambda f, a, b: (a, b))
-            g.lights.append(dict(pos=[ax, y0+gh+fl*3.5+9.2, az], color=[1.0, .1, .1], intensity=12.0, range=7.0, kind='beacon'))
+        if not mega:
+            # rooftop equipment
+            for k in range(int(r.integers(2, 5))):
+                ex, ez = r.uniform(x0+1.5, x1-3.5), r.uniform(z0+1.5, z1-3.5); w, d, h = r.uniform(1.2, 2.6), r.uniform(1.0, 2.0), r.uniform(.8, 2.0)
+                box(g, 'metal', ex, y0+gh+fl*3.5, ez, ex+w, y0+gh+fl*3.5+h, ez+d, lambda f, a, b: (a, b), top=('metal', lambda x, z: (x, z)))
+            if r.random() < .6:
+                ax, az = (x0+x1)/2, (z0+z1)/2; box(g, 'metal', ax-.06, y0+gh+fl*3.5, az-.06, ax+.06, y0+gh+fl*3.5+9, az+.06, lambda f, a, b: (a, b))
+                g.lights.append(dict(pos=[ax, y0+gh+fl*3.5+9.2, az], color=[1.0, .1, .1], intensity=12.0, range=7.0, kind='beacon'))
         # vertical neon signs on the facades that face the street (+z and -z sides, and +x / -x)
         for side in range(int(r.integers(2, 5))):
             nm = sign_names[int(r.integers(len(sign_names)))]; u0, v0, u1, v1 = ATLAS['rects'][nm]; sw_, sh_ = 1.3, 5.2; sy = y0+gh+float(r.uniform(.4, max(.5, fl*3.5-sh_-.5))); face = int(r.integers(4))

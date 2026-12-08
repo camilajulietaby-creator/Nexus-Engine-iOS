@@ -181,3 +181,8 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 ## Reglas de supervivencia (2026-12-07)
 - **Bug:** `PlayerRig::setSpeedScale` no se llamaba nunca: el hambre (×0,92 / ×0,78) y los puntos de enfoque de velocidad (+3 % c/u) no cambiaban la velocidad real, y el aguante no limitaba correr. Ahora `hudTick` aplica la escala cada frame; sin aguante (≤0,5) solo se camina hasta recuperar 20; el umbral de "sprint" es relativo a la velocidad de carrera escalada.
 - Medido (m/s): normal 3,98 · sin aguante 2,35 · hambriento 3,66 · famélico 3,11 · +5 puntos de velocidad 4,60. `testSurvivalRules`. Nueva acción de prueba `hud.setstat`.
+
+## Fuzz + coste de frame + memoria (2026-12-07)
+- `testFuzz`: 600 acciones aleatorias reproducibles (ataques, habilidades, especial, comer, armas, kenes, daño, exp, compras, cambio de facción, guardia, movimiento, Play/Stop): 0 violaciones (NaN, medidores fuera de rango, NPC fuera de la ciudad). `NX_COST=1` mide el coste de frame: ~7 ms edición / ~10 ms jugando (CPU, sin render) y `play()` ≈ 0,3 s.
+- **Memoria (sin cambiar, para decidir):** los 25 bloques embeben las mismas imágenes (46 únicas de ~560 embebidas): ~264 MB de GPU sin comprimir si se cargan todas (4 de 2048², 23 de 1024²) y 151 MB de GLB en el IPA. Se podría bajar con texturas externas compartidas / 2048→1024 / compresión ASTC. Pendiente de decidir (no verificable sin ver el resultado en el iPhone).
+- La muerte no tiene penalización ni reaparición (diseño actual: "morir no cuesta nada").

@@ -1,3 +1,4 @@
+#include <chrono>
 // Stage 5 tests, editor core: object commands + undo/redo, selection, hierarchy, transforms (local/global), gizmo drags simulated through
 // real screen coordinates, picking, viewport camera, overlay + overlay render pass, scene IO, model import, materials, panels / actions.
 #include "MockDevice.h"
@@ -974,6 +975,40 @@ static void testSurvivalRules(){
   CHECK(full>3.5f); CHECK(tired<full*.75f); CHECK(hungry<full*.97f&&hungry>full*.85f); CHECK(starving<full*.85f&&starving>full*.65f);
   const float fast=run(100.f,100.f,5); std::printf("  5 speed focus points: %.2f m/s\n",fast); CHECK(fast>full*1.08f);
   g.stop(); }
+static void testFuzz(){        // random but reproducible play session: no crash, no NaN, gauges stay in range, nobody leaves the city
+  std::printf("editor: fuzz (random actions, invariants)\n");
+  Env G("ed_fuzz"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
+  CHECK(g.perform("template.ghoulward",J("{}"))["ok"].asBool());
+  uint32_t seed=12345; auto rnd=[&](int n){ seed=seed*1664525u+1013904223u; return (int)((seed>>8)%(uint32_t)n); };
+  const char* acts[]={"combat.attack","combat.ability","combat.special","combat.eat","weapon.next","weapon.equip","ken.set","hud.damage","hud.exp","hud.spend","hud.hit","hud.yen","shop.buy","hud.faction","combat.guard","weapon.set"};
+  const char* wid[]={"latigo","garras","escudo","puas","sable","reaper","boneblade","lanza","hoja","pistola","martillo"};
+  CHECK(g.play()); int bad=0;
+  for(int step=0;step<600;step++){ const int k=rnd(16+3);
+    if(k<16){ std::string a=std::string("{");
+      if(std::string(acts[k])=="combat.ability") a+="\"slot\":"+std::to_string(1+rnd(5));
+      else if(std::string(acts[k])=="ken.set") a+="\"stage\":"+std::to_string(1+rnd(2));
+      else if(std::string(acts[k])=="hud.damage") a+="\"amount\":"+std::to_string(rnd(60));
+      else if(std::string(acts[k])=="hud.spend") a+="\"stat\":"+std::to_string(rnd(4));
+      else if(std::string(acts[k])=="hud.yen") a+="\"amount\":"+std::to_string(rnd(900000000));
+      else if(std::string(acts[k])=="shop.buy"||std::string(acts[k])=="weapon.set") a+="\"id\":\""+std::string(wid[rnd(11)])+"\"";
+      else if(std::string(acts[k])=="hud.faction") a+="\"value\":\""+std::string(rnd(2)?"ghoul":"investigator")+"\"";
+      else if(std::string(acts[k])=="combat.guard") a+="\"down\":"+std::string(rnd(2)?"true":"false");
+      a+="}"; g.perform(acts[k],J(a)); }
+    else if(k==16){ g.playerMove((float)(rnd(3)-1),(float)(rnd(3)-1)); }
+    else if(k==17&&rnd(40)==0){ g.stop(); CHECK(g.play()); }
+    for(int i=0;i<4;i++) g.frame(1.f/30);
+    if(std::getenv("NX_FUZZLOG")&&step%150==0){ static auto t0=std::chrono::steady_clock::now(); std::printf("  fuzz step %d objects %zu t=%.0fs\n",step,gw.allIds().size(),std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()); }
+    const auto& h=g.hudStats(); const Vec3 f=g.playerFeet();
+    const bool ok=std::isfinite(h.hp)&&std::isfinite(h.stamina)&&std::isfinite(h.hunger)&&std::isfinite(h.essence)&&h.hp>=0.f&&h.hp<=h.hpMax+.01f&&h.stamina>=0.f&&h.stamina<=h.staminaMax+.01f&&h.hunger>=0.f&&h.hunger<=100.01f&&h.essence>=0.f&&h.essence<=100.01f&&h.yen>=0.&&std::isfinite(f.x)&&std::isfinite(f.y)&&std::isfinite(f.z)&&f.x>-.5f&&f.x<360.5f&&f.z>-.5f&&f.z<225.5f&&f.y>-3.f&&f.y<12.f;
+    if(!ok&&bad++<3) std::printf("  step %d invariant broken: hp %.1f/%.1f stamina %.1f hunger %.1f essence %.1f feet %.2f %.2f %.2f\n",step,h.hp,h.hpMax,h.stamina,h.hunger,h.essence,f.x,f.y,f.z); }
+  for(ObjectId i:gw.allIds()){ const Object* q=gw.find(i); if(!q||!q->visible) continue; const Vec3 p=gw.worldTransform(i).position; if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)){ bad++; std::printf("  non-finite position: %s\n",q->name.c_str()); } else if(q->name.rfind("Enemigo",0)==0||q->name.rfind("Civil",0)==0){ if(p.x<-.5f||p.x>360.5f||p.z<-.5f||p.z>225.5f||p.y<-3.f||p.y>12.f){ bad++; std::printf("  NPC left the city / fell: %s (%.1f %.1f %.1f)\n",q->name.c_str(),p.x,p.y,p.z); } } }
+  std::printf("  600 random steps: %d violations\n",bad); CHECK(bad==0); g.stop(); }
+static void testFrameCost(){
+  Env G("ed_cost"); Editor& g=G.ed; World& gw=G.world; g.bundledAssetsRoot=std::string(NX_SOURCE_DIR)+"/assets"; g.bundledAnimationLibrary=g.bundledAssetsRoot+"/animations";
+  CHECK(g.perform("template.ghoulward",J("{}"))["ok"].asBool()); (void)gw;
+  auto ms=[&](int n){ auto a=std::chrono::steady_clock::now(); for(int i=0;i<n;i++) g.frame(1.f/60); return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count()/n; };
+  ms(30); std::printf("COST edit mode %.2f ms/frame\n",ms(60)); CHECK(g.play()); ms(60); std::printf("COST play (ghoul, idle) %.2f ms/frame\n",ms(120));
+  g.playerMove(0,-1); std::printf("COST play walking %.2f ms/frame\n",ms(120)); g.playerMove(0,0); g.perform("weapon.equip",J("{}")); ms(60); std::printf("COST play drawn %.2f ms/frame\n",ms(120)); g.stop(); { auto a=std::chrono::steady_clock::now(); CHECK(g.play()); const double pm=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count(); auto b=std::chrono::steady_clock::now(); for(int i=0;i<60;i++) g.frame(1.f/60); std::printf("COST second play(): %.0f ms, first 60 frames after: %.0f ms\n",pm,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-b).count()); a=std::chrono::steady_clock::now(); g.stop(); std::printf("COST stop(): %.0f ms\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count()); } }
 static void testWeaponDump(){      // character audit: model on the ground, quinque in the hand pointing away from the body, kagune rooted behind the hips (NX_WDUMP=1 also prints raw bone data)
   std::printf("editor: character audit (floating, quinque grip, kagune root)\n");
   const bool raw=std::getenv("NX_WDUMP")!=nullptr;
@@ -1023,9 +1058,10 @@ static void testWeaponDump(){      // character audit: model on the ground, quin
     g.stop(); }
 }
 int main(){
+  if(std::getenv("NX_COST")){ testFrameCost(); return 0; }
   if(std::getenv("NX_WDUMP")){ testWeaponDump(); return 0; }
-  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); testWeaponDump(); testSurvivalRules(); return 0; }
+  if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); testWeaponDump(); testSurvivalRules(); if(std::getenv("NX_FUZZ")) testFuzz(); return 0; }
   testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs(); testMapFixes();
-  testSceneAudit(); testWeaponDump(); testSurvivalRules();
+  testSceneAudit(); testWeaponDump(); testSurvivalRules(); testFuzz();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

@@ -63,7 +63,7 @@ final class EngineViewController: UIViewController, MTKViewDelegate {
   @objc private func willResign() { engine?.pause(); (view as? MTKView)?.isPaused = true }
   @objc private func didBackground() { engine?.pause(); (view as? MTKView)?.isPaused = true }
   @objc private func didBecomeActive() { last = CACurrentMediaTime(); engine?.resume(); (view as? MTKView)?.isPaused = false }
-  @objc private func cycleQuality() { engine?.cycleQuality() }   // three-finger tap: Low/Medium/High/Ultra
+  @objc private func cycleQuality() { engine?.cycleQuality() }   // three-finger tap: Low/Medium/High/Ultra/Super XDR
   func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { engine?.drawableSizeWillChange(size) }
   func draw(in view: MTKView) {
     guard let engine = engine else { return }

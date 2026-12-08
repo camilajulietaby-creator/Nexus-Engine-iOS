@@ -46,8 +46,8 @@ int main(int argc,char** argv){ @autoreleasepool {
   SampleScene scene(*dev,assets); scene.resize(W,H); scene.waitForAssets(); CHECK(scene.showcaseLoaded());
   scene.camera().position={0,4,18}; scene.camera().pitch=-.18f;
   Renderer& r=scene.renderer();
-  const char* names[4]={"low","medium","high","ultra"};
-  for(int q=0;q<4;q++){
+  const char* names[5]={"low","medium","high","ultra","superxdr"};
+  for(int q=0;q<5;q++){
     r.settings=RenderSettings::preset((QualityLevel)q);
     ImageStats img=renderFrames(scene,*dev,16);              // >= 12 frames: sky + local probes fully captured
     CHECK(img.valid&&img.meanLuma>0.03&&img.meanLuma<0.95&&img.distinctColors>500);
@@ -56,6 +56,17 @@ int main(int argc,char** argv){ @autoreleasepool {
       img.distinctColors,r.stats().passes,r.stats().drawCalls,r.stats().shadowViews,r.stats().renderTargetBytes/1048576.0,dev->lastGpuFrameMs());
     writePPM(out+"/nexus_"+names[q]+".ppm",img);
   }
+  // Sun close-ups: camera aimed at the sun (afternoon and low evening), High vs Super XDR. Images are for visual inspection (nexus_sun_*.ppm).
+  for(int lv=2;lv<=4;lv+=2) for(float hour: {16.5f,18.6f}){
+    r.settings=RenderSettings::preset((QualityLevel)lv); r.settings.dynamicResolution.enabled=false;
+    r.settings.sky.dynamic=true; r.settings.sky.timeOfDay=hour;
+    Vec3 d=sunDirection(hour,r.settings.sky.latitudeDeg,r.settings.sky.dayOfYear);
+    scene.camera().yaw=std::atan2(-d.x,-d.z); scene.camera().pitch=std::asin(d.y)*0.8f;
+    ImageStats img=renderFrames(scene,*dev,16); CHECK(img.valid&&img.meanLuma>0.02);
+    std::printf("sun %-8s %.1fh mean luma %.3f\n",names[lv],hour,img.meanLuma);
+    writePPM(out+"/nexus_sun_"+names[lv]+"_"+std::to_string((int)hour)+".ppm",img);
+  }
+  scene.camera().yaw=0; scene.camera().pitch=-.18f;
   // feature A/B checks at High: each feature must visibly change the frame
   r.settings=RenderSettings::preset(QualityLevel::High); r.settings.dynamicResolution.enabled=false;
   ImageStats base=renderFrames(scene,*dev,4);

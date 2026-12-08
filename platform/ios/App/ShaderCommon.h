@@ -137,6 +137,29 @@ static inline float3 skyLayers(float3 d, float3 col, constant FrameUniforms& f, 
   }
   return col;
 }
+// Sun: a physically-shaped disc (limb darkening, warm rim, anti-aliased edge) + inner glow + wide warm halo. f.sunDir.w scales the angular
+// radius (0.27 deg x size). The disc is only drawn where the sun disc itself is visible (not in the reflection-probe capture, where it would
+// alias into the prefiltered mips: the sun light's representative-point specular covers reflections); the halo is smooth and is always added.
+static inline float3 sunLayer(float3 d, constant FrameUniforms& f, float t, bool withDisc) {
+  const float cosT = dot(d, f.sunDir.xyz); if (cosT <= 0.0) return float3(0.0);
+  const float R = 0.0047 * max(f.sunDir.w, 0.1);                       // angular radius in radians
+  const float x = length(cross(d, f.sunDir.xyz)) / R;                  // 0 = centre of the disc, 1 = limb (sin of the angle: stable near 0)
+  const float cloud = f.cloudParams.x;
+  const float3 warm = float3(1.0, 0.80, 0.58);
+  float3 sun = float3(0.0);
+  const float glow = exp(-x * 0.9) * 0.55 + exp(-x * 0.18) * 0.16;     // inner glow hugging the disc + broader corona
+  const float halo = 0.30 / (1.0 + (x * x) * 0.035);                   // long inverse-square halo (warm)
+  sun += mix(float3(1.0), warm, saturate(x * 0.15)) * (glow + halo) * (1.0 - 0.6 * cloud);
+  if (withDisc) {
+    const float aa = max(fwidth(x), 1e-3);
+    const float edge = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, x);
+    const float mu = sqrt(saturate(1.0 - x * x));
+    const float3 limb = saturate(1.0 - float3(0.42, 0.68, 0.90) * (1.0 - mu));   // blue darkens most at the limb: white-hot centre, golden rim
+    sun += limb * edge * 60.0 * (1.0 - 0.95 * cloud);
+  }
+  const float horizon = withDisc ? smoothstep(-0.0015, 0.0015, t) : saturate(t * 8.0 + 1.0);   // the horizon cuts the disc
+  return f.sunColor.rgb * sun * horizon;
+}
 static inline float3 skyRadiance(float3 d, constant FrameUniforms& f, texture2d<float> map, sampler s, bool withSun) {
   float3 col;
   if (f.skyHorizon.w > 0.5) col = equirect(map, s, d) * f.sunColor.w;
@@ -148,10 +171,7 @@ static inline float3 skyRadiance(float3 d, constant FrameUniforms& f, texture2d<
     const float g = 0.76;                                          // Henyey-Greenstein Mie halo around the sun
     float mie = (1.0 - g * g) / (4.0 * kPI * pow(max(1e-4, 1.0 + g * g - 2.0 * g * cosT), 1.5));
     col += f.sunColor.rgb * mie * 0.025 * saturate(t * 8.0 + 1.0);
-    if (withSun) {
-      float cosDisk = cos(0.0047 * max(f.sunDir.w, 0.1));          // ~0.27 deg angular radius x size
-      col += f.sunColor.rgb * smoothstep(cosDisk - 0.00002, cosDisk + 0.00002, cosT) * 60.0 * step(0.0, t) * (1.0 - 0.95 * f.cloudParams.x);
-    }
+    col += sunLayer(d, f, t, withSun);
     col = skyLayers(d, col, f, withSun);
   }
   return col;

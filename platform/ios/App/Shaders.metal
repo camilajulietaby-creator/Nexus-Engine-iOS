@@ -203,7 +203,20 @@ static Shaded shadeSurface(VOut in, bool frontFacing, constant FrameUniforms& f,
   for (uint i = 0; i < f.counts.x; i++) {                 // directional lights (sun first)
     LightGPU L = lights[i];
     float sh = lightShadow(f, L, views, P, N, in.viewDepth, atlas, cmp, pixel);
-    if (sh > 0.0) addLight(-L.directionType.xyz, L.color.rgb * sh, N, V, NoV, a, f0, diffuseColor, dif, spe);
+    if (sh > 0.0) {
+      const float3 Ls = -L.directionType.xyz;
+      if (f.sunDir.w > 0.0 && dot(Ls, f.sunDir.xyz) > 0.9999) {   // the sun: its disc is an area light, so smooth surfaces mirror a real bright disc instead of an infinitely small point
+        const float sr = 0.0047 * max(f.sunDir.w, 0.1);           // angular radius
+        const float3 Rr = reflect(-V, N);
+        const float3 cr = dot(Ls, Rr) * Rr - Ls;                  // representative point: closest point of the disc to the mirror direction (Karis)
+        const float3 Lc = normalize(Ls + cr * saturate(sr / max(length(cr), 1e-5)));
+        const float ap = saturate(a + sr), norm = (a / ap) * (a / ap);   // Karis: the lobe keeps its roughness but is evaluated at the representative point and renormalised, so a mirror shows the disc at its true radiance E / (pi sr^2)
+        float3 sp = 0.0, d0 = 0.0, s1 = 0.0;
+        addLight(Ls, L.color.rgb * sh, N, V, NoV, a, f0, diffuseColor, dif, sp);            // diffuse from the disc centre (its specular is replaced below)
+        addLight(Lc, L.color.rgb * sh, N, V, NoV, a, f0, diffuseColor, d0, s1);             // specular lobe of the whole disc
+        spe += s1 * norm;
+      } else addLight(Ls, L.color.rgb * sh, N, V, NoV, a, f0, diffuseColor, dif, spe);
+    }
   }
   const uint localCount = I.meta.z & 255u;
   for (uint k = 0; k < localCount; k++) {                 // per-object local light list (CPU culled)

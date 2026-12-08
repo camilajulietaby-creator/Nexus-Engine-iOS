@@ -186,3 +186,10 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 - `testFuzz`: 600 acciones aleatorias reproducibles (ataques, habilidades, especial, comer, armas, kenes, daño, exp, compras, cambio de facción, guardia, movimiento, Play/Stop): 0 violaciones (NaN, medidores fuera de rango, NPC fuera de la ciudad). `NX_COST=1` mide el coste de frame: ~7 ms edición / ~10 ms jugando (CPU, sin render) y `play()` ≈ 0,3 s.
 - **Memoria (sin cambiar, para decidir):** los 25 bloques embeben las mismas imágenes (46 únicas de ~560 embebidas): ~264 MB de GPU sin comprimir si se cargan todas (4 de 2048², 23 de 1024²) y 151 MB de GLB en el IPA. Se podría bajar con texturas externas compartidas / 2048→1024 / compresión ASTC. Pendiente de decidir (no verificable sin ver el resultado en el iPhone).
 - La muerte no tiene penalización ni reaparición (diseño actual: "morir no cuesta nada").
+
+## Sol y "Súper XDR" (renderer)
+- `sunLayer()` (ShaderCommon.h): disco solar con oscurecimiento de borde (limb darkening), borde antialiasado por `fwidth`, resplandor en dos escalas y halo; el disco no entra en la captura de la sonda de cielo (`withSun=false`). Tamaño = `sky.sunDiskSize` (1 = radio angular ≈0,27°).
+- Reflejo especular del sol sobre superficies (punto representativo del disco, Shaders.metal) → reflejos largos y brillantes en charcos/vidrio/metal en vez de un punto.
+- `QualityLevel::SuperXDR` (5º nivel, 3 toques cicla Low→…→Ultra→Super XDR): Ultra + sol ×4, bloom fuerte (0,16, 6 niveles), SSR 1,4 con 40 pasos, niebla volumétrica, contraste/saturación y viñeta cinematográficos.
+- Ghoul Ward arranca de noche (21:30): para ver el sol, cambiar la hora con `environment.time` (p. ej. 17–19).
+- NO verificado en dispositivo: el aspecto. Se verifica con el workflow `metal-tests` (imágenes `nexus_sun_*.ppm`, `nexus_superxdr.ppm`).

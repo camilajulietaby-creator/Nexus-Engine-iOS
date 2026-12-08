@@ -4,7 +4,8 @@
 #include "../core/Math.h"
 #include <cstdint>
 namespace nx {
-enum class QualityLevel:uint8_t { Low, Medium, High, Ultra };
+// SuperXDR ("Súper XDR") = Ultra + a cinematic HDR look: big physically-lit sun, strong bloom/glare, SSR, sharper highlights.
+enum class QualityLevel:uint8_t { Low, Medium, High, Ultra, SuperXDR };
 enum class ShadowFilter:uint8_t { Hard=0, PCF3x3=1, PCFPoisson16=2 };
 enum class ToneMapper:uint8_t { ACES=0, Reinhard=1, None=2 };
 enum class AntiAliasing:uint8_t { None, FXAA };
@@ -106,6 +107,14 @@ struct RenderSettings {
         s.shadows.pointFaceResolution=512; s.shadows.filter=ShadowFilter::PCFPoisson16; s.shadows.maxDistance=100.f;
         s.shadows.maxShadowedLocalLights=8; s.ssao.samples=16; s.ssao.halfResolution=false; s.ssr.enabled=true; s.bloom.levels=6;
         s.probes.localResolution=256; s.probes.facesPerFrame=6; s.volFog.steps=32; break;
+      case QualityLevel::SuperXDR:
+        s=preset(QualityLevel::Ultra); s.quality=QualityLevel::SuperXDR;
+        s.sky.sunDiskSize=4.f;                                   // ~4x the angular radius of the default disc
+        s.bloom.intensity=.16f; s.bloom.levels=6; s.bloom.scatter=.82f; s.bloom.threshold=.9f; s.bloom.knee=.6f;
+        s.ssr.enabled=true; s.ssr.intensity=1.4f; s.ssr.maxRoughness=.6f; s.ssr.steps=40; s.ssr.maxDistance=45.f;
+        s.shadows.filter=ShadowFilter::PCFPoisson16; s.aaQuality=AaQuality::High;
+        s.color.contrast=1.06f; s.color.saturation=1.1f; s.color.vignette=.32f; s.color.exposureCompensation=.15f;
+        s.volFog.enabled=true; s.volFog.intensity=1.2f; s.volFog.anisotropy=.72f; s.volFog.steps=32; break;
     }
     return s;
   }

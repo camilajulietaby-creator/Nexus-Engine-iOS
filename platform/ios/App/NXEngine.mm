@@ -67,7 +67,7 @@
 - (NSInteger)targetFramesPerSecond { return _gov.state().targetFps; }
 - (NSInteger)qualityLevel { return _gov.state().level; }
 - (void)cycleQuality {
-  nx::Renderer &r = _scene->renderer(); int q = ((int)r.settings.quality + 1) % 4;
+  nx::Renderer &r = _scene->renderer(); int q = ((int)r.settings.quality + 1) % 5;
   _base = nx::RenderSettings::preset((nx::QualityLevel)q); _haveBase = true; r.settings = _base;
 }
 - (NSString *)profilerText {   // avg / min FPS, 1 % low, percentiles, hitches since the last reset + the CPU zones of the previous frame
@@ -78,7 +78,7 @@
 - (NSString *)statsText {
   const nx::TextureStats &ts = _scene->renderer().textures().stats();
   const nx::AssetStats as = _scene->assets().stats();
-  static const char *q[4] = {"Low", "Medium", "High", "Ultra"};
+  static const char *q[5] = {"Low", "Medium", "High", "Ultra", "Super XDR"};
   return [NSString stringWithFormat:@"%s %s %ux%u | drawn %u culled %u | draws %u passes %u\nlights %u shadowed %u | GPU %.2f ms | RT %.1f MB tex %.1f MB | models %u ready %u loading %u failed",
           _device->backendName(), q[(int)_scene->renderer().settings.quality], _stats.renderWidth, _stats.renderHeight, _stats.drawn, _stats.culled,
           _stats.drawCalls, _stats.passes, _stats.lightsVisible, _stats.lightsShadowed, _device->lastGpuFrameMs(),

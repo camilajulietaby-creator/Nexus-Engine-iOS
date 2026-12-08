@@ -111,10 +111,12 @@ struct RenderSettings {
         s=preset(QualityLevel::Ultra); s.quality=QualityLevel::SuperXDR;
         s.sky.sunDiskSize=4.f;                                   // ~4x the angular radius of the default disc
         s.bloom.intensity=.16f; s.bloom.levels=6; s.bloom.scatter=.82f; s.bloom.threshold=.9f; s.bloom.knee=.6f;
-        s.ssr.enabled=true; s.ssr.intensity=1.4f; s.ssr.maxRoughness=.6f; s.ssr.steps=40; s.ssr.maxDistance=45.f;
+        s.ssr.enabled=true; s.ssr.intensity=1.4f; s.ssr.maxRoughness=.6f; s.ssr.steps=24; s.ssr.maxDistance=40.f;
         s.shadows.filter=ShadowFilter::PCFPoisson16; s.aaQuality=AaQuality::High;
+        s.shadows.atlasSize=2048; s.shadows.cascadeResolution=1024; s.shadows.spotResolution=512; s.shadows.pointFaceResolution=256; s.shadows.maxShadowedLocalLights=4;   // cheaper than Ultra: the look comes from the sun/bloom, not from 4K shadows
+        s.dynamicResolution.enabled=true; s.dynamicResolution.minScale=.7f; s.dynamicResolution.targetFrameMs=16.6f;
         s.color.contrast=1.06f; s.color.saturation=1.1f; s.color.vignette=.32f; s.color.exposureCompensation=.15f;
-        s.volFog.enabled=true; s.volFog.intensity=1.2f; s.volFog.anisotropy=.72f; s.volFog.steps=32; break;
+        s.volFog.enabled=true; s.volFog.intensity=1.2f; s.volFog.anisotropy=.72f; s.volFog.steps=16; break;
     }
     return s;
   }

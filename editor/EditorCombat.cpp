@@ -111,7 +111,13 @@ void Editor::kagFlare(){ if(hud_.faction!="ghoul") return; kagFlareT_=.5f;
   for(const char* k:{"ken1","ken2"}){ auto it=fxIds_.find(k); if(it==fxIds_.end()) continue; const Object* ko=w_.find(it->second); if(!ko||!ko->visible) continue; if(auto* an=animationSystem().animator(it->second)){ anim::PlayOptions po; po.fade=.08f; po.loop=anim::PlayLoop::Once; an->play("Flare",po); } } }
 bool Editor::lineOfSight(const Vec3& a,const Vec3& b,ObjectId ia,ObjectId ib){
   if(!sim_) return true; const Vec3 d{b.x-a.x,0.f,b.z-a.z}; const float l=length(d); if(l<1e-3f) return true; const Vec3 u=d*(1.f/l);
-  for(float hgt:{.5f,1.1f}){ phys::SceneRayHit hh; if(sim_->raycast(Ray{Vec3{a.x,a.y+hgt,a.z},u},l,hh,0xFFFFFFFFu,ia)&&hh.object!=ib&&hh.object!=ia&&hh.object!=0){ const Object* ho=w_.find(hh.object); if(ho&&(ho->name.rfind("Enemigo",0)==0||ho->name.rfind("Civil",0)==0||ho->player.has_value()||(rig_&&hh.object==rig_->objectId()))) continue; return false; } }
+  for(float hgt:{.5f,1.1f}){ float done=0.f;   // an ignored hit (the player, a foe, a civilian) must not hide the wall behind it: keep casting past it
+    for(int guard=0;guard<8&&done<l;guard++){ phys::SceneRayHit hh; const float rem=l-done;
+      if(!sim_->raycast(Ray{Vec3{a.x+u.x*done,a.y+hgt,a.z+u.z*done},u},rem,hh,0xFFFFFFFFu,ia)) break;
+      if(hh.object==ib||hh.object==ia) break; if(hh.object==0) break;
+      const Object* ho=w_.find(hh.object); const bool ignored=ho&&(ho->name.rfind("Enemigo",0)==0||ho->name.rfind("Civil",0)==0||ho->player.has_value()||(rig_&&hh.object==rig_->objectId()));
+      if(!ignored) return false;
+      done+=std::max(hh.distance,0.f)+.05f; } }
   return true; }
 
 // one attack: hits up to maxTargets foes inside reach and the cone, nearest first. `burst` = special: all around, x3 damage, uses the whole essence gauge.

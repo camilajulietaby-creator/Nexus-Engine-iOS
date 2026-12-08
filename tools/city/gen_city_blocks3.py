@@ -5,7 +5,7 @@
 import json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_city_blocks import Glb, box, base_tile, write_glb, OUT
+from gen_city_blocks import Glb, box, base_tile, write_glb, OUT, ATLAS
 from gen_city_blocks2 import colmat, glowmat, cyl, gable, T4, M2, Z2, facmat
 Z0 = lambda a, b: (0, 0)
 
@@ -164,8 +164,7 @@ def build_l(seed):                                                  # twin glass
     tops = []
     for (x0, z0, x1, z1, fl, tint) in towers:
         top = FA.building(g, r, x0, z0, x1, z1, y, fl, 'curtain', tint=tint); tops.append(top)
-        for (px0, pz0, px1, pz1) in ((x0, z0, x1, z0+.25), (x0, z1-.25, x1, z1), (x0, z0, x0+.25, z1), (x1-.25, z0, x1, z1)): box(g, 'concrete', px0, top, pz0, px1, top+1.0, pz1, T4)
-        rooftop(g, r, x0, z0, x1, z1, top+1.0, 2, True)
+        import mega as MG; MG.megatower(g, r, (x0, z0, x1, z1), top, 230.0 if x0 < 20 else 290.0, 'fac_office', ATLAS, 'cyan' if x0 < 20 else 'mag', flare=2.5)
     yb = y+12*3.5                                                                                                   # sky bridge between the towers at storey 12 (x 21..25, z ~ 21..22 region)
     box(g, 'bridge', 21.0, yb, 21.0, 25.0, yb+3.0, 22.5, M2, top=('metal', Z0)); box(g, 'metal', 21.0, yb-.4, 21.0, 25.0, yb, 22.5, M2)
     g.lights.append(dict(pos=[22.5, yb+1.5, 21.8], color=[.6, .85, 1.0], intensity=20.0, range=10.0, kind='neon'))
@@ -239,8 +238,7 @@ def build_n(seed):                                                  # Cuartel de
     g.lights.append(dict(pos=[22.5, y+4.4, 22.0], color=[.8, .92, 1.0], intensity=34.0, range=14.0, kind='lamp')); g.lights.append(dict(pos=[22.5, y+3.2, 16.0], color=[.7, .9, 1.0], intensity=22.0, range=9.0, kind='neon'))
     # tower above the podium + rooftop
     top = FA.building(g, r, 13.0, 13.0, 32.0, 31.0, y+hp+.4, 9, 'curtain', tint=(.42, .5, .6))
-    for (px0, pz0, px1, pz1) in ((13.0, 13.0, 32.0, 13.25), (13.0, 30.75, 32.0, 31.0), (13.0, 13.0, 13.25, 31.0), (31.75, 13.0, 32.0, 31.0)): box(g, 'concrete', px0, top, pz0, px1, top+1.0, pz1, T4)
-    from gen_city_blocks2 import rooftop; rooftop(g, r, 13.0, 13.0, 32.0, 31.0, top+1.0, 1, True)
+    import mega as MG; MG.megahq(g, r, (13.0, 13.0, 32.0, 31.0), top, 240.0)
     eagle(g, 22.5, top-6.2, 31.07, 8.0, +1); g.lights.append(dict(pos=[22.5, top-6.2, 36.5], color=[.9, .95, 1.0], intensity=30.0, range=14.0, kind='neon'))   # giant neon eagle on the tower front
     # outside: plinth with the emblem in front of the entrance, flag poles
     box(g, 'hq', 17.0, H, 37.2, 28.0, H+3.2, 37.6, M2, top=('hqdark', Z0)); eagle(g, 22.5, H+1.7, 37.62, 2.8, +1)

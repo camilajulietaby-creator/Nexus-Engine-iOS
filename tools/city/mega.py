@@ -4,7 +4,7 @@
 import numpy as np
 import gen_city_blocks as G
 
-NEON = {'cyan': ([.0, .0, .0], [.15, .85, 1.0]), 'mag': ([.0, .0, .0], [1.0, .12, .55]), 'amber': ([.0, .0, .0], [1.0, .62, .18]), 'red': ([.0, .0, .0], [1.0, .05, .05])}
+NEON = {'cyan': ([.0, .0, .0], [.15, .85, 1.0]), 'mag': ([.0, .0, .0], [1.0, .12, .55]), 'amber': ([.0, .0, .0], [1.0, .62, .18]), 'red': ([.0, .0, .0], [1.0, .05, .05]), 'white': ([.0, .0, .0], [.85, .93, 1.0])}
 
 def mats(g):
     for k, (c, e) in NEON.items(): g.mat('mn_'+k, color=c, rough=.5, metal=0.0, emissive=e, estrength=7.0)
@@ -36,10 +36,10 @@ def holo(g, rng, x0, z0, x1, z1, ya, yb, atlas):
     else: sz = float(rng.uniform(z0+1, z1-1-sw)); p = [(x0-o, sy, sz), (x0-o, sy, sz+sw), (x0-o, sy+sh, sz+sw), (x0-o, sy+sh, sz)]
     g.quad('signs', p, [(u0, 1-v1), (u1, 1-v1), (u1, 1-v0), (u0, 1-v0)])
 
-def megatower(g, r, lot, y_base, H, style_key, atlas, col):
+def megatower(g, r, lot, y_base, H, style_key, atlas, col, flare=6.0):
     """y_base = roof of the detailed lower floors; H = total height above the ground (m)"""
     x0, z0, x1, z1 = lot; mats(g); ou, ov = float(r.random()*18), float(r.random()*28)
-    fx, fz = 6.0, 6.0                                                                                      # flare: how far the upper block overhangs the street
+    fx, fz = flare, flare                                                                                      # flare: how far the upper block overhangs the street
     X0, Z0, X1, Z1 = max(2.5, x0-fx), max(2.5, z0-fz), min(42.5, x1+fx), min(42.5, z1+fz)
     hh = H-y_base; yc = y_base
     # 1. cantilevered podium slab (dark underside + glowing edge band) and the flared lower tier
@@ -60,4 +60,32 @@ def megatower(g, r, lot, y_base, H, style_key, atlas, col):
     G.box(g, 'metal', cx-.35, yc, cz-.35, cx+.35, yc+(H-yc)+14, cz+.35, lambda f, a, b: (a, b))
     G.box(g, 'mn_red', cx-.6, yc+(H-yc)+14, cz-.6, cx+.6, yc+(H-yc)+15.2, cz+.6, lambda f, a, b: (0, 0), top=('mn_red', lambda x, z: (0, 0)))
     g.lights.insert(0, dict(pos=[float((X0+X1)/2), float(y_base-1.5), float(Z1-1.0)], color=[.25, .85, 1.0] if col == 'cyan' else [1.0, .2, .6], intensity=40.0, range=22.0, kind='neon'))   # glow under the overhang, spills onto the wet street
+    return H
+
+
+def megahq(g, r, lot, y_base, H):
+    """CCG headquarters: a black monolith (Tyrell/Wallace feel), cold white light strips, giant red alert screens, flared crown with a helipad."""
+    x0, z0, x1, z1 = lot; mats(g); ou, ov = float(r.random()*18), float(r.random()*28)
+    yc = y_base; hh = H-y_base
+    tier(g, 'mega_dark', x0-.8, z0-.8, x1+.8, z1+.8, yc, yc+2.0, 0, 0); yc += 2.0                          # cantilever collar
+    t1 = yc+hh*.72; tier(g, 'fac_dark', x0, z0, x1, z1, yc, t1, ou, ov)                                      # the monolith
+    strips(g, x0, z0, x1, z1, yc, t1, 'white', r, 6)
+    for face in range(4):                                                                                   # giant alert screens (red) high on every face
+        sh = 26.0; sy = t1-sh-8.0; sw = 9.0; o = .45
+        if face == 0: cx = (x0+x1)/2-sw/2; p = [(cx, sy, z1+o), (cx+sw, sy, z1+o), (cx+sw, sy+sh, z1+o), (cx, sy+sh, z1+o)]
+        elif face == 2: cx = (x0+x1)/2-sw/2; p = [(cx+sw, sy, z0-o), (cx, sy, z0-o), (cx, sy+sh, z0-o), (cx+sw, sy+sh, z0-o)]
+        elif face == 1: cz = (z0+z1)/2-sw/2; p = [(x1+o, sy, cz+sw), (x1+o, sy, cz), (x1+o, sy+sh, cz), (x1+o, sy+sh, cz+sw)]
+        else: cz = (z0+z1)/2-sw/2; p = [(x0-o, sy, cz), (x0-o, sy, cz+sw), (x0-o, sy+sh, cz+sw), (x0-o, sy+sh, cz)]
+        g.quad('mn_red', p, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    yc = t1
+    X0, Z0, X1, Z1 = x0-5, z0-5, x1+5, z1+5                                                                  # flared crown / helipad deck
+    tier(g, 'mega_dark', X0, Z0, X1, Z1, yc, yc+3.0, 0, 0); strips(g, X0, Z0, X1, Z1, yc, yc+3.0, 'red', r, 2); yc += 3.0
+    cx, cz = (X0+X1)/2, (Z0+Z1)/2
+    G.box(g, 'mn_white', cx-5, yc, cz-5, cx+5, yc+.12, cz+5, lambda f, a, b: (0, 0), top=('mn_white', lambda x, z: (0, 0)))   # helipad plate
+    G.box(g, 'mn_red', cx-3.5, yc+.12, cz-.5, cx+3.5, yc+.2, cz+.5, lambda f, a, b: (0, 0), top=('mn_red', lambda x, z: (0, 0)))     # "H" bars
+    G.box(g, 'mn_red', cx-3.5, yc+.12, cz-3.5, cx-2.5, yc+.2, cz+3.5, lambda f, a, b: (0, 0), top=('mn_red', lambda x, z: (0, 0)))
+    G.box(g, 'mn_red', cx+2.5, yc+.12, cz-3.5, cx+3.5, yc+.2, cz+3.5, lambda f, a, b: (0, 0), top=('mn_red', lambda x, z: (0, 0)))
+    G.box(g, 'metal', cx+X1-cx-3, yc, cz-.3, cx+X1-cx-2.4, yc+40, cz+.3, lambda f, a, b: (a, b))              # comms mast
+    G.box(g, 'mn_red', cx+X1-cx-3.3, yc+40, cz-.6, cx+X1-cx-2.1, yc+41.2, cz+.6, lambda f, a, b: (0, 0), top=('mn_red', lambda x, z: (0, 0)))
+    g.lights.insert(0, dict(pos=[float((x0+x1)/2), float(y_base-1.0), float(z1+2.5)], color=[.85, .93, 1.0], intensity=46.0, range=24.0, kind='neon'))   # cold white wash on the street
     return H

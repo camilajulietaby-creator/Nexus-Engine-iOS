@@ -32,17 +32,28 @@ def cyl(g, key, cx, cz, rad, y0, y1, n=12, top=None):
             a0, a1 = 2*np.pi*k/n, 2*np.pi*(k+1)/n; B_ = lambda a: (cx+rad*np.cos(a), y1, cz+rad*np.sin(a))
             g.tri(top, [(cx, y1, cz), B_(a0), B_(a1)][::-1] if False else [(cx, y1, cz), B_(a1), B_(a0)], [(.5, .5), (.5, .5), (.5, .5)])
 
-def gable(g, kmat, gmat, x0, z0, x1, z1, ye, rise, over=.4, ridge='z', uvs=1.0):
-    """pitched roof (two slopes + two gable triangles) over the box x0..x1, z0..z1 whose eaves are at height ye; ridge runs along `ridge`"""
-    x0, z0, x1, z1 = x0-over, z0-over, x1+over, z1+over; yr = ye+rise; xm, zm = (x0+x1)/2, (z0+z1)/2
+def gable(g, kmat, gmat, x0, z0, x1, z1, ye, rise, over=.4, ridge='z', uvs=1.0, over_end=None, soffit=True):
+    """pitched roof (two slopes + two gable triangles) over the box x0..x1, z0..z1 whose eaves are at height ye; ridge runs along `ridge`.
+    over = eave overhang across the slopes, over_end = overhang past the gable ends (default = over; 0 puts the gable triangles flush with the wall).
+    soffit: every face is also emitted facing the other way, so the underside of the overhang is not see-through (single-sided faces were culled from below)."""
+    oe = over if over_end is None else over_end
+    def Q(m, pts, uv):
+        g.quad(m, pts, uv)
+        if soffit: g.quad(m, pts[::-1], uv[::-1])
+    def T3(m, pts, uv):
+        g.tri(m, pts, uv)
+        if soffit: g.tri(m, pts[::-1], uv[::-1])
+    if ridge == 'x': x0, x1, z0, z1 = x0-oe, x1+oe, z0-over, z1+over
+    else: x0, x1, z0, z1 = x0-over, x1+over, z0-oe, z1+oe
+    yr = ye+rise; xm, zm = (x0+x1)/2, (z0+z1)/2
     if ridge == 'x':
-        g.quad(kmat, [(x0, ye, z1), (x1, ye, z1), (x1, yr, zm), (x0, yr, zm)], [(0, 0), ((x1-x0)/3, 0), ((x1-x0)/3, rise*1.6), (0, rise*1.6)])
-        g.quad(kmat, [(x1, ye, z0), (x0, ye, z0), (x0, yr, zm), (x1, yr, zm)], [(0, 0), ((x1-x0)/3, 0), ((x1-x0)/3, rise*1.6), (0, rise*1.6)])
-        g.tri(gmat, [(x1, ye, z1), (x1, ye, z0), (x1, yr, zm)], [(0, 0), (1, 0), (.5, .5)]); g.tri(gmat, [(x0, ye, z0), (x0, ye, z1), (x0, yr, zm)], [(0, 0), (1, 0), (.5, .5)])
+        Q(kmat, [(x0, ye, z1), (x1, ye, z1), (x1, yr, zm), (x0, yr, zm)], [(0, 0), ((x1-x0)/3, 0), ((x1-x0)/3, rise*1.6), (0, rise*1.6)])
+        Q(kmat, [(x1, ye, z0), (x0, ye, z0), (x0, yr, zm), (x1, yr, zm)], [(0, 0), ((x1-x0)/3, 0), ((x1-x0)/3, rise*1.6), (0, rise*1.6)])
+        T3(gmat, [(x1, ye, z1), (x1, ye, z0), (x1, yr, zm)], [(0, 0), (1, 0), (.5, .5)]); T3(gmat, [(x0, ye, z0), (x0, ye, z1), (x0, yr, zm)], [(0, 0), (1, 0), (.5, .5)])
     else:
-        g.quad(kmat, [(x1, ye, z1), (x1, ye, z0), (xm, yr, z0), (xm, yr, z1)], [(0, 0), ((z1-z0)/3, 0), ((z1-z0)/3, rise*1.6), (0, rise*1.6)])
-        g.quad(kmat, [(x0, ye, z0), (x0, ye, z1), (xm, yr, z1), (xm, yr, z0)], [(0, 0), ((z1-z0)/3, 0), ((z1-z0)/3, rise*1.6), (0, rise*1.6)])
-        g.tri(gmat, [(x0, ye, z1), (x1, ye, z1), (xm, yr, z1)], [(0, 0), (1, 0), (.5, .5)]); g.tri(gmat, [(x1, ye, z0), (x0, ye, z0), (xm, yr, z0)], [(0, 0), (1, 0), (.5, .5)])
+        Q(kmat, [(x1, ye, z1), (x1, ye, z0), (xm, yr, z0), (xm, yr, z1)], [(0, 0), ((z1-z0)/3, 0), ((z1-z0)/3, rise*1.6), (0, rise*1.6)])
+        Q(kmat, [(x0, ye, z0), (x0, ye, z1), (xm, yr, z1), (xm, yr, z0)], [(0, 0), ((z1-z0)/3, 0), ((z1-z0)/3, rise*1.6), (0, rise*1.6)])
+        T3(gmat, [(x0, ye, z1), (x1, ye, z1), (xm, yr, z1)], [(0, 0), (1, 0), (.5, .5)]); T3(gmat, [(x1, ye, z0), (x0, ye, z0), (xm, yr, z0)], [(0, 0), (1, 0), (.5, .5)])
 
 def neon_signs(g, r, x0, z0, x1, z1, ylo, yhi, count):
     names = list(ATLAS['rects'].keys())
@@ -106,7 +117,7 @@ def build_f(seed):                                                  # two rows o
         for i in range(4):
             x0 = 10.0+i*6.4; x1 = x0+6.0; fl = int(r.integers(2, 4)); ye = H+fl*3.2; ou = r.random()*18
             box(g, fk, x0, H, z0, x1, ye, z1, lambda f, a, b, ou=ou: ((a+ou)/18.0, (b-H)/28.0+.0), top=('concrete', lambda x, z: (x/4, z/4)))
-            gable(g, 'roof', 'concrete', x0, z0, x1, z1, ye, 2.2+r.random()*.8, over=.35, ridge='z')
+            gable(g, 'roof', 'concrete', x0, z0, x1, z1, ye, 2.2+r.random()*.8, over=.15, over_end=0.0, ridge='z')   # row houses are 0.4 m apart: eaves must not reach the neighbour, gable ends flush with the wall
             zf = z0 if front < 0 else z1                                                         # entrance steps + balcony on the street side
             box(g, 'concrete', x0+2.0, H, zf-(1.0 if front < 0 else 0), x0+4.0, H+.3, zf+(0 if front < 0 else 1.0), T4, top=('concrete', lambda x, z: (x/4, z/4)))
             if fl >= 3: box(g, 'fence', x0+1.0, H+3.2, zf-(.9 if front < 0 else 0), x1-1.0, H+4.2, zf+(0 if front < 0 else .9), M2, top=('fence', lambda a, b: (a, b)))

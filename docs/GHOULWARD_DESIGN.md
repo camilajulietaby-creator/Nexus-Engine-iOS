@@ -193,3 +193,9 @@ Medido con el controlador real y los huesos del animador (`testWeaponDump`, `NX_
 - `QualityLevel::SuperXDR` (5º nivel, 3 toques cicla Low→…→Ultra→Super XDR): Ultra + sol ×4, bloom fuerte (0,16, 6 niveles), SSR 1,4 con 40 pasos, niebla volumétrica, contraste/saturación y viñeta cinematográficos.
 - Ghoul Ward arranca de noche (21:30): para ver el sol, cambiar la hora con `environment.time` (p. ej. 17–19).
 - NO verificado en dispositivo: el aspecto. Se verifica con el workflow `metal-tests` (imágenes `nexus_sun_*.ppm`, `nexus_superxdr.ppm`).
+
+## Casas en Hilera / techos (análisis 8)
+- Bug: `gable()` extendía el techo `over` m en TODAS las direcciones: los triángulos de los hastiales quedaban flotando 35 cm delante de la pared (techo "desconectado") y, como las casas están separadas 0,4 m, los aleros de dos casas vecinas (2×0,35 m) se cruzaban y sobresalían. Además cada cara era de un solo lado: desde abajo (bajo el alero) el techo se descartaba y se veía el cielo.
+- Arreglo: `over_end` (voladizo en los extremos del hastial; 0 = triángulos al ras de la pared), alero de las casas 0,15 m (2×0,15 < 0,4), y cada cara del techo se emite también al revés (`soffit=True`) para que la parte de abajo no sea transparente. También aplica al santuario (block_i).
+- `tools/city/analysis/roofgap.py`: lanza rayos hacia arriba desde celdas interiores para detectar huecos en techos. Resultado: ningún interior entrable de las manzanas tiene hueco, salvo `Landmark_Obra` (obra en construcción, abierta por diseño) y las manzanas abiertas (plaza, mercado, estadio, vías).
+- Asfalto: la textura de calle es un tile de 45 m (2048 px) con manchas y cruces peatonales ya horneados; cada manzana repite las mismas manchas. No se encontró un bug de geometría; pendiente de captura del usuario.

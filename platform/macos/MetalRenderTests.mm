@@ -8,6 +8,7 @@
 #import <Metal/Metal.h>
 #include "MetalDevice.h"
 #include "render/SampleScene.h"
+#include "particles/GpuParticleSim.h"
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -80,6 +81,33 @@ int main(int argc,char** argv){ @autoreleasepool {
   ab("exposure_+1",[](RenderSettings& s){ s.color.exposureCompensation=1.f; },2.0);
   ab("ssr_dof_mblur",[](RenderSettings& s){ s.ssr.enabled=true; s.dof.enabled=true; s.dof.focusDistance=4.f; s.motionBlur.enabled=true; },0.2);
   ab("night",[](RenderSettings& s){ s.sky.timeOfDay=1.f; },5.0);
+  // ---- particles on the real GPU ----
+  // The C++ side packs a particle instance into 48 bytes; the MSL struct must use packed_float3 or it reads 64-byte records (garbage sizes / positions, reads past the buffer).
+  // A bright green additive quad is placed straight ahead of the camera: the centre of the image must turn green. With the old layout nothing (or garbage) appeared.
+  {
+    r.settings=RenderSettings::preset(QualityLevel::High); r.settings.dynamicResolution.enabled=false;
+    scene.camera().position={0,4,18}; scene.camera().yaw=0; scene.camera().pitch=-.18f;
+    const Vec3 fwd{0.f,std::sin(-.18f),-std::cos(-.18f)}; const Vec3 P{0.f+0.f,4.f+fwd.y*5.f,18.f+fwd.z*5.f};
+    auto greenness=[&](const ImageStats& im){ double acc=0; int n=0; if(!im.valid||im.w<W||im.h<H) return 0.0;
+      for(int y=(int)H/2-8;y<=(int)H/2+8;y++) for(int x=(int)W/2-8;x<=(int)W/2+8;x++){ const uint8_t* q=&im.px[((size_t)y*im.w+x)*4]; acc+=(double)q[1]-std::max(q[0],q[2]); n++; } return acc/n; };
+    auto frames=[&](int n,auto submit){ for(int i=0;i<n;i++){ scene.update(1.f/60.f,{}); submit(); RenderStats st=scene.render(); CHECK(st.skipped==0); } return grab(*dev); };
+    ImageStats none=frames(6,[]{}); const double g0=greenness(none);
+    // CPU path: 100 instances, only the last one visible
+    std::vector<ParticleInstanceGPU> inst(100); for(auto& g:inst){ g=ParticleInstanceGPU{}; }
+    ParticleInstanceGPU& q=inst[99]; q.pos[0]=P.x; q.pos[1]=P.y; q.pos[2]=P.z; q.size=1.2f; q.color[0]=0.f; q.color[1]=6.f; q.color[2]=0.f; q.color[3]=1.f;
+    ImageStats cpu=frames(6,[&]{ r.submitParticles(inst.data(),(uint32_t)inst.size(),TextureId{},true,1,1); });
+    const double g1=greenness(cpu); std::printf("particles (CPU path): centre greenness %.1f -> %.1f\n",g0,g1); CHECK(g1-g0>60.0); writePPM(out+"/nexus_particles_cpu.ppm",cpu);
+    // GPU compute path
+    if(particles::GpuParticleSim::supported(r)){
+      particles::GpuParticleSim sim(r); ParticleEmitterC c; c.gpu=true; c.blend=ParticleBlend::Additive; c.space=ParticleSpace::World; c.shape=EmitShape::Point; c.maxParticles=512; c.rate=400.f;
+      c.lifeMin=c.lifeMax=1.5f; c.speedMin=c.speedMax=0.f; c.gravity=0.f; c.sizeStart=c.sizeEnd=1.2f; c.sizeVariance=0.f; c.colorStart=c.colorEnd=Vec3{0,1,0}; c.alphaStart=c.alphaEnd=1.f; c.fadeIn=0.f; c.intensity=6.f; c.loop=true;
+      CHECK(sim.configure(c)); const Mat4 Wm=Mat4::TRS(P,Quat{},Vec3{1,1,1});
+      ImageStats gpu=frames(40,[&]{ sim.update(1.f/60.f,Wm,Vec3{0,0,0},1.f); sim.submit(TextureId{}); });
+      const double g2=greenness(gpu); std::printf("particles (GPU compute path): centre greenness %.1f -> %.1f\n",g0,g2); CHECK(g2-g0>60.0); writePPM(out+"/nexus_particles_gpu.ppm",gpu);
+      sim.release(); frames(2,[]{});
+    } else std::printf("particles (GPU compute path): compute not supported, skipped\n");
+    scene.camera().yaw=0; scene.camera().pitch=-.18f;
+  }
   rhi::MetalDiagnostics dg=rhi::metalDiagnostics(*dev);
   for(auto& m:dg.messages) std::printf("  metal: %s\n",m.c_str());
   CHECK(dg.commandBufferErrors==0&&dg.pipelineFailures==0&&dg.missingFunctions==0);

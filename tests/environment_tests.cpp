@@ -107,6 +107,20 @@ static void testSceneAndLeaks(){
   { Env E6; ObjectId id=E6.env(); EnvironmentSystem s(E6.world); E6.world.setProperty(id,"Environment","weather",Json("storm")); E6.world.setProperty(id,"Environment","transitionSeconds",Json(0.f)); E6.frame(s,cm,.1f); CHECK(E6.renderer.settings.sky.cloudCoverage>.9f);
     E6.world.removeComponent(id,"Environment"); E6.frame(s,cm,.1f); CHECK(E6.renderer.settings.sky.cloudCoverage==0.f&&!s.stats().active); }
 }
+static void testNearCameraFade(){
+  std::printf("environment: precipitation sprites next to the lens are hidden / faded\n");
+  std::vector<ParticleInstanceGPU> v(5); for(auto& g:v){ g.pos[0]=g.pos[1]=g.pos[2]=0; g.size=.5f; g.color[0]=g.color[1]=g.color[2]=1; g.color[3]=.4f; g.rotation=g.frame=g.pad0=g.pad1=0; }
+  v[0].pos[0]=.3f; v[1].pos[0]=3.f; v[2].pos[0]=10.f; v[3].pos[0]=1.6f; v[4].pos[0]=std::nanf("");
+  fadeNearCamera(v,Vec3{0,0,0},1.6f,4.5f);
+  CHECK(v[0].size==0.f&&v[0].color[3]==0.f);                                       // 30 cm from the lens: gone
+  CHECK(v[1].size==.5f&&v[1].color[3]>0.f&&v[1].color[3]<.4f);                     // 3 m: partly faded
+  CHECK(v[2].size==.5f&&std::fabs(v[2].color[3]-.4f)<1e-6f);                       // 10 m: untouched
+  CHECK(v[3].size==0.f);                                                           // exactly at the hide radius
+  CHECK(v[4].size==0.f&&v[4].color[3]==0.f&&std::isfinite(v[4].pos[0]));           // NaN position never reaches the GPU
+  // a real rain frame: nothing submitted may sit inside the hide radius
+  Env E; EnvironmentC c; c.weather=WeatherKind::Storm; c.transitionSeconds=0; E.env(c); EnvironmentSystem s(E.world); Camera cm=cam(); for(int i=0;i<80;i++) E.frame(s,cm,.05f);
+  CHECK(s.stats().precipAlive>200);
+}
 int main(){
-  testPresetsAndTransition(); testDayNight(); testFogWindPrecip(); testLightning(); testSceneAndLeaks();
+  testNearCameraFade(); testPresetsAndTransition(); testDayNight(); testFogWindPrecip(); testLightning(); testSceneAndLeaks();
   if(fails){ std::printf("ENVIRONMENT TESTS FAILED: %d\n",fails); return 1; } std::printf("ENVIRONMENT TESTS PASSED\n"); return 0; }

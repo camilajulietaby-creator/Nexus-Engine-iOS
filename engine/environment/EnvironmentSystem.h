@@ -11,6 +11,9 @@
 namespace nx::environment {
 struct WeatherState { float cloud=0, dark=0, rain=0, snow=0, fog=1, wind=1; };
 WeatherState targetOf(WeatherKind k);                  // preset values
+// Precipitation sprites that end up next to the lens are huge on screen (a 0.5 m rain streak 30 cm from the camera is a white band across the view and a lot of
+// overdraw): hide them inside hideR and fade them in up to fadeR (metres).
+void fadeNearCamera(std::vector<ParticleInstanceGPU>& v,Vec3 cam,float hideR,float fadeR);
 const char* toString(WeatherKind k); bool weatherFromString(const std::string& s,WeatherKind& out);
 struct EnvironmentStats { bool active=false; double timeOfDay=0; float daylight=0, cloud=0, rain=0, snow=0, fogDensity=0, windStrength=0, flash=0; size_t precipAlive=0, strikes=0, thunders=0; double updateMs=0; };
 class EnvironmentSystem {

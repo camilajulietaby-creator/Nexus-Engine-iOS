@@ -25,6 +25,13 @@ bool weatherFromString(const std::string& s,WeatherKind& o){ for(int i=0;i<7;i++
 EnvironmentSystem::EnvironmentSystem(World& w,audio::AudioSystem* a,vegetation::VegetationSystem* v):w_(w),audio_(a),veg_(v){}
 EnvironmentSystem::~EnvironmentSystem(){ reset(); }
 ObjectId EnvironmentSystem::findActive()const{ for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->environment&&o->environment->enabled&&w_.effectiveVisible(id)) return id; } return 0; }
+void fadeNearCamera(std::vector<ParticleInstanceGPU>& v,Vec3 cam,float hideR,float fadeR){
+  if(!(fadeR>hideR)) fadeR=hideR+.01f;
+  for(ParticleInstanceGPU& g:v){
+    const float dx=g.pos[0]-cam.x, dy=g.pos[1]-cam.y, dz=g.pos[2]-cam.z; const float d=std::sqrt(dx*dx+dy*dy+dz*dz);
+    if(!(d<fadeR)) continue;                                                      // far enough (also skips NaN positions, which are dropped below)
+    if(d<=hideR){ g.size=0.f; g.color[3]=0.f; } else { const float k=(d-hideR)/(fadeR-hideR); g.color[3]*=k*k; } }
+  for(ParticleInstanceGPU& g:v) if(!std::isfinite(g.pos[0])||!std::isfinite(g.pos[1])||!std::isfinite(g.pos[2])||!std::isfinite(g.size)){ g.size=0.f; g.color[3]=0.f; g.pos[0]=g.pos[1]=g.pos[2]=0.f; } }
 void EnvironmentSystem::stopAmbience(){ if(audio_&&rainVoice_){ audio_->mixer().stop(rainVoice_); } rainVoice_=0; }
 void EnvironmentSystem::reset(){
   Renderer& R=w_.renderer(); if(moon_.valid()){ R.removeLight(moon_); moon_={}; } if(rainTex_.valid()){ R.textures().release(rainTex_); rainTex_={}; }
@@ -94,8 +101,8 @@ void EnvironmentSystem::update(const Camera& cam,float dt,bool advance){
     Mat4 W=Mat4::TRS(cam.position+Vec3{0,7.f,0},Quat{},{1,1,1}); snow_.update(dt,W,g,1.f,cap); }
   (void)rainI;
   stats_.precipAlive=rain_.alive()+snow_.alive();
-  if(rain_.alive()){ scratch_.clear(); rain_.build(scratch_,Mat4{},cam.position,false); R.submitParticles(scratch_.data(),(uint32_t)scratch_.size(),rainTex_,false,1,1); }
-  if(snow_.alive()){ scratch_.clear(); snow_.build(scratch_,Mat4{},cam.position,false); R.submitParticles(scratch_.data(),(uint32_t)scratch_.size(),TextureId{},false,1,1); }
+  if(rain_.alive()){ scratch_.clear(); rain_.build(scratch_,Mat4{},cam.position,false); fadeNearCamera(scratch_,cam.position,1.6f,4.5f); R.submitParticles(scratch_.data(),(uint32_t)scratch_.size(),rainTex_,false,1,1); }
+  if(snow_.alive()){ scratch_.clear(); snow_.build(scratch_,Mat4{},cam.position,false); fadeNearCamera(scratch_,cam.position,.6f,1.8f); R.submitParticles(scratch_.data(),(uint32_t)scratch_.size(),TextureId{},false,1,1); }
   // ---- rain bed ----
   if(audio_&&rainClip_){ const float vol=std::min(.8f,rainAmt*.35f); if(vol>.02f){ audio::VoiceParams p; p.spatial=false; p.loop=true; p.volume=vol; if(!rainVoice_||!audio_->mixer().isActive(rainVoice_)) rainVoice_=audio_->mixer().play(rainClip_,p); else audio_->mixer().setParams(rainVoice_,p); } else stopAmbience(); }
   stats_.timeOfDay=time_; stats_.daylight=daylight_; stats_.cloud=cur_.cloud; stats_.rain=cur_.rain; stats_.snow=cur_.snow; stats_.fogDensity=F.enabled?F.density:0.f; stats_.windStrength=windNow_; stats_.flash=flash_;

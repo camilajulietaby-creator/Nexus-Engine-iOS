@@ -48,7 +48,7 @@ jobs:
 
   metal-tests:   # renders the engine on a real GPU (headless) and checks images + Metal diagnostics
     if: github.event_name == 'workflow_dispatch'   # needs a GPU runner; macOS arm64 capacity was too scarce to block every push
-    runs-on: macos-15
+    runs-on: macos-15-intel   # the arm64 runner (macos-15) was never picked up; the Intel pool is the one that gets scheduled
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build-metal -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_METAL_TESTS=ON

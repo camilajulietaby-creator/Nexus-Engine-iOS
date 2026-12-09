@@ -121,6 +121,13 @@ static void testNearCameraFade(){
   Env E; EnvironmentC c; c.weather=WeatherKind::Storm; c.transitionSeconds=0; E.env(c); EnvironmentSystem s(E.world); Camera cm=cam(); for(int i=0;i<80;i++) E.frame(s,cm,.05f);
   CHECK(s.stats().precipAlive>200);
 }
+static void testRainOffByDefault(){
+  std::printf("environment: rain is off by default, weather still works\n");
+  EnvironmentSystem::defaultRainEnabled=false;
+  { Env E; EnvironmentC c; c.weather=WeatherKind::Storm; c.transitionSeconds=0; E.env(c); EnvironmentSystem s(E.world); Camera cm=cam(); for(int i=0;i<80;i++) E.frame(s,cm,.05f);
+    CHECK(s.stats().active&&s.stats().rain>0.f&&s.stats().precipAlive==0&&s.stats().cloud>.5f); }          // storm sky, no precipitation sprites
+  EnvironmentSystem::defaultRainEnabled=true;
+}
 int main(){
-  testNearCameraFade(); testPresetsAndTransition(); testDayNight(); testFogWindPrecip(); testLightning(); testSceneAndLeaks();
+  EnvironmentSystem::defaultRainEnabled=true; testRainOffByDefault(); testNearCameraFade(); testPresetsAndTransition(); testDayNight(); testFogWindPrecip(); testLightning(); testSceneAndLeaks();
   if(fails){ std::printf("ENVIRONMENT TESTS FAILED: %d\n",fails); return 1; } std::printf("ENVIRONMENT TESTS PASSED\n"); return 0; }

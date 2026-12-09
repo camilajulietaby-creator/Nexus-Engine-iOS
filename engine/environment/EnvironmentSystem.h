@@ -21,6 +21,9 @@ public:
   EnvironmentSystem(World& w,audio::AudioSystem* audio=nullptr,vegetation::VegetationSystem* veg=nullptr);
   ~EnvironmentSystem();
   bool volumetricFog=false; float volumetricDensity=.02f;   // Stage 9.5: weather fog also drives the ray-marched volumetric fog (density = volumetricDensity x fog multiplier)
+  // Rain / storm precipitation (particles + rain sound) is OFF by default: on device it froze the app (see git log). Weather still changes sky, clouds, fog and lightning.
+  // The unit tests turn it on with defaultRainEnabled so the precipitation code stays covered.
+  static inline bool defaultRainEnabled=false; bool rainEnabled=defaultRainEnabled;
   float qualityScale=1.f;   // governor: multiplies the precipitation particle count / rate (0..1)
   void bindAudio(audio::AudioSystem* a){ audio_=a; } void bindVegetation(vegetation::VegetationSystem* v){ veg_=v; }
   // After World::sync, before Renderer::render. advance: let time of day run (Play mode / preview); the weather itself always evolves. cam: precipitation follows it.

@@ -198,6 +198,7 @@ public:
   bool step();                                                  // one fixed step; only while playing and paused
   bool isPlaying()const{ return playing_; } bool isPaused()const{ return playing_&&paused_; }
   phys::ScenePhysics* simulation(){ return sim_.get(); }
+  PlayerRig* playerRig(){ return rig_.get(); }                  // Royale modules read the camera / aim through it
   void setJobSystem(JobSystem* j){ jobs_=j; }                   // optional: parallel narrow phase for the simulation
   // ---------------------------------------------------------------- navigation + audio (Stage 9.1)
   // Play mode frame order: scripts.update -> nav.update -> animation -> physics -> audio.update -> scripts.endFrame. Both systems are created lazily.
@@ -230,6 +231,7 @@ public:
   ObjectId placeProp(const std::string& key,const Vec3& pos,float yawDeg,std::string* err=nullptr);   // a bundled Blender prop (balcony, streetlight, window, fire_escape, vending) copied into the project and placed loose
   bool buildGhoulWard(std::string* err=nullptr);   // starter project scene: 3 x 3 Tokyo-style city, a playable hero at the central crossing, district markers; saved as Scenes/GhoulWard.nxscene
   bool buildPuertoMadero(std::string* err=nullptr);   // Madero Express starter scene (Puerto Madero, Buenos Aires); saved as Scenes/PuertoMadero.nxscene. editor/EditorMadero.cpp
+  bool buildMaderoRoyale(std::string* err=nullptr);   // Madero Royale (offline battle royale vs bots) arena scene; saved as Scenes/MaderoRoyale.nxscene. editor/EditorRoyaleMap.cpp
   ObjectId placeCityBlock(int variant,const Vec3& corner,std::string* err);   // a 45 x 45 m modern-Tokyo city block (street, sidewalks, buildings, lamps, neon lights) with its corner at `corner`
   ObjectId terrainTarget(ObjectId selected);                      // object that receives a Terrain: a bare empty / existing terrain, otherwise a NEW "Zona N" object (never a component of a character or prop)
   // ---- Nexus Modeler (beta): one EditMesh per modeled object, written to Assets/Models/Modeler/*.obj after every operation
@@ -335,6 +337,7 @@ private:
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;
   std::vector<ObjectState> playSnapshot_; SceneSettings playSettings_; ObjectId playCamera_=0; std::vector<Cmd> playUndo_, playRedo_;
   struct MaderoGame; std::shared_ptr<MaderoGame> madero_; void maderoFrame(float dt,bool run); void maderoMergeHud(Json& layout); void registerMaderoActions();   // Madero Express rules (EditorMaderoMissions.cpp)
+  struct RoyaleGame; std::shared_ptr<RoyaleGame> royale_; void royaleFrame(float dt,bool run); void royaleMergeHud(Json& layout); void registerRoyaleActions();   // Madero Royale (editor/EditorRoyale*.cpp, docs/ROYALE_DESIGN.md); contract in editor/RoyaleTypes.h
 };
 bool writeTestCharacterFiles(const std::string& absDir,std::string* err=nullptr);   // procedural test character (TestCharacter.gltf/.bin/.nxcontroller)
 }

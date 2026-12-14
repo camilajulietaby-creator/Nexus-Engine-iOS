@@ -25,7 +25,7 @@ target_include_directories(nexus_core PRIVATE third_party)
 target_link_libraries(nexus_core PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 target_compile_options(nexus_core PRIVATE -Wall -Wextra)
 # Editor core (Stage 5): headless C++ with no UI code. The runtime/game app does NOT link it (see platform/ios/project.yml targets).
-add_library(nexus_editor STATIC editor/Project.cpp editor/Gizmo.cpp editor/Editor.cpp editor/EditorViewport.cpp editor/EditorPanels.cpp editor/EditorPhysics.cpp editor/EditorAnimation.cpp editor/EditorScripting.cpp editor/EditorNavAudio.cpp editor/EditorTerrain.cpp editor/EditorNature.cpp editor/EditorCity.cpp editor/EditorMadero.cpp editor/EditorMaderoMissions.cpp editor/EditorMaderoAmbient.cpp editor/EditorMaderoStory.cpp editor/EditorHud.cpp editor/EditorCombat.cpp editor/EditorModeler.cpp editor/PlayerRig.cpp)
+add_library(nexus_editor STATIC editor/Project.cpp editor/Gizmo.cpp editor/Editor.cpp editor/EditorViewport.cpp editor/EditorPanels.cpp editor/EditorPhysics.cpp editor/EditorAnimation.cpp editor/EditorScripting.cpp editor/EditorNavAudio.cpp editor/EditorTerrain.cpp editor/EditorNature.cpp editor/EditorCity.cpp editor/EditorMadero.cpp editor/EditorMaderoMissions.cpp editor/EditorMaderoAmbient.cpp editor/EditorMaderoStory.cpp editor/EditorRoyale.cpp editor/EditorRoyaleDrop.cpp editor/EditorRoyaleZone.cpp editor/EditorRoyaleWeapons.cpp editor/EditorRoyaleCombat.cpp editor/EditorRoyaleGadgets.cpp editor/EditorRoyaleBots.cpp editor/EditorRoyaleBotSkills.cpp editor/EditorRoyaleLoot.cpp editor/EditorRoyaleInventory.cpp editor/EditorRoyaleMap.cpp editor/EditorRoyaleSquad.cpp editor/EditorRoyaleMeta.cpp editor/EditorRoyaleHud.cpp editor/EditorRoyaleFx.cpp editor/EditorHud.cpp editor/EditorCombat.cpp editor/EditorModeler.cpp editor/PlayerRig.cpp)
 target_include_directories(nexus_editor PUBLIC engine editor)
 target_link_libraries(nexus_editor PUBLIC nexus_core)
 target_compile_options(nexus_editor PRIVATE -Wall -Wextra)
@@ -35,7 +35,7 @@ target_link_libraries(nexus_bench PRIVATE nexus_core)
 target_compile_options(nexus_bench PRIVATE -Wall -Wextra)
 if(NX_BUILD_TESTS)
   enable_testing()
-  foreach(t core_tests render_tests material_tests model_tests lighting_tests world_tests editor_tests physics_tests scene_physics_tests animation_tests animation_system_tests scripting_tests nav_tests audio_tests particle_tests terrain_tests vegetation_tests water_tests environment_tests governor_tests perf_tests visibility_tests lod_tests memory_tests player_tests modeling_tests madero_tests madero_story_tests madero_qa_tests)
+  foreach(t core_tests render_tests material_tests model_tests lighting_tests world_tests editor_tests physics_tests scene_physics_tests animation_tests animation_system_tests scripting_tests nav_tests audio_tests particle_tests terrain_tests vegetation_tests water_tests environment_tests governor_tests perf_tests visibility_tests lod_tests memory_tests player_tests modeling_tests madero_tests madero_story_tests madero_qa_tests royale_core_tests royale_drop_tests royale_zone_tests royale_weapons_tests royale_combat_tests royale_gadgets_tests royale_bots_tests royale_botskills_tests royale_loot_tests royale_inventory_tests royale_map_tests royale_squad_tests royale_meta_tests royale_hud_tests royale_fx_tests)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} nexus_editor)
     target_compile_definitions(${t} PRIVATE NX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" NX_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
@@ -61,6 +61,21 @@ if(NX_BUILD_TESTS)
   add_test(NAME madero COMMAND madero_tests)
   add_test(NAME madero_story COMMAND madero_story_tests)
   add_test(NAME madero_qa COMMAND madero_qa_tests)
+  add_test(NAME royale_core COMMAND royale_core_tests)
+  add_test(NAME royale_drop COMMAND royale_drop_tests)
+  add_test(NAME royale_zone COMMAND royale_zone_tests)
+  add_test(NAME royale_weapons COMMAND royale_weapons_tests)
+  add_test(NAME royale_combat COMMAND royale_combat_tests)
+  add_test(NAME royale_gadgets COMMAND royale_gadgets_tests)
+  add_test(NAME royale_bots COMMAND royale_bots_tests)
+  add_test(NAME royale_botskills COMMAND royale_botskills_tests)
+  add_test(NAME royale_loot COMMAND royale_loot_tests)
+  add_test(NAME royale_inventory COMMAND royale_inventory_tests)
+  add_test(NAME royale_map COMMAND royale_map_tests)
+  add_test(NAME royale_squad COMMAND royale_squad_tests)
+  add_test(NAME royale_meta COMMAND royale_meta_tests)
+  add_test(NAME royale_hud COMMAND royale_hud_tests)
+  add_test(NAME royale_fx COMMAND royale_fx_tests)
   add_test(NAME scripting COMMAND scripting_tests)
   add_test(NAME navigation COMMAND nav_tests)
   add_test(NAME audio COMMAND audio_tests)
@@ -101,3 +116,105 @@ if(APPLE AND NX_BUILD_METAL_TESTS)
   enable_testing()
   add_test(NAME metal COMMAND metal_render_tests ${NX_METALLIB} ${CMAKE_CURRENT_SOURCE_DIR}/assets ${CMAKE_CURRENT_BINARY_DIR})
 endif()
+
+# ==== agent blocks: append ONLY inside your own block; never edit another block (see docs/project/AGENT_BRIEF.md) ====
+#
+#
+#
+# ---- E01 begin ----
+# ---- E01 end ----
+#
+#
+#
+# ---- E02 begin ----
+# ---- E02 end ----
+#
+#
+#
+# ---- E03 begin ----
+# ---- E03 end ----
+#
+#
+#
+# ---- E04 begin ----
+# ---- E04 end ----
+#
+#
+#
+# ---- E05 begin ----
+# ---- E05 end ----
+#
+#
+#
+# ---- E06 begin ----
+# ---- E06 end ----
+#
+#
+#
+# ---- E07 begin ----
+# ---- E07 end ----
+#
+#
+#
+# ---- E08 begin ----
+# ---- E08 end ----
+#
+#
+#
+# ---- E09 begin ----
+# ---- E09 end ----
+#
+#
+#
+# ---- E10 begin ----
+# ---- E10 end ----
+#
+#
+#
+# ---- G01 begin ----
+# ---- G01 end ----
+#
+#
+#
+# ---- G02 begin ----
+# ---- G02 end ----
+#
+#
+#
+# ---- G03 begin ----
+# ---- G03 end ----
+#
+#
+#
+# ---- G04 begin ----
+# ---- G04 end ----
+#
+#
+#
+# ---- G05 begin ----
+# ---- G05 end ----
+#
+#
+#
+# ---- G06 begin ----
+# ---- G06 end ----
+#
+#
+#
+# ---- P01 begin ----
+# ---- P01 end ----
+#
+#
+#
+# ---- P02 begin ----
+# ---- P02 end ----
+#
+#
+#
+# ---- Q01 begin ----
+# ---- Q01 end ----
+#
+#
+#
+# ---- Q02 begin ----
+# ---- Q02 end ----

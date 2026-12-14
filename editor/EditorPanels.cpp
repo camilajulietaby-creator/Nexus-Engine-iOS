@@ -287,9 +287,13 @@ void Editor::registerBuiltinActions(){
     ObjectId n=placeCityBlock(a["variant"].asInt(0),at,&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
   reg("template.ghoulward","Ghoul Ward starter","Create","",[this](const Json&){ std::string e; bool r=buildGhoulWard(&e); return res(r,e); },hasProject);
   reg("template.madero","Madero Express starter","Create","",[this](const Json&){ std::string e; bool r=buildPuertoMadero(&e); return res(r,e); },hasProject);
+  reg("template.royale","Madero Royale arena","Create","",[this](const Json&){ std::string e; bool r=buildMaderoRoyale(&e); return res(r,e); },hasProject);
   // ---- Madero gameplay actions ----
   registerMaderoActions();   // madero.* (status, shift, accept, shop, collection, save, hud, ambient inputs): editor/EditorMaderoMissions.cpp
   // ---- end Madero gameplay actions ----
+  // ---- Royale actions ----
+  registerRoyaleActions();   // royale.* : core registers its own and calls each module's register function (EditorRoyale.cpp)
+  // ---- end Royale actions ----
   reg("prop.place","Add Prop","Create","",[this](const Json& a){ std::string e; ObjectId n=placeProp(a["key"].asString(""),{camera.target.x,0.f,camera.target.z},a["yaw"].asFloat(0),&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
   reg("sign.hanging","Add Chinese Hanging Sign","Create","",[this](const Json& a){ std::string e; ObjectId n=placeHangingSign(a["variant"].asInt(0),{camera.target.x,3.f,camera.target.z},a["yaw"].asFloat(0),0,&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
   reg("modeler.new","New Model","Create","",[this](const Json& a){ std::string e; ObjectId n=modelerNew(a["kind"].asString("box"),&e,a); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);

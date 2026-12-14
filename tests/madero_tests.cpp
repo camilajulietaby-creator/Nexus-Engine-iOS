@@ -59,10 +59,15 @@ static void testMapScene(){
   CHECK(w.find(names["Ambiente (hora del dia)"][0])->environment.has_value());
   { int water=0; for(ObjectId i:w.allIds()){ const Object* o=w.find(i); if(o&&o->water) water++; } CHECK(water==7); int veg=0; for(ObjectId i:w.allIds()){ const Object* o=w.find(i); if(o&&o->vegetation) veg++; } CHECK(veg>=4); }
   { const Object* t=w.find(names["Reserva Ecologica - terreno"][0]); CHECK(t&&t->terrain.has_value()&&t->collider.has_value()); CHECK(fs::exists(ed.project().abs("Assets/Terrain/Reserva.nxterrain"))); }
+  E.ed.update(); E.am.waitIdle(); E.ed.update();
+  for(ObjectId i:w.allIds()){ const Object* o=w.find(i); if(!o||o->name.rfind("arch_",0)!=0) continue; AABB b=w.worldBounds(i); std::printf("  bounds %-28s x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f\n",o->name.c_str(),b.min.x,b.max.x,b.min.y,b.max.y,b.min.z,b.max.z); }   // real placed arch model boxes (log)
+  for(ObjectId i:w.allIds()){ const Object* o=w.find(i); if(!o) continue; AABB b=w.worldBounds(i);   // placed real models: ships sit inside their basin, mast turns with the deck, pasarela spans the dique
+    if(o->name.rfind("arch_nave_",0)==0){ CHECK(b.min.x>108.f&&b.max.x<168.f&&((b.min.z>235.f&&b.max.z<325.f)||(b.min.z>345.f&&b.max.z<435.f))); }
+    if(o->name=="arch_puente_mujer_mastil") CHECK(o->parent==names["Puente de la Mujer - pivote"][0]); }
   // physics: ground / water / building checks with raycasts from above
   phys::ScenePhysics sp(w); ed.terrainSystem().bindPhysics(&sp); std::string first; sp.start(&first); (void)first;
   struct Wb{ float x0,x1,z0,z1,y; std::string n; }; std::vector<Wb> wbs; for(ObjectId i:w.allIds()){ const Object* o=w.find(i); if(!o||!o->water) continue; const Vec3 p=w.worldTransform(i).position; wbs.push_back({p.x-o->water->sizeX*.5f,p.x+o->water->sizeX*.5f,p.z-o->water->sizeZ*.5f,p.z+o->water->sizeZ*.5f,p.y,o->name}); }
-  auto groundAt=[&](float x,float z,float& y){ phys::SceneRayHit h; if(!sp.raycast(Ray{{x,80,z},{0,-1,0}},200,h)) return false; y=h.point.y; return true; };
+  auto groundAt=[&](float x,float z,float& y){ phys::SceneRayHit h; if(!sp.raycast(Ray{{x,400,z},{0,-1,0}},800,h)) return false; y=h.point.y; return true; };
   auto reserveGround=[&](float x,float z){ float y=0; groundAt(x,z,y); return y; };
   auto walkable=[&](float x,float z,float refY,std::string& why){ float gy; if(!groundAt(x,z,gy)){ why="no ground"; return false; } if(std::fabs(gy-refY)>1.6f){ char b[96]; std::snprintf(b,sizeof b,"ground %.2f vs expected %.2f",gy,refY); why=b; return false; }
     for(const Wb& q:wbs) if(x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1&&gy<q.y+.02f){ why="inside water "+q.n; return false; } return true; };

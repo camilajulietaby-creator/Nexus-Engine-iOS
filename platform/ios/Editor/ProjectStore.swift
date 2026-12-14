@@ -49,6 +49,15 @@ enum ProjectStore {
     var m = meta(u); for (k, v) in kv { m[k] = v }
     if let d = try? JSONSerialization.data(withJSONObject: m, options: [.prettyPrinted]) { try? d.write(to: metaURL(u), options: .atomic) }
   }
+  /// True when the project opens in the Madero Express game mode (MaderoGameViewController) instead of the editor.
+  /// project.json "kind": "madero" = game, "editor" = always the editor; without a kind, the Madero template (or a project named "Madero Express…") is a game.
+  static func isMaderoGame(_ u: URL) -> Bool {
+    let m = meta(u); let kind = m["kind"] as? String ?? ""
+    if kind == "madero" { return true }
+    if kind == "editor" { return false }
+    if m["template"] as? String == "madero" { return true }
+    return u.lastPathComponent.hasPrefix("Madero Express")
+  }
   private static func sceneFiles(_ u: URL) -> [String] {
     ((try? fm.contentsOfDirectory(atPath: u.appendingPathComponent("Scenes").path)) ?? []).filter { $0.hasSuffix(".nxscene") }
   }

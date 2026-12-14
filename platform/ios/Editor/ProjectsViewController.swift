@@ -40,7 +40,7 @@ final class ProjectsViewController: UIViewController, UITableViewDataSource, UIT
     var c = cell.defaultContentConfiguration()
     c.text = p.name; c.textProperties.color = .white; c.textProperties.font = .systemFont(ofSize: 17, weight: .semibold)
     c.secondaryText = "\(df.string(from: p.modified)) · \(p.scenes) scene\(p.scenes == 1 ? "" : "s")"; c.secondaryTextProperties.color = UIColor(white: 0.65, alpha: 1)
-    c.image = UIImage(systemName: "cube.transparent.fill"); c.imageProperties.tintColor = UIColor(red: 0.2, green: 0.7, blue: 1, alpha: 1)
+    c.image = UIImage(systemName: ProjectStore.isMaderoGame(p.url) ? "gamecontroller.fill" : "cube.transparent.fill"); c.imageProperties.tintColor = UIColor(red: 0.2, green: 0.7, blue: 1, alpha: 1)
     cell.contentConfiguration = c; cell.accessoryType = .disclosureIndicator
     var bg = UIBackgroundConfiguration.listPlainCell(); bg.backgroundColor = UIColor(white: 1, alpha: 0.07); bg.cornerRadius = 12
     bg.backgroundInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0); cell.backgroundConfiguration = bg
@@ -51,7 +51,11 @@ final class ProjectsViewController: UIViewController, UITableViewDataSource, UIT
     let p = items[ip.row]
     let del = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, done in self?.confirmDelete(p); done(true) }
     let ren = UIContextualAction(style: .normal, title: "Rename") { [weak self] _, _, done in self?.rename(p); done(true) }; ren.backgroundColor = .systemBlue
-    return UISwipeActionsConfiguration(actions: [del, ren])
+    var acts = [del, ren]
+    if ProjectStore.isMaderoGame(p.url) {   // game projects open in game mode; this row action opens the editor instead
+      let ed = UIContextualAction(style: .normal, title: "Editor") { [weak self] _, _, done in self?.openEditor(p); done(true) }; ed.backgroundColor = .systemIndigo; acts.append(ed)
+    }
+    return UISwipeActionsConfiguration(actions: acts)
   }
 
   private func prompt(_ title: String, _ text: String, ok: String, _ done: @escaping (String) -> Void) {
@@ -65,8 +69,11 @@ final class ProjectsViewController: UIViewController, UITableViewDataSource, UIT
     a.addAction(UIAlertAction(title: "Ghoul Ward (starter: city + hero)", style: .default) { [weak self] _ in
       do { let u = try ProjectStore.create("Ghoul Ward"); ProjectStore.updateMeta(u, ["template": "ghoulward"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
     })
-    a.addAction(UIAlertAction(title: "Madero Express (Puerto Madero, Buenos Aires)", style: .default) { [weak self] _ in
-      do { let u = try ProjectStore.create("Madero Express"); ProjectStore.updateMeta(u, ["template": "madero"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
+    a.addAction(UIAlertAction(title: "Madero Express (juego: Puerto Madero, Buenos Aires)", style: .default) { [weak self] _ in
+      do { let u = try ProjectStore.create("Madero Express"); ProjectStore.updateMeta(u, ["template": "madero", "kind": "madero"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
+    })
+    a.addAction(UIAlertAction(title: "Madero Express (abrir en el editor)", style: .default) { [weak self] _ in
+      do { let u = try ProjectStore.create("Madero Express"); ProjectStore.updateMeta(u, ["template": "madero", "kind": "editor"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
     })
     a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
     a.popoverPresentationController?.sourceView = view; a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
@@ -90,6 +97,15 @@ final class ProjectsViewController: UIViewController, UITableViewDataSource, UIT
   }
   private func open(_ p: ProjectInfo) {
     ProjectStore.updateMeta(p.url, ["opened": Date().timeIntervalSince1970])
+    if ProjectStore.isMaderoGame(p.url) { openGame(p) } else { openEditor(p) }
+  }
+  private func openGame(_ p: ProjectInfo) {
+    let vc = MaderoGameViewController(projectURL: p.url); vc.modalPresentationStyle = .fullScreen
+    vc.onClose = { [weak self] in self?.reload() }
+    vc.onOpenEditor = { [weak self] in self?.openEditor(p) }
+    present(vc, animated: true)
+  }
+  private func openEditor(_ p: ProjectInfo) {
     let vc = EditorViewController(projectURL: p.url); vc.modalPresentationStyle = .fullScreen
     vc.onClose = { [weak self] in self?.reload() }
     present(vc, animated: true)

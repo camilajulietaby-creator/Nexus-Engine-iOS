@@ -1,0 +1,3 @@
+{"functions":{
+ "vs_fullscreen":"fullscreen.vert.spv","fs_solid":"solid.frag.spv","vs_tri":"tri.vert.spv","vs_quad_z":"quadz.vert.spv","vs_mesh":"mesh.vert.spv",
+ "vs_inst":"inst.vert.spv","fs_tex":{"file":"tex.frag.spv","entry":"main"},"fs_shadow":"shadow.frag.spv","fs_mrt":"mrt.frag.spv","cs_fill":"fill.comp.spv"}}

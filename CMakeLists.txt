@@ -132,6 +132,36 @@ endif()
 #
 #
 # ---- E03 begin ----
+find_package(Vulkan QUIET)
+if(Vulkan_FOUND)
+  option(NX_BUILD_VULKAN "Build the Vulkan 1.3 RHI backend (nexus_rhi_vulkan) and its tests" ON)
+else()
+  option(NX_BUILD_VULKAN "Build the Vulkan 1.3 RHI backend (nexus_rhi_vulkan) and its tests" OFF)
+endif()
+if(NX_BUILD_VULKAN AND Vulkan_FOUND)
+  add_library(nexus_rhi_vulkan STATIC engine/rhi/vulkan/VulkanDevice.cpp engine/rhi/vulkan/ShaderLibrary.cpp)
+  target_include_directories(nexus_rhi_vulkan PUBLIC engine)
+  target_link_libraries(nexus_rhi_vulkan PUBLIC Vulkan::Vulkan)
+  target_compile_options(nexus_rhi_vulkan PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
+  find_program(NX_GLSLANG glslangValidator)
+  if(NX_BUILD_TESTS AND NX_GLSLANG)
+    set(NX_VK_SHADER_OUT ${CMAKE_CURRENT_BINARY_DIR}/vulkan_shaders)
+    file(MAKE_DIRECTORY ${NX_VK_SHADER_OUT})
+    set(NX_VK_SPV "")
+    foreach(s fullscreen.vert solid.frag tri.vert quadz.vert mesh.vert inst.vert tex.frag shadow.frag mrt.frag fill.comp)
+      add_custom_command(OUTPUT ${NX_VK_SHADER_OUT}/${s}.spv COMMAND ${NX_GLSLANG} -V ${CMAKE_CURRENT_SOURCE_DIR}/tests/vulkan_shaders/${s} -o ${NX_VK_SHADER_OUT}/${s}.spv
+        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/vulkan_shaders/${s} COMMENT "glslang ${s}")
+      list(APPEND NX_VK_SPV ${NX_VK_SHADER_OUT}/${s}.spv)
+    endforeach()
+    configure_file(tests/vulkan_shaders/manifest.json ${NX_VK_SHADER_OUT}/manifest.json COPYONLY)
+    add_custom_target(vulkan_test_shaders DEPENDS ${NX_VK_SPV})
+    add_executable(vulkan_tests tests/vulkan_tests.cpp)
+    target_link_libraries(vulkan_tests PRIVATE nexus_rhi_vulkan)
+    target_compile_definitions(vulkan_tests PRIVATE NX_VK_SHADER_DIR="${NX_VK_SHADER_OUT}")
+    add_dependencies(vulkan_tests vulkan_test_shaders)
+    add_test(NAME vulkan COMMAND vulkan_tests)
+  endif()
+endif()
 # ---- E03 end ----
 #
 #

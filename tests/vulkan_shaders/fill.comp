@@ -1,0 +1,7 @@
+#version 450
+// cs_fill: data[i] = i*2 + bytes.x ; total thread count arrives as push constant (uvec4).
+layout(local_size_x=64) in;
+layout(std430,set=0,binding=0) buffer D { uint data[]; };
+layout(std430,set=0,binding=1) readonly buffer P { uvec4 params; };
+layout(push_constant) uniform PC { uvec4 threads; } pc;
+void main(){ uint i=gl_GlobalInvocationID.x; if(i>=pc.threads.x) return; data[i]=i*2u+params.x; }

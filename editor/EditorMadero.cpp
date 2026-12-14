@@ -2,6 +2,7 @@
 // Ground = solid slabs (collider) with four rectangular basins cut out for the Diques; water = Water bodies (surface -1.2 m, floor -4 m) fenced by low parapets so nobody walks in;
 // Reserva Ecologica = one Terrain tile (heightmap written from reserveH()) with a lagoon, paths painted on the splat map and Vegetation layers; river = two sea Water bodies.
 // Architecture / props / vehicles come from assets/models/madero/*.glb when they exist (other agents), otherwise a named primitive proxy ("PROXY <file>") is placed so the scene always builds.
+// Props / vehicles / NPC models face +Z (yaw 0 = heading +Z); their textures are external and copied to Assets/textures/madero.
 // Model origin convention ASSUMED (UNVERIFIED until the asset agents publish): origin at the centre of the footprint on the ground, long axis +X (galpones 40 x 20 m: yaw 90 aligns them with +Z).
 // Nothing here was seen on a device: visuals (water look, terrain, glass) are UNVERIFIED; geometry/markers are checked by tests/madero_tests.cpp on the Linux mock device.
 #include "Editor.h"
@@ -48,7 +49,7 @@ struct MP { Vec3 size{0,0,0}; int col=1; const char* name=nullptr; bool proxyOk=
 struct Builder {
   Editor& ed; World& w; std::string err; int proxies=0, models=0, objects=0;
   std::map<std::string,std::string> mats; std::map<std::string,bool> modelOk; std::vector<std::array<float,4>> blocks;   // blocks: cx,cz,hx,hz of solid footprints (for random scatter)
-  std::vector<Vec3> used; uint32_t rng=20240601u;
+  bool texCopied=false; std::vector<Vec3> used; uint32_t rng=20240601u;
   Builder(Editor& e):ed(e),w(e.world()){}
   float rnd(){ rng=rng*1664525u+1013904223u; return (float)(rng>>8)/16777216.f; }
   std::string mat(const std::string& key){ auto it=mats.find(key); if(it!=mats.end()) return it->second;
@@ -63,7 +64,8 @@ struct Builder {
   ObjectId blocker(const std::string& name,Vec3 c,Vec3 size,float yawDeg=0.f,ObjectId parent=0){ ObjectId o=empty(name,c,yawDeg,parent); if(!o) return 0; Transform t=w.local(o); t.scale=size; w.setLocal(o,t); collider(o,{1,1,1}); return o; }   // invisible wall
   void block(float cx,float cz,float hx,float hz){ blocks.push_back({cx,cz,hx,hz}); }
   bool haveModel(const std::string& file){ auto it=modelOk.find(file); if(it!=modelOk.end()) return it->second; std::error_code ec; bool ok=!ed.bundledAssetsRoot.empty()&&fs::is_regular_file(ed.bundledAssetsRoot+"/models/madero/"+file,ec);
-    if(ok){ fs::create_directories(ed.project().abs("Assets/Models/Madero"),ec); fs::copy_file(ed.bundledAssetsRoot+"/models/madero/"+file,ed.project().abs("Assets/Models/Madero/"+file),fs::copy_options::overwrite_existing,ec); ok=!ec; }
+    if(ok){ fs::create_directories(ed.project().abs("Assets/Models/Madero"),ec); fs::copy_file(ed.bundledAssetsRoot+"/models/madero/"+file,ed.project().abs("Assets/Models/Madero/"+file),fs::copy_options::overwrite_existing,ec); ok=!ec;
+      const std::string ts=ed.bundledAssetsRoot+"/textures/madero"; if(ok&&fs::is_directory(ts,ec)&&!texCopied){ texCopied=true; fs::create_directories(ed.project().abs("Assets/textures/madero"),ec); fs::copy(ts,ed.project().abs("Assets/textures/madero"),fs::copy_options::recursive|fs::copy_options::overwrite_existing,ec); } }   // glb textures are external (../../textures/madero relative to Assets/Models/Madero)
     modelOk[file]=ok; return ok; }
   // placeMaderoModel: the bundled model when assets/models/madero/<file> exists, else a named primitive proxy ("PROXY <file>", nominal size) so the scene always builds. pos = centre of the footprint on the ground.
   ObjectId placeMaderoModel(const std::string& file,Vec3 pos,float yawDeg,float scale=1.f,const MP& mp=MP()){

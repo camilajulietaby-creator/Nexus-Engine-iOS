@@ -29,7 +29,8 @@ float reserveH(float x,float z){                                                
   h-=1.1f*sstep((x-515.f)/45.f); h-=3.5f*sstep((x-560.f)/40.f); return h; }
 float groundY(float x,float z){ return x<300.f?0.f:reserveH(x,z); }
 struct Dique { const char* name; float a,b,zc; };                                              // water z-range [a,b] (x 108..168) and the z of its crossing
-const Dique kDiques[4]={{"Dique 4",15.f,105.f,60.f},{"Dique 3",125.f,215.f,170.f},{"Dique 2",235.f,325.f,280.f},{"Dique 1",345.f,435.f,390.f}};
+const Dique kDiques[4]={{"Dique 4",15.f,105.f,60.f},{"Dique 3",125.f,215.f,170.f},{"Dique 2",235.f,325.f,243.f},{"Dique 1",345.f,435.f,-1.f}};   // zc<0: no crossing (the frigate lies there)
+const float kCross[4]={60.f,170.f,280.f,390.f};                                              // avenue crosswalks (z)
 constexpr float kDx0=108.f, kDx1=168.f;
 Json v3(float x,float y,float z){ Json a=Json::array(); a.push(Json(x)); a.push(Json(y)); a.push(Json(z)); return a; }
 struct Mt { const char* key; float r,g,b,rough,metal,emis; };
@@ -44,7 +45,7 @@ const Proxy kProxies[]={{"arch_galpon_a.glb",40,14,20,"brick",false},{"arch_galp
   {"arch_grua_portuaria.glb",7,26,7,"crane",false},{"arch_pasarela.glb",60,.6f,4.5f,"wood",false},{"prop_farol.glb",.3f,5,.3f,"steel",false},{"prop_banco.glb",1.8f,.9f,.6f,"wood",false},{"prop_bolardo.glb",.3f,.8f,.3f,"steel",false},
   {"prop_ecobici.glb",1.8f,1.1f,.6f,"green",false},{"prop_carrito_choripan.glb",2.f,2.2f,1.2f,"red",false},{"prop_arbol_sauce.glb",5,7,5,"leaf",true},{"prop_arbol_ceibo.glb",5,6,5,"ceibo",true},{"prop_palo_borracho.glb",5,9,5,"leaf",true},
   {"veh_colectivo.glb",2.6f,3.2f,11,"blue",false},{"veh_auto_a.glb",1.9f,1.5f,4.4f,"red",false},{"veh_auto_b.glb",1.9f,1.5f,4.4f,"white",false},{"veh_auto_c.glb",1.9f,1.5f,4.4f,"steel",false},{"veh_bote.glb",2.4f,1.f,6.f,"white",false}};
-struct MP { Vec3 size{0,0,0}; int col=1; const char* name=nullptr; bool proxyOk=true; ObjectId parent=0; Vec3 colSize{0,0,0}, colCenter{0,0,0}; };   // col: 0 none, 1 mesh (model) / box (proxy), 2 explicit box
+struct MP { Vec3 size{0,0,0}; int col=1; const char* name=nullptr; bool proxyOk=true; ObjectId parent=0; Vec3 colSize{0,0,0}, colCenter{0,0,0}, sc{0,0,0}; };   // sc: non-uniform scale override   // col: 0 none, 1 mesh (model) / box (proxy), 2 explicit box
 
 struct Builder {
   Editor& ed; World& w; std::string err; int proxies=0, models=0, objects=0;
@@ -70,7 +71,7 @@ struct Builder {
   // placeMaderoModel: the bundled model when assets/models/madero/<file> exists, else a named primitive proxy ("PROXY <file>", nominal size) so the scene always builds. pos = centre of the footprint on the ground.
   ObjectId placeMaderoModel(const std::string& file,Vec3 pos,float yawDeg,float scale=1.f,const MP& mp=MP()){
     Transform t; t.position=pos; t.rotation=Quat::fromAxisAngle({0,1,0},yawDeg*kPi/180.f);
-    if(haveModel(file)){ ObjectId o=w.create(mp.name?mp.name:fs::path(file).stem().string(),mp.parent); if(!o) return 0; t.scale={scale,scale,scale}; w.setLocal(o,t); objects++; models++; w.addComponent(o,"Model"); w.setProperty(o,"Model","path",Json("Assets/Models/Madero/"+file));
+    if(haveModel(file)){ ObjectId o=w.create(mp.name?mp.name:fs::path(file).stem().string(),mp.parent); if(!o) return 0; t.scale=mp.sc.x>0.f?mp.sc:Vec3{scale,scale,scale}; w.setLocal(o,t); objects++; models++; w.addComponent(o,"Model"); w.setProperty(o,"Model","path",Json("Assets/Models/Madero/"+file));
       if(mp.col==1){ if(w.addComponent(o,"Collider")){ w.setProperty(o,"Collider","shape",Json("mesh")); w.setProperty(o,"Collider","mesh",Json("")); } } else if(mp.col==2) collider(o,mp.colSize,mp.colCenter); return o; }
     if(!mp.proxyOk) return 0;
     const Proxy* pr=nullptr; for(const Proxy& q:kProxies) if(file==q.file) pr=&q; Vec3 sz=mp.size.x>0.f?mp.size:(pr?Vec3{pr->sx,pr->sy,pr->sz}:Vec3{2,2,2}); sz=sz*scale; const char* m=pr?pr->mat:"concrete";
@@ -95,16 +96,16 @@ bool Editor::buildPuertoMadero(std::string* err){
   auto done=[&](const std::string& m){ endGroup(); return fail(m); };
   const float kZ=450.f;
   // ---------------------------------------------------------------- ground slabs (collider, top at y=0) with the four basins cut out; basin floor under the water
-  B.box("Suelo oeste",{54,-2.f,225},{108,4,450},"sidewalk",true); B.box("Suelo este",{234,-2.f,225},{132,4,450},"plaza",true);
-  { const float zs[5][2]={{0,15},{105,125},{215,235},{325,345},{435,450}}; for(int i=0;i<5;i++) B.box(std::string("Muelle transversal ")+std::to_string(i+1),{138,-2.f,(zs[i][0]+zs[i][1])*.5f},{60,4,zs[i][1]-zs[i][0]},"paving",true); }
-  B.box("Fondo de los diques",{138,-4.5f,225},{62,1,424},"concrete",true);
+  B.box("Suelo oeste",{54,-3.25f,225},{108,6.5f,450},"sidewalk",true); B.box("Suelo este",{234,-3.25f,225},{132,6.5f,450},"plaza",true);
+  { const float zs[5][2]={{0,15},{105,125},{215,235},{325,345},{435,450}}; for(int i=0;i<5;i++) B.box(std::string("Muelle transversal ")+std::to_string(i+1),{138,-3.25f,(zs[i][0]+zs[i][1])*.5f},{60,6.5f,zs[i][1]-zs[i][0]},"paving",true); }
+  B.box("Fondo de los diques",{138,-7.f,225},{62,1,424},"concrete",true);
   B.box("Fondo norte",{275,-.6f,-100},{900,1,200},"fondo"); B.box("Fondo sur",{275,-.6f,kZ+100},{900,1,200},"fondo"); B.box("Fondo oeste",{-100,-.6f,225},{200,1,900},"fondo");
   // ---------------------------------------------------------------- decals (visual only, 3 cm above the slab): avenue, sidewalks, bike lane, promenades, plaza, Costanera
   B.box("Avenida Alicia Moreau de Justo - calzada",{35,.015f,225},{26,.03f,450},"asphalt"); B.box("Vereda oeste",{15,.015f,225},{14,.03f,450},"sidewalk"); B.box("Vereda este",{60,.015f,225},{20,.03f,450},"sidewalk");
   B.box("Bicisenda",{49.75f,.025f,225},{3.5f,.03f,450},"bikelane"); B.box("Paseo de los Diques oeste",{99,.015f,225},{18,.03f,450},"paving"); B.box("Dique este - adoquines",{184,.015f,225},{32,.03f,450},"paving"); B.box("Plaza de las Torres",{235,.02f,225},{70,.03f,450},"plaza");
   B.box("Costanera Sur - paseo",{285,.025f,225},{30,.03f,450},"white"); B.box("Linea de borde oeste",{23.5f,.035f,225},{.2f,.02f,450},"white"); B.box("Linea de borde este",{46.5f,.035f,225},{.2f,.02f,450},"white");
-  for(int i=0;i<56;i++){ const float z=4.f+i*8.f; bool cw=false; for(const Dique& d:kDiques) if(std::fabs(z-d.zc)<5.f) cw=true; if(!cw) B.box("Linea central",{35,.035f,z},{.2f,.02f,3.f},"yellow"); }
-  for(const Dique& d:kDiques) for(int k=0;k<7;k++) B.box("Cebra",{24.5f+k*3.5f,.035f,d.zc},{1.2f,.02f,4.f},"white");
+  for(int i=0;i<56;i++){ const float z=4.f+i*8.f; bool cw=false; for(float c:kCross) if(std::fabs(z-c)<5.f) cw=true; if(!cw) B.box("Linea central",{35,.035f,z},{.2f,.02f,3.f},"yellow"); }
+  for(float c:kCross) for(int k=0;k<7;k++) B.box("Cebra",{24.5f+k*3.5f,.035f,c},{1.2f,.02f,4.f},"white");
   // ---------------------------------------------------------------- backdrop buildings west of the avenue (solid) and the world boundary (invisible 40 m walls)
   for(int i=0;i<12;i++){ const float z=18.f+i*37.5f, h=18.f+(float)((i*7)%5)*6.f; B.box(std::string("Edificio oeste ")+std::to_string(i+1),{4,h*.5f,z},{8,h,30},(i%2)?"beige":"concrete",true); }
   { struct Wl{ const char* n; float x,z,sx,sz; }; static const Wl walls[]={{"Limite oeste",-1.5f,225,3,456},{"Limite este",549.f,225,3,456},{"Limite norte",274,-1.5f,556,3},{"Limite sur",274,kZ+1.5f,556,3}};
@@ -114,28 +115,31 @@ bool Editor::buildPuertoMadero(std::string* err){
     if(!waterPreset(wb,"lake",&e)||!setProperty(wb,"Water","sizeX",Json(kDx1-kDx0+.4f),&e)||!setProperty(wb,"Water","sizeZ",Json(d.b-d.a+.4f),&e)||!setProperty(wb,"Water","gridCells",Json(20),&e)) return done("dique water: "+e);
     setProperty(wb,"Water","depthFade",Json(2.5f),&e); setProperty(wb,"Water","animDistance",Json(120.f),&e); setProperty(wb,"Water","wave1Amplitude",Json(.025f),&e); setProperty(wb,"Water","wave2Amplitude",Json(.012f),&e); setProperty(wb,"Water","wave3Amplitude",Json(0.f),&e);
     const float g=(std::string(d.name)=="Dique 3")?3.3f:2.55f;                                  // parapet gap half-width at the crossing (deck width + margin)
-    for(int side=0;side<2;side++){ const float x=side?kDx1+.175f:kDx0-.175f; const std::string sn=side?" este":" oeste"; B.box(std::string("Parapeto ")+d.name+sn+" norte",{x,.5f,(d.a+d.zc-g)*.5f},{.35f,1,d.zc-g-d.a},"concrete",true); B.box(std::string("Parapeto ")+d.name+sn+" sur",{x,.5f,(d.zc+g+d.b)*.5f},{.35f,1,d.b-d.zc-g},"concrete",true); }
+    for(int side=0;side<2;side++){ const float x=side?kDx1+.175f:kDx0-.175f; const std::string sn=side?" este":" oeste";
+      if(d.zc<0.f){ B.box(std::string("Parapeto ")+d.name+sn,{x,.5f,(d.a+d.b)*.5f},{.35f,1,d.b-d.a},"concrete",true); continue; }
+      B.box(std::string("Parapeto ")+d.name+sn+" norte",{x,.5f,(d.a+d.zc-g)*.5f},{.35f,1,d.zc-g-d.a},"concrete",true); B.box(std::string("Parapeto ")+d.name+sn+" sur",{x,.5f,(d.zc+g+d.b)*.5f},{.35f,1,d.b-d.zc-g},"concrete",true); }
     B.box(std::string("Parapeto ")+d.name+" norte",{138,.5f,d.a-.175f},{60.7f,1,.35f},"concrete",true); B.box(std::string("Parapeto ")+d.name+" sur",{138,.5f,d.b+.175f},{60.7f,1,.35f},"concrete",true);
-    for(float z=d.a+9.f;z<d.b-5.f;z+=18.f){ if(std::fabs(z-d.zc)<6.f) continue; B.placeMaderoModel("prop_bolardo.glb",{kDx0-1.2f,0,z},0,1,MP{{0,0,0},0}); B.placeMaderoModel("prop_bolardo.glb",{kDx1+1.2f,0,z},0,1,MP{{0,0,0},0}); } }
+    for(float z=d.a+9.f;z<d.b-5.f;z+=18.f){ if(d.zc>=0.f&&std::fabs(z-d.zc)<6.f) continue; B.placeMaderoModel("prop_bolardo.glb",{kDx0-1.2f,0,z},0,1,MP{{0,0,0},0}); B.placeMaderoModel("prop_bolardo.glb",{kDx1+1.2f,0,z},0,1,MP{{0,0,0},0}); } }
   // ---------------------------------------------------------------- crossings: three footbridges + Puente de la Mujer (swinging deck, pivot, blocker disabled by default)
-  for(const Dique& d:kDiques){ const bool puente=std::string(d.name)=="Dique 3"; const std::string cn=puente?"Puente de la Mujer":std::string("Pasarela ")+d.name;
-    if(puente){ ObjectId piv=B.empty("Puente de la Mujer - pivote",{138,0,d.zc}); MP mp; mp.col=2; mp.name="Puente de la Mujer - tablero"; mp.parent=piv; mp.colSize={60,.6f,6.f}; mp.size={60,.6f,6.5f}; const bool tm=B.haveModel("arch_puente_mujer_tablero.glb"); mp.colCenter={0,tm?-.3f:.3f,0};   // deck top flush with the quays (y 0)
-      ObjectId deck=B.placeMaderoModel("arch_puente_mujer_tablero.glb",{0,tm?0.f:-.6f,0},0,1,mp); if(!deck) return done("puente tablero");
-      B.blocker("Puente de la Mujer - baranda norte",{0,.5f,-3.15f},{60,1,.3f},0,deck); B.blocker("Puente de la Mujer - baranda sur",{0,.5f,3.15f},{60,1,.3f},0,deck);   // children of the deck: they swing with it
+  for(const Dique& d:kDiques){ if(d.zc<0.f) continue; const bool puente=std::string(d.name)=="Dique 3"; const std::string cn=puente?"Puente de la Mujer":std::string("Pasarela ")+d.name;
+    if(puente){ const float px=126.f; ObjectId piv=B.empty("Puente de la Mujer - pivote",{px,0,d.zc});   // real deck: 100 m, x -30..+70 about the pivot; scaled 0.6 so it spans the 60 m dique (x 108..168); mast + deck turn together about the pivot
+      const bool tm=B.haveModel("arch_puente_mujer_tablero.glb"); MP mp; mp.name="Puente de la Mujer - tablero"; mp.parent=piv; mp.size={100,1,10}; mp.col=tm?2:1; mp.colSize={100,1,9.4f}; mp.colCenter={20,-.5f,0};
+      ObjectId deck=B.placeMaderoModel("arch_puente_mujer_tablero.glb",tm?Vec3{0,0,0}:Vec3{12,-.6f,0},0,.6f,mp); if(!deck) return done("puente tablero");
+      B.blocker("Puente de la Mujer - baranda norte",{12,.5f,-3.15f},{60,1,.3f},0,piv); B.blocker("Puente de la Mujer - baranda sur",{12,.5f,3.15f},{60,1,.3f},0,piv);   // children of the pivot: they swing with the deck
       ObjectId bl=B.blocker("Puente - bloqueo apertura",{138,1.5f,d.zc},{60,3,7},0); if(!bl) return done("bloqueo"); setVisible(bl,false);       // invisible object = no collider; the ambient agent shows it while the bridge is open
-      B.placeMaderoModel("arch_puente_mujer_mastil.glb",{172.f,0,d.zc-4.f},0,1,MP{{3,32,3},1}); B.block(172.f,d.zc-4.f,2.f,2.f); }
-    else { const bool m=B.haveModel("arch_pasarela.glb"); if(m) B.placeMaderoModel("arch_pasarela.glb",{138,0,d.zc},0,1,MP{{0,0,0},0});
+      MP mm; mm.col=0; mm.parent=piv; B.placeMaderoModel("arch_puente_mujer_mastil.glb",{0,0,0},0,.6f,mm); }
+    else { const bool m=B.haveModel("arch_pasarela.glb"); if(m){ MP pm; pm.col=0; pm.sc={2.f,1.f,1.f}; B.placeMaderoModel("arch_pasarela.glb",{138,0,d.zc},0,1,pm); }   // 30 m model stretched x2 to span the dique
       ObjectId deck=m?B.empty(cn+" - cubierta",{138,-.3f,d.zc}):B.box(cn+" - cubierta",{138,-.3f,d.zc},{60,.6f,4.5f},"wood");
-      if(deck){ Transform t=w.local(deck); t.scale={60,.6f,4.5f}; w.setLocal(deck,t); B.collider(deck,{1,1,1}); }
+      if(deck){ Transform t=w.local(deck); t.scale={60,.6f,4.2f}; w.setLocal(deck,t); B.collider(deck,{1,1,1}); }
       B.box(cn+" - baranda norte",{138,.5f,d.zc-2.4f},{60,1,.3f},"steel",true); B.box(cn+" - baranda sur",{138,.5f,d.zc+2.4f},{60,1,.3f},"steel",true); } }
   // ---------------------------------------------------------------- galpones (8, brick docks, x 70..90, 40 x 20 m along Z) + restaurant signs + markers
-  static const char* gv[8]={"a","b","c","d","b","a","d","c"};
-  static const char* rest[8]={"Parrilla El Dique","Pizzeria La Costanera","Cafe del Puente","Heladeria Mate y Luna","Sushi Madero","Panaderia Los Ladrillos","Cantina Los Faroles","Empanadas Del Muelle"};
-  for(int i=0;i<8;i++){ const Dique& d=kDiques[i/2]; const float zc=d.a+((i%2)?68.f:22.f);
-    B.placeMaderoModel(std::string("arch_galpon_")+gv[i]+".glb",{80,0,zc},90,1,MP{{40,14,20},1}); B.block(80,zc,10,20);
-    B.box(std::string("Cartel - ")+rest[i],{90.15f,3.6f,zc},{.2f,.9f,4.f},"sign"); B.mk(std::string("Pedido - ")+rest[i],95.5f,zc); }
+  struct Gp{ const char* v; float len,zc; const char* name; };   // real lengths: a 40, b 48, c 32, d 40 m (20 m deep, front +Z); centres leave 6 m alleys at the crossings (z=60, 170, 243)
+  static const Gp gp[8]={{"a",40,36.5f,"Parrilla El Dique"},{"c",32,79.5f,"Pizzeria La Costanera"},{"d",40,146.5f,"Cafe del Puente"},{"c",32,189.5f,"Heladeria Mate y Luna"},{"a",40,266.5f,"Sushi Madero"},{"c",32,306.5f,"Panaderia Los Ladrillos"},{"b",48,372.f,"Cantina Los Faroles"},{"d",40,420.f,"Empanadas Del Muelle"}};
+  for(int i=0;i<8;i++){ const float zc=gp[i].zc, L=gp[i].len; MP mp; mp.size={L,14,20}; mp.col=2; mp.colSize={L,25,20}; mp.colCenter={0,12.5f,0};      // facades are zero-thickness: box collider over the footprint
+    B.placeMaderoModel(std::string("arch_galpon_")+gp[i].v+".glb",{80,0,zc},90,1,mp); B.block(81,zc,13,L*.5f+1.f);
+    if(!B.haveModel(std::string("arch_galpon_")+gp[i].v+".glb")) B.box(std::string("Cartel - ")+gp[i].name,{90.15f,3.6f,zc},{.2f,.9f,4.f},"sign"); B.mk(std::string("Pedido - ")+gp[i].name,95.5f,zc); }
   // ---------------------------------------------------------------- avenue furniture: trees, lamps, benches (models or proxies; see placeMaderoModel)
-  auto nearCross=[&](float z,float m){ for(const Dique& d:kDiques) if(std::fabs(z-d.zc)<m) return true; return false; };
+  auto nearCross=[&](float z,float m){ for(float c:kCross) if(std::fabs(z-c)<m) return true; return false; };
   { int k=0; for(float z=14.f;z<kZ-8.f;z+=22.f){ if(nearCross(z,7.f)) continue; static const char* tr[3]={"prop_arbol_ceibo.glb","prop_palo_borracho.glb","prop_arbol_sauce.glb"};
       B.placeMaderoModel(tr[k%3],{12.5f,0,z},(float)(k*47%360),1,MP{{0,0,0},0}); B.placeMaderoModel(tr[(k+1)%3],{55.f,0,z+8.f},(float)(k*83%360),1,MP{{0,0,0},0}); k++; }
     for(float z=30.f;z<kZ-10.f;z+=33.f){ if(nearCross(z,6.f)) continue; B.placeMaderoModel("prop_farol.glb",{20.f,0,z},0,1,MP{{0,0,0},0}); B.placeMaderoModel("prop_farol.glb",{53.f,0,z+12.f},0,1,MP{{0,0,0},0}); }
@@ -145,24 +149,25 @@ bool Editor::buildPuertoMadero(std::string* err){
     for(float z=50.f;z<kZ-30.f;z+=60.f){ if(nearCross(z,8.f)) continue; B.placeMaderoModel("prop_banco.glb",{276.f,0,z},90,1,MP{{0,0,0},0}); B.placeMaderoModel("prop_banco.glb",{172.f,0,z+15.f},-90,1,MP{{0,0,0},0}); }
     B.placeMaderoModel("prop_ecobici.glb",{60.f,0,120.f},0,1,MP{{0,0,0},0}); B.placeMaderoModel("prop_ecobici.glb",{60.f,0,121.8f},0,1,MP{{0,0,0},0}); B.placeMaderoModel("prop_ecobici.glb",{96.f,0,342.f},0,1,MP{{0,0,0},0}); B.placeMaderoModel("prop_ecobici.glb",{96.f,0,343.8f},0,1,MP{{0,0,0},0}); }
   // ---------------------------------------------------------------- towers (east of the diques) + icon tower + cranes + museum ships + boats
-  struct Tw{ const char* v; float x,z,h; const char* label; }; static const Tw towers[]={{"a",212,45,85,"Torre Aguamarina"},{"b",212,115,95,"Torre Cristal"},{"c",212,255,100,"Hotel Faro del Dique"},{"a",212,330,80,"Torre Delta"},{"b",212,418,90,"Torre Albatros"},
+  struct Tw{ const char* v; float x,z,h; const char* label; }; static const Tw towers[]={{"a",212,45,100.3f,"Torre Aguamarina"},{"b",212,115,95,"Torre Cristal"},{"c",212,255,100,"Hotel Faro del Dique"},{"a",212,330,80,"Torre Delta"},{"b",212,418,90,"Torre Albatros"},
     {"c",252,70,110,"Torre Horizonte"},{"a",252,150,85,"Torre Faro"},{"b",252,300,95,"Torre Mirador"},{"c",252,385,105,"Oficinas Torre Puerto"}};
-  for(const Tw& t:towers){ B.placeMaderoModel(std::string("arch_torre_vidrio_")+t.v+".glb",{t.x,0,t.z},0,1,MP{{24,t.h,24},1}); B.block(t.x,t.z,12,12); B.mk(std::string("Entrega - ")+t.label,t.x-17.f,t.z); }
-  B.placeMaderoModel("arch_torre_icono.glb",{248,0,225},0,1,MP{{12,130,12},1}); B.block(248,225,6,6); B.mk("Entrega - Torre Icono (lobby)",248,205.f);
-  { static const float cz[4]={35,100,255,365}; for(float z:cz){ B.placeMaderoModel("arch_grua_portuaria.glb",{185,0,z},90,1,MP{{7,26,7},1}); B.block(185,z,4,4); } }
-  B.placeMaderoModel("arch_nave_fragata.glb",{153,-1.8f,375},90,1,MP{{52,12,11},0}); B.placeMaderoModel("arch_nave_corbeta.glb",{153,-1.8f,418},90,1,MP{{28,8,8},0});
-  B.mk("Entrega - Fragata Museo",173,375); B.mk("Entrega - Corbeta Museo",173,418);
+  auto towerH=[](char v){ return v=='a'?100.3f:v=='b'?131.3f:148.3f; };   // real tower heights (a 100, b 131, c 148 m, ~27.5 m square, zero-thickness walls: box colliders)
+  for(const Tw& t:towers){ const float h=towerH(t.v[0]); MP mp; mp.size={25,h,25}; mp.col=2; mp.colSize={26.5f,h,26.5f}; mp.colCenter={0,h*.5f,0}; B.placeMaderoModel(std::string("arch_torre_vidrio_")+t.v+".glb",{t.x,0,t.z},0,1,mp); B.block(t.x,t.z,14.5f,14.5f); B.mk(std::string("Entrega - ")+t.label,t.x-17.f,t.z); }
+  { MP mp; mp.size={25,218,25}; mp.col=2; mp.colSize={22,218,22}; mp.colCenter={0,109,0}; B.placeMaderoModel("arch_torre_icono.glb",{248,0,225},0,1,mp); } B.block(248,225,12.5f,12.5f); B.mk("Entrega - Torre Icono (lobby)",248,203.f);
+  { static const float cz[4]={35,100,310,365}; for(float z:cz){ MP mp; mp.size={17,26,18.4f}; mp.col=2; mp.colSize={17,27,18.4f}; mp.colCenter={0,13.5f,0}; B.placeMaderoModel("arch_grua_portuaria.glb",{188,0,z},-90,1,mp); B.block(188,z,9.5f,9.5f); } }   // rails along z, jib over the dique (-x)
+  B.placeMaderoModel("arch_nave_fragata.glb",{153,kWaterY,396.5f},90,1,MP{{66,12,19},0}); B.placeMaderoModel("arch_nave_corbeta.glb",{153,kWaterY,287.f},90,1,MP{{61,8,8},0});   // origin at the waterline, bow +X -> yaw 90 puts the bow to the north; both inside their basins
+  B.mk("Entrega - Fragata Museo",173,396.5f); B.mk("Entrega - Corbeta Museo",173,287.f);
   { static const float bz[3][3]={{118,140,20},{160,200,100},{125,195,70}}; for(int i=0;i<3;i++) B.placeMaderoModel("veh_bote.glb",{bz[i][0],kWaterY-.05f,bz[i][1]},bz[i][2],1,MP{{0,0,0},0}); }
   // ---------------------------------------------------------------- buildings / kiosks: taller, bodegon, kiosco de la reserva, oficinas
   B.box("Taller - edificio",{80,2.5f,225},{14,5,10},"beige",true); B.block(80,225,7,5); B.mk("Taller - Tienda de equipo",71.f,225);
   B.box("Bodegon La Grua - kiosco",{284,1.75f,95},{8,3.5f,6},"brick",true); B.block(284,95,4,3); B.mk("Pedido - Bodegon La Grua",284,100.f);
   B.box("Kiosco de la Reserva",{330,1.5f,238},{6,3,5},"wood",true); B.block(330,238,3,2.5f); B.mk("Entrega - Kiosco de la Reserva",330,232.f);
-  B.mk("Entrega - Oficinas del Muelle",95.5f,22.f); B.mk("Entrega - Plaza de las Grullas",248,182.f); B.mk("Entrega - Pasarela Sur",101,395.f); B.mk("Entrega - Puente de la Mujer (mastil)",172,178.f); B.mk("Entrega - Mirador de la Costanera",296,60.f); B.mk("Entrega - Embarcadero Dique 2",176,300.f);
+  B.mk("Entrega - Oficinas del Muelle",95.5f,22.f); B.mk("Entrega - Plaza de las Grullas",248,182.f); B.mk("Entrega - Pasarela Sur",101,285.f); B.mk("Entrega - Puente de la Mujer (mastil)",103,178.f); B.mk("Entrega - Mirador de la Costanera",296,60.f); B.mk("Entrega - Embarcadero Dique 2",176,300.f);
   { static const float cp[4][2]={{66,105},{180,200},{286,150},{318,205}}; for(int i=0;i<4;i++){ std::snprintf(nm,sizeof nm,"Puesto choripan %02d",i+1); B.mk(nm,cp[i][0]-1.8f,cp[i][1]); std::snprintf(nm,sizeof nm,"Carrito %02d",i+1); B.placeMaderoModel("prop_carrito_choripan.glb",{cp[i][0],groundY(cp[i][0],cp[i][1]),cp[i][1]},90,1,MP{{0,0,0},1,nm}); B.block(cp[i][0],cp[i][1],1.2f,1.2f); } }
   B.mk("Spawn jugador",97,222,.06f);
   // ---------------------------------------------------------------- postcards
-  { struct Po{ const char* n; float x,z; }; static const Po po[]={{"Puente de la Mujer",101,190},{"Galpones al atardecer",174,250},{"Fragata Museo",174,355},{"Corbeta Museo",174,430.f},{"Torre Icono",235,205},{"Costanera Sur",285,225},{"Laguna de la Reserva",455,288},{"Rio de la Plata",542,225},
-      {"Avenida Alicia Moreau de Justo",52,300},{"Grua Portuaria",178,100},{"Dique 4 norte",138,7},{"Mirador de la Reserva",360,150}}; for(const Po& p:po) B.mk(std::string("Postal - ")+p.n,p.x,p.z); }
+  { struct Po{ const char* n; float x,z; }; static const Po po[]={{"Puente de la Mujer",101,190},{"Galpones al atardecer",174,250},{"Fragata Museo",174,372},{"Corbeta Museo",174,262},{"Torre Icono",235,205},{"Costanera Sur",285,225},{"Laguna de la Reserva",455,288},{"Rio de la Plata",542,225},
+      {"Avenida Alicia Moreau de Justo",52,300},{"Grua Portuaria",177,118},{"Dique 4 norte",138,7},{"Mirador de la Reserva",360,150}}; for(const Po& p:po) B.mk(std::string("Postal - ")+p.n,p.x,p.z); }
   // ---------------------------------------------------------------- Reserva Ecologica: terrain tile + collider + layers + paths, lagoon, vegetation; river
   { ObjectId t=w.create("Reserva Ecologica - terreno"); Transform tt; tt.position={300,0,0}; w.setLocal(t,tt); B.objects++;
     Json a=Json::object(); a.set("id",Json((double)t)); a.set("resolution",257); a.set("sizeX",300.f); a.set("sizeZ",450.f); a.set("generate",false); if(!terrainAction("create",a,&e)) return done("terrain: "+e);
@@ -195,17 +200,17 @@ bool Editor::buildPuertoMadero(std::string* err){
   for(int i=0;i<14;i++){ const float x=(i%2)?171.f:104.f, z=30.f+(i/2)*62.f; ObjectId l=createLight(LightType::Point); if(!l) continue; Transform t; t.position={x,4.6f,z}; w.setLocal(l,t); rename(l,"Luz farol"); w.setProperty(l,"Light","intensity",Json(35.f)); w.setProperty(l,"Light","range",Json(14.f)); Json c=v3(1.f,.78f,.5f); w.setProperty(l,"Light","color",c); B.objects++; }
   { ObjectId env=w.create("Ambiente (hora del dia)"); B.objects++; if(addEnvironment(env,&e)){ setProperty(env,"Environment","timeOfDay",Json(18.5f),&e); setProperty(env,"Environment","dayLengthMinutes",Json(48.f),&e); setProperty(env,"Environment","latitude",Json(-34.6f),&e); setProperty(env,"Environment","weather",Json("clear"),&e); setProperty(env,"Environment","lightning",Json(false),&e); setProperty(env,"Environment","fogScale",Json(.8f),&e); } }   // 48 real min = 24 h: the 14 h shift (08:00-22:00) lasts 28 real minutes; sunset start 18:30
   { typedef std::vector<std::array<float,2>> R; const std::vector<R> loops={ R{{100,60},{100,115},{176,115},{176,60}}, R{{100,115},{100,225},{176,225},{176,115}}, R{{100,225},{100,335},{176,335},{176,225}}, R{{100,335},{100,442},{176,442},{176,335}},
-      R{{17,30},{17,200},{55,200},{55,30}}, R{{17,240},{17,410},{55,410},{55,240}}, R{{274,30},{274,420},{296,420},{296,30}}, R{{233,225},{248,210},{263,225},{248,240}}, R{{330,225},{345,150},{400,100},{470,110},{520,150},{500,250},{430,235},{380,215}},
-      R{{455,350},{475,340},{485,320},{475,300},{455,290},{435,300},{425,320},{435,340}}, R{{380,215},{380,300},{420,360},{480,380},{520,330},{500,250},{430,235}}, R{{190,40},{190,420},{196,420},{196,40}} };
+      R{{17,30},{17,200},{55,200},{55,30}}, R{{17,240},{17,410},{55,410},{55,240}}, R{{274,30},{274,420},{296,420},{296,30}}, R{{220,225},{248,197},{276,225},{248,253}}, R{{330,225},{345,150},{400,100},{470,110},{520,150},{500,250},{430,235},{380,215}},
+      R{{455,350},{475,340},{485,320},{475,300},{455,290},{435,300},{425,320},{435,340}}, R{{380,215},{380,300},{420,360},{480,380},{520,330},{500,250},{430,235}}, R{{171,40},{171,420},{173,420},{173,40}} };
     for(size_t i=0;i<loops.size();i++){ std::snprintf(nm,sizeof nm,"Peaton ruta %02d",(int)i+1); B.route(nm,loops[i]); }
     B.route("Trafico ruta A",{{29,10},{29,225},{29,440},{41,440},{41,225},{41,10}}); B.route("Trafico ruta B",{{25,25},{25,225},{25,425},{45,425},{45,225},{45,25}});
     static const char* veh[6]={"veh_auto_a.glb","veh_auto_b.glb","veh_auto_c.glb","veh_colectivo.glb","veh_auto_a.glb","veh_colectivo.glb"}; static const float vp[6][3]={{29,60,0},{41,380,180},{29,300,0},{41,150,180},{29,420,0},{25,225,0}};
     for(int i=0;i<6;i++){ std::snprintf(nm,sizeof nm,"Trafico vehiculo %02d",i+1); B.placeMaderoModel(veh[i],{vp[i][0],0,vp[i][1]},vp[i][2],1,MP{{0,0,0},0,nm}); }
-    static const float gv2[8][3]={{80,14.5f,37},{80,14.5f,147},{80,14.5f,257},{80,14.5f,367},{185,25.f,35},{185,25.f,365},{543,0,120},{543,0,330}};
+    static const float gv2[8][3]={{80,30.f,36.5f},{80,30.f,146.5f},{80,30.f,266.5f},{80,30.f,372.f},{188,27.f,35},{188,27.f,365},{543,0,120},{543,0,330}};
     for(int i=0;i<8;i++){ std::snprintf(nm,sizeof nm,"Gaviota nido %02d",i+1); B.mkAt(nm,gv2[i][0],i>=6?groundY(gv2[i][0],gv2[i][2])+.3f:gv2[i][1],gv2[i][2]); } }
   // ---------------------------------------------------------------- collectibles (deterministic scatter, away from buildings / water / the avenue)
   { struct Z{ float x0,z0,x1,z1; int n; }; static const Z fz[]={{8,10,20,440,3},{92,10,106,440,3},{170,10,198,440,5},{200,170,268,280,3},{272,10,298,440,4},{305,10,545,440,8}}, mz[]={{52,10,68,440,3},{92,10,106,440,3},{170,10,198,440,3},{200,170,268,280,3},{272,10,298,440,3},{305,10,545,440,5}};
-    int n=0; for(int i=0;i<4;i++){ std::snprintf(nm,sizeof nm,"Figurita %02d",++n); B.mkAt(nm,80,.5f,kDiques[i].zc-1.f+(i%2)*2.f); B.used.push_back({80,0,kDiques[i].zc}); }       // hidden in the alleys between galpones
+    int n=0; for(int i=0;i<4;i++){ std::snprintf(nm,sizeof nm,"Figurita %02d",++n); { static const float az[4]={60.f,170.f,243.f,398.f}; B.mkAt(nm,80,.5f,az[i]-1.f+(i%2)*2.f); B.used.push_back({80,0,az[i]}); } }       // hidden in the alleys between galpones
     for(const Z& z:fz) for(int k=0;k<z.n;k++){ float x,zz; if(!B.scatterPoint(z.x0,z.z0,z.x1,z.z1,x,zz)) return done("figurita scatter"); B.used.push_back({x,0,zz}); std::snprintf(nm,sizeof nm,"Figurita %02d",++n); ObjectId o=B.box(nm,{x,groundY(x,zz)+.5f,zz},{.3f,.3f,.3f},"figurita",false,45.f); if(!o) return done("figurita"); }
     if(n!=30) return done("figurita count "+std::to_string(n)); n=0;
     for(const Z& z:mz) for(int k=0;k<z.n;k++){ float x,zz; if(!B.scatterPoint(z.x0,z.z0,z.x1,z.z1,x,zz)) return done("mate scatter"); B.used.push_back({x,0,zz}); std::snprintf(nm,sizeof nm,"Mate %02d",++n); ObjectId o=B.box(nm,{x,groundY(x,zz)+.6f,zz},{.3f,.4f,.3f},"mate",false,0.f,0,true); if(!o) return done("mate"); }

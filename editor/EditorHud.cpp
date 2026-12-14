@@ -111,7 +111,7 @@ Json Editor::hudLayoutJson(){
   Json tg=Json::array(); if(playing_&&rig_&&rig_->active()){ Camera c=viewCamera(); const float asp=c.aspect>0?c.aspect:(float)vw_/(float)vh_; const Mat4 m=c.proj(asp)*c.view(); const Vec3 pf=rig_->feet();
     for(const Foe& f:foes_){ if(f.dead) continue; const Object* o=w_.find(f.id); if(!o) continue; Vec3 p=w_.worldTransform(f.id).position; p.y+=2.2f; const Vec3 d=p-c.position; if(dot(d,c.forward())<=.1f) continue; if(length(p-pf)>30.f) continue;
       const Vec3 n=m.project(p); Json t=Json::object(); t.set("x",(double)(n.x*.5f+.5f)); t.set("y",(double)(.5f-n.y*.5f)); t.set("hp",f.hp); t.set("hpMax",f.hpMax); t.set("civil",f.civilian); t.set("name",o->name); tg.push(t); } }
-  j.set("targets",tg); return j; }
+  j.set("targets",tg); maderoMergeHud(j); return j; }
 Json Editor::hudJson(){
   hudLoadLayout(); const HudStats& h=hud_; Json j=Json::object(); j.set("faction",h.faction);
   Json s=Json::object(); s.set("level",h.level); s.set("exp",(int)h.exp); s.set("expNext",hudExpNext()); s.set("focusPoints",h.points); s.set("hp",std::round(h.hp)); s.set("hpMax",h.hpMax); s.set("stamina",std::round(h.stamina));

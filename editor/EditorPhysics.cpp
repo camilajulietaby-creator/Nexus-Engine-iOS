@@ -91,7 +91,7 @@ bool Editor::play(std::string* err){
   if(scripts_&&scripts_->attached()){ scripts_->bindPhysics(sim_.get()); scripts_->bindAnimation(anim_.get()); scripts_->bindNavigation(nav_.get()); scripts_->bindAudio(audio_.get()); scripts_->bindParticles(particles_.get()); scripts_->bindTerrain(terrain_.get()); scripts_->bindVegetation(veg_.get()); scripts_->bindWater(water_.get()); scripts_->bindEnvironment(env_.get()); scripts_->setInput(&input); scripts_->clearIssues(); input.clear();
     std::string first; if(!scripts_->start(&first)) logError("script","scripts did not start"); if(!first.empty()){ scriptStartIssue_=first; logError("script",first); } }
   else if(withScripts) logWarn("script",std::to_string(withScripts)+" object(s) have scripts but no managed runtime is attached: scripts do not run (see docs/SCRIPTING.md)"); logInfo("editor","play: "+std::to_string(sim_->bodyCount())+" physics bodies"+(sim_->issues().empty()?"":" ("+std::to_string(sim_->issues().size())+" issue(s), see the console)")); w_.touch(); return true; }
-void Editor::stop(){ hudRun_=false;
+void Editor::stop(){ hudRun_=false; maderoFrame(0.f,false);
   if(!playing_) return;
   if(rig_){ rig_->stop(); rig_.reset(); }
   if(scripts_&&scripts_->running()){ scripts_->stop(); scripts_->bindPhysics(nullptr); scripts_->bindAnimation(nullptr); scripts_->bindNavigation(nullptr); scripts_->bindAudio(nullptr); scripts_->bindParticles(nullptr); scripts_->bindTerrain(nullptr); scripts_->bindVegetation(nullptr); scripts_->bindWater(nullptr); scripts_->bindEnvironment(nullptr); }          // OnDestroy while every object still exists, before the snapshot is restored
@@ -113,7 +113,8 @@ void Editor::runFrame(float dt){
   const bool run=playing_&&!paused_, sc=run&&scripts_&&scripts_->running(); if(sc) scripts_->update(dt);
   if(playing_&&!hudRun_){ hudRun_=true; const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=false; kagT_=0.f; combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
   if(run){ hudTick(dt); combatTick(dt); }
-  ambientTick(dt,run);
+  maderoFrame(dt,run);   // gameplay first: advances the shift clock
+  ambientTick(dt,run);   // then the living world reads it
   if(run&&nav_) nav_->update(dt);
   if(run&&playPending_){                                                                      // scenery models that were still loading when Play started: collide as soon as they arrive
     playWait_+=dt; addPlayColliders(); if(sim_) sim_->syncNow();

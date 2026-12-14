@@ -46,7 +46,7 @@ void gadgetsTick(Editor& ed,Match& m,float dt){
 // ---- helpers shared with EditorRoyaleWeapons.cpp (not part of RoyaleTypes.h: same owner) ----
 float gadgetRayBlock(const Match& m,Vec3 o,Vec3 d,float maxT,int* idx){
   auto it=reg().find(&m); if(it==reg().end()) return -1.f; const State& s=it->second; if(m.time<s.lastT||m.phase==MatchPhase::Idle) return -1.f; float best=-1.f;
-  for(int i=0;i<(int)s.barriers.size();i++){ const Barrier& b=s.barriers[i]; const float cs=std::cos(b.yaw), sn=std::sin(b.yaw); const Vec3 r=o-b.pos;
+  for(int i=0;i<(int)s.barriers.size();i++){ const Barrier& b=s.barriers[i]; if(b.hp<=0.f) continue; const float cs=std::cos(b.yaw), sn=std::sin(b.yaw); const Vec3 r=o-b.pos;
     // local frame: x along the wall (cos,-sin), z across it
     const Vec3 lo{r.x*cs-r.z*sn,r.y,r.x*sn+r.z*cs}, ld{d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs}; const float lo_[3]={lo.x,lo.y,lo.z}, ld_[3]={ld.x,ld.y,ld.z}, mn[3]={-b.halfW,0.f,-kBarrierHalfD}, mx[3]={b.halfW,kBarrierH,kBarrierHalfD};
     float t0=0.f,t1=maxT; bool ok=true; for(int k=0;k<3&&ok;k++){ if(std::fabs(ld_[k])<1e-9f){ if(lo_[k]<mn[k]||lo_[k]>mx[k]) ok=false; } else { float a=(mn[k]-lo_[k])/ld_[k], c=(mx[k]-lo_[k])/ld_[k]; if(a>c) std::swap(a,c); t0=std::max(t0,a); t1=std::min(t1,c); if(t0>t1) ok=false; } }

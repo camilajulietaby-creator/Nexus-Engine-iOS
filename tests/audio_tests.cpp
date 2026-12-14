@@ -110,4 +110,14 @@ static void testSystem(){
   // start with playOnStart=false does not play; component round trip through ObjectState
   ObjectId q=w.create("Quiet"); w.addComponent(q,"AudioSource"); w.setProperty(q,"AudioSource","clip",Json("mem://beep")); w.setProperty(q,"AudioSource","playOnStart",Json(false)); w.setProperty(q,"AudioSource","pitch",Json(1.25f)); a.start(); CHECK(!a.isPlaying(q)); ObjectState st=w.capture(q); w.destroy(q); CHECK(w.restore(st)&&near(w.getProperty(q,"AudioSource","pitch").asFloat(),1.25f)&&!w.find(q)->audioSource->playOnStart); a.stop();
 }
-int main(){ testWav(); testMath(); testMixer(); testSystem(); if(fails){ std::printf("AUDIO TESTS FAILED: %d\n",fails); return 1; } std::printf("AUDIO TESTS PASSED\n"); return 0; }
+static void testLimiter(){
+  std::printf("limiter (E10)\n");
+  { Limiter L; L.configure(.8f,50.f,48000); std::vector<float> a(2000*2); for(int i=0;i<2000;i++){ a[(size_t)i*2]=.5f*std::sin(i*.05f); a[(size_t)i*2+1]=.8f*std::sin(i*.07f); } auto b=a; int act=L.process(b.data(),2000); CHECK(act==0&&b==a&&L.gain()==1.f); }      // below ceiling: bit-identical
+  { Limiter L; L.configure(.8f,50.f,48000); std::mt19937 rng(7); std::vector<float> a(48000*2); for(auto& x:a) x=((int)(rng()%20001)-10000)/2500.f; a[10]=NAN; a[11]=INFINITY; a[500]=-1e30f; L.process(a.data(),48000); float mx=0; bool fin=true; for(float x:a){ fin=fin&&std::isfinite(x); mx=std::max(mx,std::fabs(x)); } CHECK(fin&&mx<=.8f+1e-6f); }   // hard guarantee, hostile input
+  { Limiter L; L.configure(.5f,100.f,48000); std::vector<float> a(48000*2,0.f); for(int i=0;i<100;i++) a[(size_t)i*2]=a[(size_t)i*2+1]=2.f; for(int i=100;i<48000;i++) a[(size_t)i*2]=a[(size_t)i*2+1]=.1f; L.process(a.data(),48000);
+    CHECK(near(a[0],.5f,1e-5f)&&a[100*2]<.1f&&a[100*2]>.1f*.2f); float rec=a[47999*2]; CHECK(near(rec,.1f,1e-3f)); float g100=a[100*2]/.1f; int t63=0; for(int i=100;i<48000;i++) if(a[(size_t)i*2]/.1f>g100+(1.f-g100)*.632f){ t63=i-100; break; } CHECK(t63>3800&&t63<5800); }       // ~100 ms one-pole release at 48 kHz = 4800 frames
+  { Limiter A,B; A.configure(.9f,80.f,48000); B.configure(.9f,80.f,48000); std::vector<float> a(1000*2,1.7f), b=a; A.process(a.data(),1000); B.process(b.data(),500); B.process(b.data()+1000,500); CHECK(a==b); }              // deterministic, block-size independent
+  { AudioMixer m(48000,8); VoiceParams p; p.spatial=false; p.volume=4.f; std::vector<float> o(256*2); m.setLimiter(true,.9f,80.f); m.play(dc(1,48000),p); m.play(dc(1,48000),p); m.render(o.data(),256); float mx=0; for(float x:o) mx=std::max(mx,std::fabs(x)); CHECK(mx<=.9f+1e-6f&&mx>.89f&&m.stats().limited>0&&m.stats().clipped==0);
+    AudioMixer m2(48000,8); m2.play(dc(1,48000),p); m2.render(o.data(),64); CHECK(m2.stats().clipped>0&&m2.stats().limited==0); }    // limiter off = old behaviour
+}
+int main(){ testWav(); testMath(); testMixer(); testSystem(); testLimiter(); if(fails){ std::printf("AUDIO TESTS FAILED: %d\n",fails); return 1; } std::printf("AUDIO TESTS PASSED\n"); return 0; }

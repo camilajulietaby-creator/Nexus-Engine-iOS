@@ -5,6 +5,7 @@
 // Spatialisation: distance attenuation (linear / inverse / logarithmic between minDistance and maxDistance, silent beyond max) + equal-power pan from the listener-relative direction.
 // NOT implemented: Doppler, HRTF, occlusion, reverb zones, per-source low-pass; stereo clips played as 3D sources are mixed down to mono before panning.
 #include "AudioClip.h"
+#include "Limiter.h"
 #include "core/Math.h"
 #include "world/World.h"
 #include <memory>
@@ -16,7 +17,7 @@ struct VoiceParams { float volume=1.f, pitch=1.f; bool loop=false, spatial=true,
 struct Spatial { float gain=0.f, left=0.f, right=0.f; };
 float attenuation(Rolloff r,float distance,float minD,float maxD);
 Spatial spatialize(const VoiceParams& p,Vec3 listenerPos,Quat listenerRot);       // gain = attenuation * volume (without listener / master volume); left / right = pan gains (equal power)
-struct MixerStats { int active=0, maxVoices=0; uint64_t blocks=0, frames=0, stolen=0, rejected=0, clipped=0; float peak=0; double lastBlockMs=0; };
+struct MixerStats { int active=0, maxVoices=0; uint64_t blocks=0, frames=0, stolen=0, rejected=0, clipped=0, limited=0; float peak=0; double lastBlockMs=0; };
 class AudioMixer {
 public:
   explicit AudioMixer(int sampleRate=48000,int maxVoices=32);
@@ -27,12 +28,13 @@ public:
   bool isPlaying(VoiceId v)const;
   double timeOf(VoiceId v)const;                                                                    // playback position in seconds of the clip, -1 if invalid
   void stopAll();
+  void setLimiter(bool enabled,float ceiling=.98f,float releaseMs=80.f);                          // OFF by default (existing behaviour: hard clip + stats.clipped). On: Limiter.h replaces clipping; stats.limited counts limited frames
   void setListener(Vec3 pos,Quat rot,float volume=1.f); void setMasterVolume(float v);
   void render(float* interleavedStereo,int frames);                                                 // audio thread. Always writes `frames` frames (silence when idle)
   MixerStats stats()const;
 private:
   struct Voice { VoiceId id=0; std::shared_ptr<const AudioClip> clip; VoiceParams p; double pos=0; bool paused=false, playing=false; float curL=0, curR=0; bool fresh=true; };
-  mutable std::mutex m_; int rate_, maxVoices_; std::vector<Voice> voices_; VoiceId next_=1; Vec3 lpos_{}; Quat lrot_{}; float lvol_=1.f, master_=1.f; MixerStats st_;
+  mutable std::mutex m_; int rate_, maxVoices_; std::vector<Voice> voices_; VoiceId next_=1; Vec3 lpos_{}; Quat lrot_{}; float lvol_=1.f, master_=1.f; MixerStats st_; Limiter lim_; bool limOn_=false;
   Voice* find(VoiceId v); const Voice* find(VoiceId v)const;
 };
 }

@@ -18,7 +18,7 @@ static void ev(Match& m,int who,int item,int amount,Vec3 p){ pushEvent(m,EventTy
 static bool take(Editor& ed,Match& m,int who,int g,bool manual){
   if(!alive(m,who)||g<0||g>=(int)m.items.size()) return false; GroundItem& gi=m.items[g]; Combatant& c=m.c[who]; if(!gi.alive||gi.amount<=0) return false;
   const ItemDef* d=itemDef(gi.item); if(!d||length(gi.pos-c.pos)>(manual?kReach:kAutoReach)) return false; Inventory& inv=c.inv;
-  auto consume=[&](int taken){ gi.amount-=taken; if(gi.amount<=0) gi.alive=false; ev(m,who,gi.item,taken,c.pos); };
+  auto consume=[&](int taken){ GroundItem& q=m.items[g]; q.amount-=taken; if(q.amount<=0) q.alive=false; ev(m,who,q.item,taken,c.pos); };   // re-index: lootSpawn (swaps) may reallocate m.items
   switch(d->kind){
     case ItemKind::Ammo:{ const int t=d->ref; if(t<0||t>=kAmmoTypes) return false; const int n=std::min(gi.amount,kAmmoCap[t]-inv.ammo[t]); if(n<=0) return false; inv.ammo[t]+=n; consume(n); return true; }
     case ItemKind::Heal:{ const int t=d->ref; if(t<0||t>=kHealTypes) return false; const int n=std::min(gi.amount,kHealCap[t]-inv.heal[t]); if(n<=0) return false; inv.heal[t]+=n; consume(n); return true; }
@@ -33,7 +33,7 @@ static bool take(Editor& ed,Match& m,int who,int g,bool manual){
       const int mag=gi.amount<=1?w->mag:std::min(gi.amount-2,w->mag); int slot=-1; for(int s=0;s<kWeaponSlots;s++) if(inv.weapon[s]<0){ slot=s; break; }
       if(slot<0){ if(!manual) return false; slot=inv.active; const WeaponDef* o=weaponDef(inv.weapon[slot]); if(o){ const int back=std::min(inv.mag[slot],kAmmoCap[(int)o->ammo]-inv.ammo[(int)o->ammo]); inv.ammo[(int)o->ammo]+=back;
           const int left=inv.mag[slot]-back; if(left>0) spawnAt(ed,m,c,ItemKind::Ammo,(int)o->ammo,left); spawnAt(ed,m,c,ItemKind::Weapon,inv.weapon[slot],2); } }   // a swapped-out weapon is dropped empty: its rounds went to the reserve
-      const bool wasEmpty=inv.weapon[inv.active]<0; inv.weapon[slot]=d->ref; inv.mag[slot]=mag; if(wasEmpty||slot==inv.active){ inv.active=slot; c.reloadLeft=0.f; } consume(1); return true; }
+      const bool wasEmpty=inv.weapon[inv.active]<0; inv.weapon[slot]=d->ref; inv.mag[slot]=mag; if(wasEmpty||slot==inv.active){ inv.active=slot; c.reloadLeft=0.f; } consume(m.items[g].amount); return true; }   // a weapon's amount encodes its magazine, not a stack: it is taken whole
     default: return false; } }
 bool invPickup(Editor& ed,Match& m,int who,int g){ return take(ed,m,who,g,true); }
 void invAutoPickup(Editor& ed,Match& m,int who){ if(!alive(m,who)) return; int n=0; for(int g=0;g<(int)m.items.size()&&n<4;g++){ const GroundItem& gi=m.items[g]; if(gi.alive&&length(gi.pos-m.c[who].pos)<=kAutoReach&&take(ed,m,who,g,false)) n++; } }

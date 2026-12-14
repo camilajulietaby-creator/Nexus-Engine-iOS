@@ -45,6 +45,7 @@ struct Action {
   std::function<bool()> enabled;                                // null = always
 };
 using PanelFn=std::function<Json()>;
+struct MaderoAmbient;                                          // editor/MaderoAmbient.h (Madero Express ambient life)
 
 class Editor {
 public:
@@ -200,6 +201,7 @@ public:
   nav::NavSystem& navigationSystem(); audio::AudioSystem& audioSystem();
   size_t bakeNavigation(const AABB& area,std::string* err=nullptr);    // offline bake into the NavMesh using a temporary simulation (stats / validation); play mode re-bakes lazily
   bool attachAudioBackend(std::unique_ptr<audio::IAudioBackend> b,std::string* err=nullptr);   // platform output (iOS: AppleAudioBackend); none = silent mixer
+  MaderoAmbient& ambient(); void ambientTick(float dt,bool run);   // Madero ambient life: lazily created, Play-only, inert when the scene has no Madero markers (EditorMaderoAmbient.cpp)
   // ---------------------------------------------------------------- particles (Stage 9.2)
   // Emitters run in Play mode and, with particlePreview, in the editor (autoDestroy never deletes objects in preview). Frame order: ... physics -> particles -> render.
   particles::ParticleSystem& particleSystem();
@@ -326,6 +328,7 @@ private:
   std::vector<Foe> foes_; Vec3 kagRoot_{0,0,0}; float kagBall_=0.f; bool guardHeld_=false, sprintLock_=false; float kagFlareT_=0.f; float attackCd_=0.f, guardT_=0.f, fxT_=0.f, dodgeT_=0.f, abCd_[5]={0,0,0,0,0}; int foeCounter_=0; std::map<std::string,ObjectId> fxIds_, armIds_; ObjectId fxShown_=0, caseId_=0, auraId_=0; float drawT_=0.f, auraT_=0.f, kagT_=0.f;
   HudStats hud_; Json hudScreens_=Json::array(); bool hudLoaded_=false, hudRun_=false;
   std::unique_ptr<PlayerRig> rig_;                              // Play-mode character + camera (only while playing, only when a Player object exists)
+  std::shared_ptr<MaderoAmbient> amb_;
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;
   std::vector<ObjectState> playSnapshot_; SceneSettings playSettings_; ObjectId playCamera_=0; std::vector<Cmd> playUndo_, playRedo_;
 };

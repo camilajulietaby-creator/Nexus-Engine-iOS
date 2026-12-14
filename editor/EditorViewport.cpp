@@ -18,7 +18,7 @@ ObjectId Editor::pick(float px,float py){
   Ray ray=pickRay(px,py); Camera c=viewCamera(); ObjectId best=0; float bestT=1e30f; w_.refreshTransforms();
   for(ObjectId id:w_.allIds()){
     if(!w_.effectiveVisible(id)||isLocked(id)) continue;
-    const Object* o=w_.find(id); Mat4 W=w_.worldMatrix(id); float t=0;
+    const Object* o=w_.find(id); Mat4 W=w_.worldMatrixCached(id); float t=0;
     bool geo=o->mesh||o->model;
     if(geo){
       if(o->model&&w_.modelStatus(id).state!=AssetState::Ready) continue;
@@ -97,7 +97,7 @@ void Editor::buildOverlay(){
     dd.line({0,gy,0},{0,std::min(L,2.f),0},{.3f,.9f,.3f},.9f,2.f); }
   w_.refreshTransforms();
   for(ObjectId id:w_.allIds()){
-    const Object* o=w_.find(id); if(!w_.effectiveVisible(id)) continue; bool sel=isSelected(id); Mat4 W=w_.worldMatrix(id); Vec3 p=W.transformPoint({0,0,0});
+    const Object* o=w_.find(id); if(!w_.effectiveVisible(id)) continue; bool sel=isSelected(id); Mat4 W=w_.worldMatrixCached(id); Vec3 p=W.transformPoint({0,0,0});
     float s=std::max(.2f,length(p-cam.position)*.04f); Vec3 col=sel?Vec3{1,.75f,.2f}:Vec3{.85f,.85f,.85f}; float a=sel?1.f:.8f;
     if(showSelectionBounds&&sel&&!playing_&&(o->mesh||o->model)) dd_.box(w_.localBounds(id),W,id==primary()?Vec3{1,.85f,.2f}:Vec3{1,.55f,.1f},1.f,2.f);
     if(playing_||(!showIcons&&!sel)) continue;                                                       // no editor icons (lights, cameras, empties) while playing
@@ -115,7 +115,7 @@ void Editor::buildOverlay(){
     if(!o->mesh&&!o->model&&!o->light&&!o->camera&&!o->probe){ dd.line(p-right*(s*.4f),p+right*(s*.4f),col,a,1.5f); dd.line(p-up*(s*.4f),p+up*(s*.4f),col,a,1.5f); dd.line(p-fwd*(s*.4f),p+fwd*(s*.4f),col,a,1.5f); }
   }
   if(!playing_){ ObjectId mp=primary(); auto mi=modeler_.find(mp); if(mi!=modeler_.end()&&w_.contains(mp)){                  // Modeler: face wire (faint) + selected faces (orange)
-    const modeling::EditMesh& M=mi->second.mesh; Mat4 W=w_.worldMatrix(mp);
+    const modeling::EditMesh& M=mi->second.mesh; Mat4 W=w_.worldMatrixCached(mp);
     for(int f=0;f<(int)M.faces.size();f++){ const auto& F=M.faces[f].v; const bool sf=mi->second.faces.count(f)>0; Vec3 nrm=M.faceNormal(f)*(sf?.004f:.0015f);
       for(size_t i=0;i<F.size();i++){ Vec3 a=W.transformPoint(M.verts[F[i]]+nrm), b=W.transformPoint(M.verts[F[(i+1)%F.size()]]+nrm); dd.line(a,b,sf?Vec3{1,.6f,.1f}:Vec3{.35f,.8f,1.f},sf?1.f:.35f,sf?2.5f:1.f); } } } }
   drawAnimationGizmos();
@@ -124,8 +124,8 @@ void Editor::buildOverlay(){
     else for(ObjectId id:w_.allIds()){                                                          // authoring gizmos straight from the Collider components
       const Object* o=w_.find(id); if(!o->collider||!w_.effectiveVisible(id)) continue; const ColliderC& c=*o->collider; bool sel=isSelected(id);
       Vec3 col=c.isTrigger?Vec3{1.f,.45f,.95f}:(o->rigidbody?(o->rigidbody->kinematic?Vec3{1.f,.85f,.25f}:Vec3{.3f,.7f,1.f}):Vec3{.3f,.9f,.35f}); float a=sel?1.f:.55f, wd=sel?2.5f:1.2f;
-      Transform wt=w_.worldTransform(id);
-      if(c.shape==ColliderShape::Mesh){ dd_.box(w_.localBounds(id),w_.worldMatrix(id),col,a,wd); continue; }                                  // mesh colliders: bounds in the editor, triangles while playing
+      Transform wt=w_.worldTransformCached(id);
+      if(c.shape==ColliderShape::Mesh){ dd_.box(w_.localBounds(id),w_.worldMatrixCached(id),col,a,wd); continue; }                                  // mesh colliders: bounds in the editor, triangles while playing
       phys::ShapeDesc sh; if(!phys::shapeFromCollider(c,wt.scale,nullptr,sh)) continue;
       phys::drawShape(dd_,sh,phys::Pose{wt.position+wt.rotation.rotate(sh.center),(wt.rotation*sh.rotation).normalized()},col,a,wd); } }
   { Vec3 mc; if(modelerGizmoFrame(mc)){ gizmo_.setFrame(mc,Quat{},Tool::Move); gizmo_.draw(dd_,cam.position,cam.fovY,dragging_!=Handle::None?dragging_:hover_); } }

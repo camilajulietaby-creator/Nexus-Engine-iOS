@@ -166,6 +166,8 @@ public:
   bool setLocal(ObjectId id,const Transform& t);
   Mat4 worldMatrix(ObjectId id);
   Transform worldTransform(ObjectId id);
+  Mat4 worldMatrixCached(ObjectId id)const;                // no refresh: for per-object loops after ONE refreshTransforms() (updateTransforms walks the whole scene)
+  Transform worldTransformCached(ObjectId id)const;
   bool setWorldTransform(ObjectId id,const Transform& t); // converts through the parent chain
   void refreshTransforms(){ scene_.updateTransforms(); }
 

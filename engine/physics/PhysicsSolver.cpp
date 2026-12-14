@@ -46,6 +46,7 @@ void PhysicsWorld::solveVelocity(float dt){
   for(int it=0;it<settings.velocityIterations;it++){
     for(uint32_t k:active_){ Pair& p=pairs_[k]; SB& A=sb_[p.a]; SB& B=sb_[p.b]; float mu=std::sqrt(bodies_[p.a].mat.friction*bodies_[p.b].mat.friction);
       for(int i=0;i<p.m.n;i++){ Contact& c=p.m.c[i]; float lim=mu*c.nImp;
+        if(lim==0.f&&c.t1Imp==0.f&&c.t2Imp==0.f) continue;                 // unloaded contact: both friction rows would apply exactly zero impulse
         float l1=-rel(A,B,c.t1)*c.t1.mass; float n1=clampf(c.t1Imp+l1,-lim,lim); l1=n1-c.t1Imp; c.t1Imp=n1; apply(A,B,c.t1,l1);
         float l2=-rel(A,B,c.t2)*c.t2.mass; float n2=clampf(c.t2Imp+l2,-lim,lim); l2=n2-c.t2Imp; c.t2Imp=n2; apply(A,B,c.t2,l2); }
       for(int i=0;i<p.m.n;i++){ Contact& c=p.m.c[i]; float vn=rel(A,B,c.n); float l=-c.n.mass*(vn-c.vTarget); float nn=std::max(c.nImp+l,0.f); l=nn-c.nImp; c.nImp=nn; apply(A,B,c.n,l); } }

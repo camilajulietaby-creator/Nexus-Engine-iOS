@@ -171,7 +171,10 @@ void PhysicsWorld::deliver(){ while(delivered_<events_.size()){ PhysicsEvent e=e
 // ================================================================================================ narrow phase
 void PhysicsWorld::processPair(Pair& p,float) const{
   const Body& A=bodies_[p.a]; const Body& B=bodies_[p.b]; ShapeRef ra{&A.shape,A.shapePose()},rb{&B.shape,B.shapePose()};
-  ContactSet cs; int n=collide(ra,rb,p.trigger?0.f:settings.contactMargin,cs);
+  const float mg=p.trigger?0.f:settings.contactMargin; ContactSet cs; int n=0;
+  { const float rA=shapeBoundingRadius(A.shape),rB=shapeBoundingRadius(B.shape); const float lim=rA+rB+mg+.002f;      // bounding spheres apart: no contact possible (exact narrow phase skipped; most fat-AABB pairs end here)
+    if(!(rA<1e29f&&rB<1e29f&&lengthSq(A.pos-B.pos)>lim*lim)) n=collide(ra,rb,mg,cs); }
+  if(n==0){ p.m.n=0; return; }                                           // nothing to keep: skip building / copying a ~1 KB manifold
   Manifold nm; nm.n=n; Quat qa=A.rot.conjugate(),qb=B.rot.conjugate();
   for(int i=0;i<n;i++){ Contact& c=nm.c[i]; c.pA=cs.pts[i].pA; c.pB=cs.pts[i].pB; c.normal=cs.pts[i].normal; c.separation=cs.pts[i].separation;
     c.lA=qa.rotate(c.pA-A.pos); c.lB=qb.rotate(c.pB-B.pos); c.nLocalA=qa.rotate(c.normal);

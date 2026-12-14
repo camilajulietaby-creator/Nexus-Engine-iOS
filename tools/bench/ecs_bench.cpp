@@ -35,14 +35,18 @@ int main(int argc,char** argv){
       row("iterate+write position, parallelEach (JobSystem)",N,e,0.0); (void)ser; }
     // 3. hierarchy update. Scene: always recomputes everything. ECS: first run = everything, then by dirty fraction.
     for(size_t i=0;i<N;i++){ sc.get(se[i]).position=P[i]; r.get<ecs::LocalTransform>(ee[i]).position=P[i]; }
-    double sFull=best(reps,[&]{ for(size_t i=0;i<N;i++) sc.get(se[i]).position.x+=0.001f; sc.updateTransforms(); });    // includes the O(N) edit loop on both sides (fair)
-    { double eFull=best(reps,[&]{ for(size_t i=0;i<N;i++) r.get<ecs::LocalTransform>(ee[i]).position.x+=0.001f; hs.run(r); }); row("hierarchy: 100% locals changed, serial",N,eFull,sFull);
-      double eFullP=best(reps,[&]{ for(size_t i=0;i<N;i++) r.get<ecs::LocalTransform>(ee[i]).position.x+=0.001f; hs.run(r,js,2048); }); row("hierarchy: 100% locals changed, parallel",N,eFullP,sFull); }
+    // edits are done OUTSIDE the timed region: only the transform update itself is timed (Scene::updateTransforms vs HierarchySystem::run)
+    auto bestUpd=[&](int rp,auto&& edit,auto&& upd){ double b=1e300; for(int i=0;i<rp;i++){ edit(); double t=nowMs(); upd(); b=std::min(b,nowMs()-t); } return b; };
+    auto editAllS=[&]{ for(size_t i=0;i<N;i++) sc.get(se[i]).position.x+=0.001f; };
+    auto editAllE=[&]{ r.view<ecs::LocalTransform>().each([&](ecs::LocalTransform& t){ t.position.x+=0.001f; }); };
+    double sFull=bestUpd(reps,editAllS,[&]{ sc.updateTransforms(); });
+    { double eFull=bestUpd(reps,editAllE,[&]{ hs.run(r); }); row("hierarchy update: 100% locals changed, serial",N,eFull,sFull);
+      double eFullP=bestUpd(reps,editAllE,[&]{ hs.run(r,js,2048); }); row("hierarchy update: 100% locals changed, parallel",N,eFullP,sFull); }
     for(int pct:{10,1}){ std::vector<size_t> pick; for(size_t i=0;i<N;i+=100/pct) pick.push_back(i);
-      double e=best(reps,[&]{ for(size_t i:pick) r.get<ecs::LocalTransform>(ee[i]).position.x+=0.001f; hs.run(r); });
-      double s=best(reps,[&]{ for(size_t i:pick) sc.get(se[i]).position.x+=0.001f; sc.updateTransforms(); });
-      char nm[64]; std::snprintf(nm,sizeof nm,"hierarchy: %d%% of nodes edited, serial",pct); row(nm,N,e,s); }
-    { double e=best(reps,[&]{ hs.run(r); }); double s=best(reps,[&]{ sc.updateTransforms(); }); row("hierarchy: nothing changed",N,e,s); }
+      double e=bestUpd(reps,[&]{ for(size_t i:pick) r.get<ecs::LocalTransform>(ee[i]).position.x+=0.001f; },[&]{ hs.run(r); });
+      double sx=bestUpd(reps,[&]{ for(size_t i:pick) sc.get(se[i]).position.x+=0.001f; },[&]{ sc.updateTransforms(); });
+      char nm[64]; std::snprintf(nm,sizeof nm,"hierarchy update: %d%% of nodes edited, serial",pct); row(nm,N,e,sx); }
+    { double e=bestUpd(reps,[]{},[&]{ hs.run(r); }); double sx=bestUpd(reps,[]{},[&]{ sc.updateTransforms(); }); row("hierarchy update: nothing changed",N,e,sx); }
     // 2. churn on a loaded world: add then remove a component on every entity (ECS) / create+destroy node (Scene has no components: closest = destroy+create leaf nodes)
     { std::vector<uint32_t> ord(N); for(size_t i=0;i<N;i++) ord[i]=(uint32_t)i; std::shuffle(ord.begin(),ord.end(),g);
       double e=best(reps<4?reps:3,[&]{ for(uint32_t i:ord) r.add<Tag>(ee[i]); for(uint32_t i:ord) r.remove<Tag>(ee[i]); });

@@ -42,6 +42,9 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     if ProjectStore.meta(projectURL)["template"] as? String == "ghoulward" {   // first open of the Ghoul Ward starter: build its scene once
       ProjectStore.updateMeta(projectURL, ["template": ""]); report(bridge.perform("template.ghoulward", args: "{}")); return
     }
+    if ProjectStore.meta(projectURL)["template"] as? String == "madero" {   // first open of the Madero Express starter (UNVERIFIED on device)
+      ProjectStore.updateMeta(projectURL, ["template": ""]); report(bridge.perform("template.madero", args: "{}")); return
+    }
     guard let rel = ProjectStore.sceneToResume(projectURL) else { return }
     report(bridge.perform("scene.load", args: toJSON(["path": rel])))
   }

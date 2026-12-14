@@ -65,6 +65,9 @@ final class ProjectsViewController: UIViewController, UITableViewDataSource, UIT
     a.addAction(UIAlertAction(title: "Ghoul Ward (starter: city + hero)", style: .default) { [weak self] _ in
       do { let u = try ProjectStore.create("Ghoul Ward"); ProjectStore.updateMeta(u, ["template": "ghoulward"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
     })
+    a.addAction(UIAlertAction(title: "Madero Express (Puerto Madero, Buenos Aires)", style: .default) { [weak self] _ in
+      do { let u = try ProjectStore.create("Madero Express"); ProjectStore.updateMeta(u, ["template": "madero"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
+    })
     a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
     a.popoverPresentationController?.sourceView = view; a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
     present(a, animated: true)

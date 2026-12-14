@@ -326,6 +326,8 @@ bool World::setLocal(ObjectId id,const Transform& t){
   for(float v:{t.position.x,t.position.y,t.position.z,t.scale.x,t.scale.y,t.scale.z,t.rotation.x,t.rotation.y,t.rotation.z,t.rotation.w}) if(!std::isfinite(v)) return false;
   Node& n=scene_.get(o->entity); n.position=t.position; n.rotation=t.rotation.normalized(); n.scale=t.scale; revision_++; return true; }
 Mat4 World::worldMatrix(ObjectId id){ const Object* o=find(id); if(!o) return Mat4{}; refreshTransforms(); return scene_.get(o->entity).world; }
+Mat4 World::worldMatrixCached(ObjectId id)const{ const Object* o=find(id); if(!o) return Mat4{}; return scene_.get(o->entity).world; }
+Transform World::worldTransformCached(ObjectId id)const{ Transform t; Mat4 m=worldMatrixCached(id); decomposeTRS(m,t.position,t.rotation,t.scale); return t; }
 Transform World::worldTransform(ObjectId id){ Transform t; Mat4 m=worldMatrix(id); decomposeTRS(m,t.position,t.rotation,t.scale); return t; }
 bool World::setWorldTransform(ObjectId id,const Transform& t){
   Object* o=find(id); if(!o) return false;

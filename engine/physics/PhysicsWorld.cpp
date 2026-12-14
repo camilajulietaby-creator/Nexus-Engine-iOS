@@ -214,15 +214,16 @@ void PhysicsWorld::step(){
   for(Body& b:bodies_) if(b.alive){ b.prevPos=b.pos; b.prevRot=b.rot;
     if(b.type==BodyType::Kinematic&&b.hasTarget){ b.linVel=(b.tgtPos-b.pos)*(1.f/dt); Quat d=(b.tgtRot*b.rot.conjugate()).normalized(); if(d.w<0) d={-d.x,-d.y,-d.z,-d.w};
       float s=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); float ang=2.f*std::atan2(s,d.w); b.angVel=s>1e-9f?Vec3{d.x,d.y,d.z}*(ang/s/dt):Vec3{}; } }
+  auto tp=std::chrono::steady_clock::now(); auto lap=[&](float& dst){ auto n=std::chrono::steady_clock::now(); dst=std::chrono::duration<float,std::milli>(n-tp).count(); tp=n; };
   // broad phase: refit moved proxies (tight AABBs in parallel), then update pairs
   tmpIdx_.clear(); for(uint32_t i=0;i<bodies_.size();i++) if(bodies_[i].alive&&bodies_[i].type!=BodyType::Static&&isActive(bodies_[i])) tmpIdx_.push_back(i);
   tmpBoxes_.resize(tmpIdx_.size());
   jobsFor(tmpIdx_.size(),128,[&](size_t lo,size_t hi){ for(size_t k=lo;k<hi;k++){ const Body& b=bodies_[tmpIdx_[k]]; AABB t=tightAABB(b); Vec3 d=b.linVel*dt; tmpBoxes_[k]=aabbUnion(t,{t.min+d,t.max+d}); } });   // swept over this step: continuous collision queries rely on it
   for(size_t k=0;k<tmpIdx_.size();k++){ Body& b=bodies_[tmpIdx_[k]]; if(!aabbContains(b.fat,tmpBoxes_[k])) refreshProxy(tmpIdx_[k],true); }
-  updatePairs(); narrowphase();
-  integrateVelocities(dt); prepareContacts(dt); prepareJoints(dt); solveVelocity(dt);
-  integratePositions(dt); solvePositions();
-  updateSleeping(dt); emitPairEvents();
+  updatePairs(); lap(stats_.phaseBroadMs); narrowphase(); lap(stats_.phaseNarrowMs);
+  integrateVelocities(dt); prepareContacts(dt); prepareJoints(dt); solveVelocity(dt); lap(stats_.phaseSolveMs);
+  integratePositions(dt); solvePositions(); lap(stats_.phaseIntegrateMs);
+  updateSleeping(dt); emitPairEvents(); lap(stats_.phaseSleepMs);
   for(Body& b:bodies_) if(b.alive){ b.force={}; b.torque={}; }
   stats_.bodies=(uint32_t)alive_; stats_.pairs=(uint32_t)pairs_.size(); stats_.dynamic=stats_.awake=stats_.sleeping=0; uint32_t cc=0;
   for(const Body& b:bodies_) if(b.alive&&b.type==BodyType::Dynamic){ stats_.dynamic++; if(b.sleeping) stats_.sleeping++; else stats_.awake++; }

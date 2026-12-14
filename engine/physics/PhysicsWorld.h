@@ -68,7 +68,8 @@ struct PhysicsSettings {
 
 struct RayHit { BodyHandle body; Vec3 point{}, normal{0,1,0}; float distance=0; uint64_t userData=0; };
 struct ShapeHit { BodyHandle body; SweepHit hit; uint64_t userData=0; };
-struct PhysicsStats { uint32_t bodies=0, dynamic=0, awake=0, sleeping=0, pairs=0, contacts=0, steps=0, ccdSweeps=0, joints=0; float lastStepMs=0; };
+struct PhysicsStats { uint32_t bodies=0, dynamic=0, awake=0, sleeping=0, pairs=0, contacts=0, steps=0, ccdSweeps=0, joints=0; float lastStepMs=0;
+  float phaseBroadMs=0, phaseNarrowMs=0, phaseSolveMs=0, phaseIntegrateMs=0, phaseSleepMs=0; };   // phase*: wall time of the last step per stage (profiling)
 
 struct HingeDesc {
   BodyHandle a, b;                                    // both valid (use a static body as the frame of a door)

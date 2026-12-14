@@ -122,6 +122,8 @@ endif()
 #
 #
 # ---- E01 begin ----
+enable_testing()
+add_test(NAME arch_layers COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/arch/check_layers.py)
 # ---- E01 end ----
 #
 #

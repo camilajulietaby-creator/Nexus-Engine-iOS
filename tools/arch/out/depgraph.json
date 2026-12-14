@@ -1,0 +1,3114 @@
+{
+ "modules": [
+  {
+   "name": "animation",
+   "files": 19
+  },
+  {
+   "name": "assets",
+   "files": 16
+  },
+  {
+   "name": "audio",
+   "files": 7
+  },
+  {
+   "name": "core",
+   "files": 16
+  },
+  {
+   "name": "editor",
+   "files": 42
+  },
+  {
+   "name": "environment",
+   "files": 5
+  },
+  {
+   "name": "modeling",
+   "files": 2
+  },
+  {
+   "name": "navigation",
+   "files": 4
+  },
+  {
+   "name": "particles",
+   "files": 7
+  },
+  {
+   "name": "physics",
+   "files": 19
+  },
+  {
+   "name": "platform/ios",
+   "files": 18
+  },
+  {
+   "name": "render",
+   "files": 25
+  },
+  {
+   "name": "rhi",
+   "files": 1
+  },
+  {
+   "name": "scene",
+   "files": 2
+  },
+  {
+   "name": "scripting",
+   "files": 8
+  },
+  {
+   "name": "terrain",
+   "files": 6
+  },
+  {
+   "name": "vegetation",
+   "files": 6
+  },
+  {
+   "name": "water",
+   "files": 5
+  },
+  {
+   "name": "world",
+   "files": 9
+  }
+ ],
+ "edges": [
+  {
+   "from": "animation",
+   "to": "assets",
+   "count": 2,
+   "examples": [
+    "engine/animation/ModelRig.h:9 -> engine/assets/Model.h",
+    "engine/animation/Skinning.h:8 -> engine/assets/Mesh.h"
+   ]
+  },
+  {
+   "from": "animation",
+   "to": "core",
+   "count": 6,
+   "examples": [
+    "engine/animation/AnimMath.h:3 -> engine/core/Math.h",
+    "engine/animation/AnimationSystem.cpp:2 -> engine/core/JobSystem.h",
+    "engine/animation/AnimationSystem.cpp:3 -> engine/core/Log.h"
+   ]
+  },
+  {
+   "from": "animation",
+   "to": "physics",
+   "count": 1,
+   "examples": [
+    "engine/animation/AnimationSystem.cpp:4 -> engine/physics/ScenePhysics.h"
+   ]
+  },
+  {
+   "from": "animation",
+   "to": "render",
+   "count": 1,
+   "examples": [
+    "engine/animation/AnimationSystem.h:16 -> engine/render/DebugDraw.h"
+   ]
+  },
+  {
+   "from": "animation",
+   "to": "world",
+   "count": 1,
+   "examples": [
+    "engine/animation/AnimationSystem.h:15 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "assets",
+   "to": "core",
+   "count": 4,
+   "examples": [
+    "engine/assets/GltfImporter.cpp:2 -> engine/core/FileIO.h",
+    "engine/assets/Image.cpp:2 -> engine/core/FileIO.h",
+    "engine/assets/Mesh.h:2 -> engine/core/Math.h"
+   ]
+  },
+  {
+   "from": "assets",
+   "to": "render",
+   "count": 1,
+   "examples": [
+    "engine/assets/AssetManager.h:14 -> engine/render/Renderer.h"
+   ]
+  },
+  {
+   "from": "assets",
+   "to": "rhi",
+   "count": 1,
+   "examples": [
+    "engine/assets/TextureCodec.h:7 -> engine/rhi/RHI.h"
+   ]
+  },
+  {
+   "from": "audio",
+   "to": "core",
+   "count": 3,
+   "examples": [
+    "engine/audio/AudioMixer.h:8 -> engine/core/Math.h",
+    "engine/audio/AudioSystem.cpp:2 -> engine/core/FileIO.h",
+    "engine/audio/AudioSystem.cpp:3 -> engine/core/Log.h"
+   ]
+  },
+  {
+   "from": "audio",
+   "to": "world",
+   "count": 1,
+   "examples": [
+    "engine/audio/AudioMixer.h:9 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "animation",
+   "count": 5,
+   "examples": [
+    "editor/Editor.h:18 -> engine/animation/AnimationSystem.h",
+    "editor/EditorAnimation.cpp:4 -> engine/animation/Controller.h",
+    "editor/EditorAnimation.cpp:5 -> engine/animation/FbxExport.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "assets",
+   "count": 1,
+   "examples": [
+    "editor/EditorModeler.cpp:6 -> engine/assets/ObjLoader.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "audio",
+   "count": 1,
+   "examples": [
+    "editor/Editor.h:19 -> engine/audio/AudioSystem.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "core",
+   "count": 22,
+   "examples": [
+    "editor/Editor.h:11 -> engine/core/Profiler.h",
+    "editor/Editor.h:16 -> engine/core/Log.h",
+    "editor/Editor.h:30 -> engine/core/Input.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "environment",
+   "count": 3,
+   "examples": [
+    "editor/Editor.h:27 -> engine/environment/WindSway.h",
+    "editor/Editor.h:28 -> engine/environment/EnvironmentSystem.h",
+    "editor/Editor.h:29 -> engine/environment/QualityBinding.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "modeling",
+   "count": 1,
+   "examples": [
+    "editor/Editor.h:13 -> engine/modeling/EditMesh.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "navigation",
+   "count": 1,
+   "examples": [
+    "editor/Editor.h:20 -> engine/navigation/NavSystem.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "particles",
+   "count": 1,
+   "examples": [
+    "editor/Editor.h:21 -> engine/particles/ParticleSystem.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "physics",
+   "count": 2,
+   "examples": [
+    "editor/Editor.h:17 -> engine/physics/ScenePhysics.h",
+    "editor/PlayerRig.h:12 -> engine/physics/ScenePhysics.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "render",
+   "count": 2,
+   "examples": [
+    "editor/EditorCamera.h:3 -> engine/render/Camera.h",
+    "editor/Gizmo.h:4 -> engine/render/DebugDraw.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "scripting",
+   "count": 2,
+   "examples": [
+    "editor/Editor.h:31 -> engine/scripting/ScriptSystem.h",
+    "editor/Editor.h:32 -> engine/scripting/ScriptProject.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "terrain",
+   "count": 1,
+   "examples": [
+    "editor/Editor.h:22 -> engine/terrain/TerrainSystem.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "vegetation",
+   "count": 2,
+   "examples": [
+    "editor/Editor.h:23 -> engine/vegetation/VegetationSystem.h",
+    "editor/Editor.h:24 -> engine/vegetation/VegetationPhysics.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "water",
+   "count": 3,
+   "examples": [
+    "editor/Editor.h:25 -> engine/water/WaterSystem.h",
+    "editor/Editor.h:26 -> engine/water/BuoyancySystem.h",
+    "editor/PlayerRig.h:13 -> engine/water/WaterSystem.h"
+   ]
+  },
+  {
+   "from": "editor",
+   "to": "world",
+   "count": 4,
+   "examples": [
+    "editor/Editor.h:33 -> engine/world/SceneFile.h",
+    "editor/EditorMaderoAmbient.cpp:7 -> engine/world/MaterialAsset.h",
+    "editor/PlayerRig.h:11 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "audio",
+   "count": 1,
+   "examples": [
+    "engine/environment/EnvironmentSystem.h:6 -> engine/audio/AudioSystem.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "core",
+   "count": 1,
+   "examples": [
+    "engine/environment/EnvironmentSystem.cpp:2 -> engine/core/Log.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "particles",
+   "count": 2,
+   "examples": [
+    "engine/environment/EnvironmentSystem.h:7 -> engine/particles/ParticleSim.h",
+    "engine/environment/QualityBinding.h:4 -> engine/particles/ParticleSystem.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "render",
+   "count": 3,
+   "examples": [
+    "engine/environment/EnvironmentSystem.cpp:3 -> engine/render/Sky.h",
+    "engine/environment/EnvironmentSystem.h:8 -> engine/render/Camera.h",
+    "engine/environment/QualityBinding.h:3 -> engine/render/PerformanceGovernor.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "terrain",
+   "count": 1,
+   "examples": [
+    "engine/environment/QualityBinding.h:5 -> engine/terrain/TerrainSystem.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "vegetation",
+   "count": 2,
+   "examples": [
+    "engine/environment/EnvironmentSystem.h:9 -> engine/vegetation/VegetationSystem.h",
+    "engine/environment/QualityBinding.h:6 -> engine/vegetation/VegetationSystem.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "water",
+   "count": 1,
+   "examples": [
+    "engine/environment/QualityBinding.h:7 -> engine/water/WaterSystem.h"
+   ]
+  },
+  {
+   "from": "environment",
+   "to": "world",
+   "count": 2,
+   "examples": [
+    "engine/environment/EnvironmentSystem.h:10 -> engine/world/World.h",
+    "engine/environment/WindSway.h:5 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "modeling",
+   "to": "assets",
+   "count": 1,
+   "examples": [
+    "engine/modeling/EditMesh.h:5 -> engine/assets/Mesh.h"
+   ]
+  },
+  {
+   "from": "navigation",
+   "to": "core",
+   "count": 1,
+   "examples": [
+    "engine/navigation/NavMesh.h:10 -> engine/core/Math.h"
+   ]
+  },
+  {
+   "from": "navigation",
+   "to": "physics",
+   "count": 1,
+   "examples": [
+    "engine/navigation/NavSystem.cpp:2 -> engine/physics/ScenePhysics.h"
+   ]
+  },
+  {
+   "from": "navigation",
+   "to": "world",
+   "count": 1,
+   "examples": [
+    "engine/navigation/NavSystem.h:6 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "particles",
+   "to": "core",
+   "count": 2,
+   "examples": [
+    "engine/particles/GpuParticleKernel.h:5 -> engine/core/Math.h",
+    "engine/particles/ParticleSystem.cpp:2 -> engine/core/Log.h"
+   ]
+  },
+  {
+   "from": "particles",
+   "to": "render",
+   "count": 4,
+   "examples": [
+    "engine/particles/GpuParticleKernel.h:6 -> engine/render/GpuTypes.h",
+    "engine/particles/GpuParticleSim.h:5 -> engine/render/Renderer.h",
+    "engine/particles/ParticleSim.h:4 -> engine/render/GpuTypes.h"
+   ]
+  },
+  {
+   "from": "particles",
+   "to": "world",
+   "count": 3,
+   "examples": [
+    "engine/particles/GpuParticleSim.h:6 -> engine/world/Components9.h",
+    "engine/particles/ParticleSim.h:5 -> engine/world/Components9.h",
+    "engine/particles/ParticleSystem.h:8 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "physics",
+   "to": "assets",
+   "count": 2,
+   "examples": [
+    "engine/physics/ScenePhysics.cpp:2 -> engine/assets/Mesh.h",
+    "engine/physics/ScenePhysics.cpp:3 -> engine/assets/Model.h"
+   ]
+  },
+  {
+   "from": "physics",
+   "to": "core",
+   "count": 5,
+   "examples": [
+    "engine/physics/PhysicsCAPI.cpp:2 -> engine/core/Json.h",
+    "engine/physics/PhysicsMath.h:3 -> engine/core/Math.h",
+    "engine/physics/PhysicsWorld.cpp:2 -> engine/core/JobSystem.h"
+   ]
+  },
+  {
+   "from": "physics",
+   "to": "render",
+   "count": 1,
+   "examples": [
+    "engine/physics/ScenePhysics.h:11 -> engine/render/DebugDraw.h"
+   ]
+  },
+  {
+   "from": "physics",
+   "to": "world",
+   "count": 1,
+   "examples": [
+    "engine/physics/ScenePhysics.h:12 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "assets",
+   "count": 3,
+   "examples": [
+    "platform/ios/App/ImageIODecoder.h:5 -> engine/assets/Image.h",
+    "platform/ios/Editor/NXEditorBridge.mm:9 -> engine/assets/AssetManager.h",
+    "platform/ios/Editor/NXEditorBridge.mm:10 -> engine/assets/Model.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "audio",
+   "count": 1,
+   "examples": [
+    "platform/ios/App/AppleAudioBackend.h:3 -> engine/audio/AudioBackend.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "core",
+   "count": 6,
+   "examples": [
+    "platform/ios/App/NXEngine.mm:6 -> engine/core/JobSystem.h",
+    "platform/ios/App/NXEngine.mm:8 -> engine/core/FrameClock.h",
+    "platform/ios/App/NXEngine.mm:9 -> engine/core/Profiler.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "editor",
+   "count": 1,
+   "examples": [
+    "platform/ios/Editor/NXEditorBridge.mm:13 -> editor/Editor.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "render",
+   "count": 3,
+   "examples": [
+    "platform/ios/App/NXEngine.mm:5 -> engine/render/SampleScene.h",
+    "platform/ios/App/NXEngine.mm:7 -> engine/render/PerformanceGovernor.h",
+    "platform/ios/Editor/NXEditorBridge.mm:8 -> engine/render/Renderer.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "rhi",
+   "count": 1,
+   "examples": [
+    "platform/ios/App/MetalDevice.h:4 -> engine/rhi/RHI.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "scene",
+   "count": 1,
+   "examples": [
+    "platform/ios/Editor/NXEditorBridge.mm:11 -> engine/scene/Scene.h"
+   ]
+  },
+  {
+   "from": "platform/ios",
+   "to": "world",
+   "count": 1,
+   "examples": [
+    "platform/ios/Editor/NXEditorBridge.mm:12 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "render",
+   "to": "assets",
+   "count": 4,
+   "examples": [
+    "engine/render/Renderer.h:22 -> engine/assets/Mesh.h",
+    "engine/render/SampleScene.h:3 -> engine/assets/AssetManager.h",
+    "engine/render/TextureManager.h:6 -> engine/assets/Image.h"
+   ]
+  },
+  {
+   "from": "render",
+   "to": "core",
+   "count": 9,
+   "examples": [
+    "engine/render/BRDF.h:8 -> engine/core/Math.h",
+    "engine/render/Camera.h:2 -> engine/core/Math.h",
+    "engine/render/DebugDraw.h:5 -> engine/core/Math.h"
+   ]
+  },
+  {
+   "from": "render",
+   "to": "rhi",
+   "count": 4,
+   "examples": [
+    "engine/render/PostProcess.h:8 -> engine/rhi/RHI.h",
+    "engine/render/RenderTargets.h:4 -> engine/rhi/RHI.h",
+    "engine/render/Renderer.h:20 -> engine/rhi/RHI.h"
+   ]
+  },
+  {
+   "from": "render",
+   "to": "scene",
+   "count": 1,
+   "examples": [
+    "engine/render/Renderer.h:21 -> engine/scene/Scene.h"
+   ]
+  },
+  {
+   "from": "scene",
+   "to": "core",
+   "count": 1,
+   "examples": [
+    "engine/scene/Scene.h:2 -> engine/core/Math.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "animation",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:24 -> engine/animation/AnimationSystem.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "audio",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:25 -> engine/audio/AudioSystem.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "core",
+   "count": 4,
+   "examples": [
+    "engine/scripting/ScriptHostApi.cpp:4 -> engine/core/Log.h",
+    "engine/scripting/ScriptProject.h:7 -> engine/core/Json.h",
+    "engine/scripting/ScriptSystem.cpp:2 -> engine/core/Log.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "environment",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:31 -> engine/environment/EnvironmentSystem.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "navigation",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:26 -> engine/navigation/NavSystem.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "particles",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:27 -> engine/particles/ParticleSystem.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "physics",
+   "count": 2,
+   "examples": [
+    "engine/scripting/ScriptABI.h:21 -> engine/physics/PhysicsCAPI.h",
+    "engine/scripting/ScriptSystem.h:33 -> engine/physics/ScenePhysics.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "terrain",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:28 -> engine/terrain/TerrainSystem.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "vegetation",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:29 -> engine/vegetation/VegetationSystem.h"
+   ]
+  },
+  {
+   "from": "scripting",
+   "to": "water",
+   "count": 1,
+   "examples": [
+    "engine/scripting/ScriptSystem.h:30 -> engine/water/WaterSystem.h"
+   ]
+  },
+  {
+   "from": "terrain",
+   "to": "assets",
+   "count": 3,
+   "examples": [
+    "engine/terrain/Terrain.cpp:3 -> engine/assets/Image.h",
+    "engine/terrain/TerrainMesh.h:5 -> engine/assets/Mesh.h",
+    "engine/terrain/TerrainSystem.cpp:3 -> engine/assets/Image.h"
+   ]
+  },
+  {
+   "from": "terrain",
+   "to": "core",
+   "count": 5,
+   "examples": [
+    "engine/terrain/Terrain.cpp:4 -> engine/core/FileIO.h",
+    "engine/terrain/Terrain.cpp:5 -> engine/core/Json.h",
+    "engine/terrain/Terrain.h:5 -> engine/core/Math.h"
+   ]
+  },
+  {
+   "from": "terrain",
+   "to": "navigation",
+   "count": 1,
+   "examples": [
+    "engine/terrain/TerrainSystem.h:8 -> engine/navigation/NavMesh.h"
+   ]
+  },
+  {
+   "from": "terrain",
+   "to": "physics",
+   "count": 2,
+   "examples": [
+    "engine/terrain/TerrainSystem.cpp:2 -> engine/physics/ScenePhysics.h",
+    "engine/terrain/TerrainSystem.h:10 -> engine/physics/Shapes.h"
+   ]
+  },
+  {
+   "from": "terrain",
+   "to": "render",
+   "count": 1,
+   "examples": [
+    "engine/terrain/TerrainSystem.h:9 -> engine/render/Camera.h"
+   ]
+  },
+  {
+   "from": "terrain",
+   "to": "world",
+   "count": 1,
+   "examples": [
+    "engine/terrain/TerrainSystem.h:11 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "vegetation",
+   "to": "assets",
+   "count": 2,
+   "examples": [
+    "engine/vegetation/VegetationMesh.h:3 -> engine/assets/Mesh.h",
+    "engine/vegetation/VegetationMesh.h:4 -> engine/assets/Image.h"
+   ]
+  },
+  {
+   "from": "vegetation",
+   "to": "core",
+   "count": 1,
+   "examples": [
+    "engine/vegetation/VegetationSystem.cpp:3 -> engine/core/Log.h"
+   ]
+  },
+  {
+   "from": "vegetation",
+   "to": "physics",
+   "count": 1,
+   "examples": [
+    "engine/vegetation/VegetationPhysics.h:5 -> engine/physics/ScenePhysics.h"
+   ]
+  },
+  {
+   "from": "vegetation",
+   "to": "render",
+   "count": 1,
+   "examples": [
+    "engine/vegetation/VegetationSystem.h:6 -> engine/render/Camera.h"
+   ]
+  },
+  {
+   "from": "vegetation",
+   "to": "terrain",
+   "count": 1,
+   "examples": [
+    "engine/vegetation/VegetationSystem.h:7 -> engine/terrain/TerrainSystem.h"
+   ]
+  },
+  {
+   "from": "vegetation",
+   "to": "world",
+   "count": 2,
+   "examples": [
+    "engine/vegetation/VegetationMesh.h:5 -> engine/world/Components9.h",
+    "engine/vegetation/VegetationSystem.h:8 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "water",
+   "to": "core",
+   "count": 1,
+   "examples": [
+    "engine/water/WaterSystem.cpp:2 -> engine/core/Log.h"
+   ]
+  },
+  {
+   "from": "water",
+   "to": "physics",
+   "count": 1,
+   "examples": [
+    "engine/water/BuoyancySystem.h:5 -> engine/physics/ScenePhysics.h"
+   ]
+  },
+  {
+   "from": "water",
+   "to": "render",
+   "count": 1,
+   "examples": [
+    "engine/water/WaterSystem.h:6 -> engine/render/Camera.h"
+   ]
+  },
+  {
+   "from": "water",
+   "to": "terrain",
+   "count": 1,
+   "examples": [
+    "engine/water/WaterSystem.h:7 -> engine/terrain/TerrainSystem.h"
+   ]
+  },
+  {
+   "from": "water",
+   "to": "world",
+   "count": 2,
+   "examples": [
+    "engine/water/WaterSurface.h:4 -> engine/world/Components9.h",
+    "engine/water/WaterSystem.h:8 -> engine/world/World.h"
+   ]
+  },
+  {
+   "from": "world",
+   "to": "assets",
+   "count": 1,
+   "examples": [
+    "engine/world/World.h:10 -> engine/assets/AssetManager.h"
+   ]
+  },
+  {
+   "from": "world",
+   "to": "core",
+   "count": 7,
+   "examples": [
+    "engine/world/Components9.h:3 -> engine/core/Math.h",
+    "engine/world/MaterialAsset.cpp:2 -> engine/core/FileIO.h",
+    "engine/world/MaterialAsset.h:5 -> engine/core/Json.h"
+   ]
+  },
+  {
+   "from": "world",
+   "to": "render",
+   "count": 1,
+   "examples": [
+    "engine/world/MaterialAsset.h:6 -> engine/render/Material.h"
+   ]
+  }
+ ],
+ "file_edges": [
+  {
+   "from": "editor/Editor.cpp",
+   "to": "editor/Editor.h",
+   "line": 1
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "editor/EditorCamera.h",
+   "line": 10
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/core/Profiler.h",
+   "line": 11
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "editor/Gizmo.h",
+   "line": 12
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/modeling/EditMesh.h",
+   "line": 13
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "editor/PlayerRig.h",
+   "line": 14
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "editor/Project.h",
+   "line": 15
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/core/Log.h",
+   "line": 16
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 17
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/animation/AnimationSystem.h",
+   "line": 18
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/audio/AudioSystem.h",
+   "line": 19
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/navigation/NavSystem.h",
+   "line": 20
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/particles/ParticleSystem.h",
+   "line": 21
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/terrain/TerrainSystem.h",
+   "line": 22
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/vegetation/VegetationSystem.h",
+   "line": 23
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/vegetation/VegetationPhysics.h",
+   "line": 24
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/water/WaterSystem.h",
+   "line": 25
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/water/BuoyancySystem.h",
+   "line": 26
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/environment/WindSway.h",
+   "line": 27
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/environment/EnvironmentSystem.h",
+   "line": 28
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/environment/QualityBinding.h",
+   "line": 29
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/core/Input.h",
+   "line": 30
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/scripting/ScriptSystem.h",
+   "line": 31
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/scripting/ScriptProject.h",
+   "line": 32
+  },
+  {
+   "from": "editor/Editor.h",
+   "to": "engine/world/SceneFile.h",
+   "line": 33
+  },
+  {
+   "from": "editor/EditorAnimation.cpp",
+   "to": "editor/Editor.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorAnimation.cpp",
+   "to": "engine/animation/Controller.h",
+   "line": 4
+  },
+  {
+   "from": "editor/EditorAnimation.cpp",
+   "to": "engine/animation/FbxExport.h",
+   "line": 5
+  },
+  {
+   "from": "editor/EditorCamera.h",
+   "to": "engine/render/Camera.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorCity.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorCity.cpp",
+   "to": "engine/core/Json.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorCity.cpp",
+   "to": "engine/core/Log.h",
+   "line": 4
+  },
+  {
+   "from": "editor/EditorCombat.cpp",
+   "to": "editor/Editor.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorCombat.cpp",
+   "to": "editor/PlayerRig.h",
+   "line": 4
+  },
+  {
+   "from": "editor/EditorCombat.cpp",
+   "to": "engine/core/Json.h",
+   "line": 5
+  },
+  {
+   "from": "editor/EditorCombat.cpp",
+   "to": "engine/core/Log.h",
+   "line": 6
+  },
+  {
+   "from": "editor/EditorCombat.cpp",
+   "to": "engine/animation/Controller.h",
+   "line": 7
+  },
+  {
+   "from": "editor/EditorHud.cpp",
+   "to": "editor/Editor.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorHud.cpp",
+   "to": "engine/core/Json.h",
+   "line": 4
+  },
+  {
+   "from": "editor/EditorHud.cpp",
+   "to": "engine/core/Log.h",
+   "line": 5
+  },
+  {
+   "from": "editor/EditorMadero.cpp",
+   "to": "editor/Editor.h",
+   "line": 8
+  },
+  {
+   "from": "editor/EditorMadero.cpp",
+   "to": "engine/core/Json.h",
+   "line": 9
+  },
+  {
+   "from": "editor/EditorMadero.cpp",
+   "to": "engine/core/Log.h",
+   "line": 10
+  },
+  {
+   "from": "editor/EditorMaderoAmbient.cpp",
+   "to": "editor/MaderoAmbient.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorMaderoAmbient.cpp",
+   "to": "engine/core/Json.h",
+   "line": 4
+  },
+  {
+   "from": "editor/EditorMaderoAmbient.cpp",
+   "to": "engine/core/Log.h",
+   "line": 5
+  },
+  {
+   "from": "editor/EditorMaderoAmbient.cpp",
+   "to": "engine/animation/Animator.h",
+   "line": 6
+  },
+  {
+   "from": "editor/EditorMaderoAmbient.cpp",
+   "to": "engine/world/MaterialAsset.h",
+   "line": 7
+  },
+  {
+   "from": "editor/EditorMaderoMissions.cpp",
+   "to": "editor/Editor.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorMaderoMissions.cpp",
+   "to": "engine/core/Json.h",
+   "line": 4
+  },
+  {
+   "from": "editor/EditorMaderoStory.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorModeler.cpp",
+   "to": "editor/Editor.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorModeler.cpp",
+   "to": "engine/core/Json.h",
+   "line": 4
+  },
+  {
+   "from": "editor/EditorModeler.cpp",
+   "to": "engine/core/Log.h",
+   "line": 5
+  },
+  {
+   "from": "editor/EditorModeler.cpp",
+   "to": "engine/assets/ObjLoader.h",
+   "line": 6
+  },
+  {
+   "from": "editor/EditorNature.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorNature.cpp",
+   "to": "engine/core/Log.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorNavAudio.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorNavAudio.cpp",
+   "to": "engine/core/Log.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorPanels.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorPanels.cpp",
+   "to": "editor/MaderoAmbient.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorPhysics.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorPhysics.cpp",
+   "to": "editor/MaderoAmbient.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyale.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyale.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleBotSkills.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleBotSkills.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleBots.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleBots.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleCombat.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleCombat.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleDrop.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleDrop.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleFx.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleFx.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleGadgets.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleGadgets.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleHud.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleHud.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleInventory.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleInventory.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleLoot.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleLoot.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleMap.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleMap.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleMeta.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleMeta.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleSquad.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleSquad.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleWeapons.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleWeapons.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorRoyaleZone.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorRoyaleZone.cpp",
+   "to": "editor/RoyaleTypes.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorScripting.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/EditorTerrain.cpp",
+   "to": "editor/Editor.h",
+   "line": 3
+  },
+  {
+   "from": "editor/EditorTerrain.cpp",
+   "to": "engine/core/Log.h",
+   "line": 5
+  },
+  {
+   "from": "editor/EditorViewport.cpp",
+   "to": "editor/Editor.h",
+   "line": 2
+  },
+  {
+   "from": "editor/Gizmo.cpp",
+   "to": "editor/Gizmo.h",
+   "line": 1
+  },
+  {
+   "from": "editor/Gizmo.h",
+   "to": "engine/render/DebugDraw.h",
+   "line": 4
+  },
+  {
+   "from": "editor/MaderoAmbient.h",
+   "to": "editor/Editor.h",
+   "line": 5
+  },
+  {
+   "from": "editor/PlayerRig.cpp",
+   "to": "editor/PlayerRig.h",
+   "line": 1
+  },
+  {
+   "from": "editor/PlayerRig.cpp",
+   "to": "engine/core/Log.h",
+   "line": 2
+  },
+  {
+   "from": "editor/PlayerRig.h",
+   "to": "engine/world/World.h",
+   "line": 11
+  },
+  {
+   "from": "editor/PlayerRig.h",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 12
+  },
+  {
+   "from": "editor/PlayerRig.h",
+   "to": "engine/water/WaterSystem.h",
+   "line": 13
+  },
+  {
+   "from": "editor/Project.cpp",
+   "to": "editor/Project.h",
+   "line": 1
+  },
+  {
+   "from": "editor/RoyaleTypes.h",
+   "to": "engine/core/Math.h",
+   "line": 5
+  },
+  {
+   "from": "editor/RoyaleTypes.h",
+   "to": "engine/core/Json.h",
+   "line": 6
+  },
+  {
+   "from": "editor/RoyaleTypes.h",
+   "to": "engine/world/World.h",
+   "line": 7
+  },
+  {
+   "from": "engine/animation/AnimMath.h",
+   "to": "engine/core/Math.h",
+   "line": 3
+  },
+  {
+   "from": "engine/animation/AnimationClip.cpp",
+   "to": "engine/animation/AnimationClip.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/AnimationClip.h",
+   "to": "engine/animation/Pose.h",
+   "line": 5
+  },
+  {
+   "from": "engine/animation/AnimationSystem.cpp",
+   "to": "engine/animation/AnimationSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/AnimationSystem.cpp",
+   "to": "engine/core/JobSystem.h",
+   "line": 2
+  },
+  {
+   "from": "engine/animation/AnimationSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 3
+  },
+  {
+   "from": "engine/animation/AnimationSystem.cpp",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 4
+  },
+  {
+   "from": "engine/animation/AnimationSystem.h",
+   "to": "engine/animation/Skinning.h",
+   "line": 13
+  },
+  {
+   "from": "engine/animation/AnimationSystem.h",
+   "to": "engine/animation/ModelRig.h",
+   "line": 14
+  },
+  {
+   "from": "engine/animation/AnimationSystem.h",
+   "to": "engine/world/World.h",
+   "line": 15
+  },
+  {
+   "from": "engine/animation/AnimationSystem.h",
+   "to": "engine/render/DebugDraw.h",
+   "line": 16
+  },
+  {
+   "from": "engine/animation/Animator.cpp",
+   "to": "engine/animation/Animator.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/Animator.h",
+   "to": "engine/animation/Controller.h",
+   "line": 9
+  },
+  {
+   "from": "engine/animation/Controller.cpp",
+   "to": "engine/animation/Controller.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/Controller.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 2
+  },
+  {
+   "from": "engine/animation/Controller.h",
+   "to": "engine/animation/AnimationClip.h",
+   "line": 8
+  },
+  {
+   "from": "engine/animation/Controller.h",
+   "to": "engine/core/Json.h",
+   "line": 9
+  },
+  {
+   "from": "engine/animation/FbxExport.cpp",
+   "to": "engine/animation/FbxExport.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/FbxExport.h",
+   "to": "engine/animation/ModelRig.h",
+   "line": 5
+  },
+  {
+   "from": "engine/animation/ModelRig.cpp",
+   "to": "engine/animation/ModelRig.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/ModelRig.h",
+   "to": "engine/animation/Animator.h",
+   "line": 8
+  },
+  {
+   "from": "engine/animation/ModelRig.h",
+   "to": "engine/assets/Model.h",
+   "line": 9
+  },
+  {
+   "from": "engine/animation/Pose.cpp",
+   "to": "engine/animation/Pose.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/Pose.h",
+   "to": "engine/animation/Skeleton.h",
+   "line": 3
+  },
+  {
+   "from": "engine/animation/Skeleton.cpp",
+   "to": "engine/animation/Skeleton.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/Skeleton.h",
+   "to": "engine/animation/AnimMath.h",
+   "line": 6
+  },
+  {
+   "from": "engine/animation/Skinning.cpp",
+   "to": "engine/animation/Skinning.h",
+   "line": 1
+  },
+  {
+   "from": "engine/animation/Skinning.cpp",
+   "to": "engine/core/JobSystem.h",
+   "line": 2
+  },
+  {
+   "from": "engine/animation/Skinning.h",
+   "to": "engine/animation/Animator.h",
+   "line": 7
+  },
+  {
+   "from": "engine/animation/Skinning.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 8
+  },
+  {
+   "from": "engine/assets/AssetManager.cpp",
+   "to": "engine/assets/AssetManager.h",
+   "line": 1
+  },
+  {
+   "from": "engine/assets/AssetManager.cpp",
+   "to": "engine/assets/MeshOptimizer.h",
+   "line": 2
+  },
+  {
+   "from": "engine/assets/AssetManager.h",
+   "to": "engine/assets/Model.h",
+   "line": 13
+  },
+  {
+   "from": "engine/assets/AssetManager.h",
+   "to": "engine/render/Renderer.h",
+   "line": 14
+  },
+  {
+   "from": "engine/assets/GltfImporter.cpp",
+   "to": "engine/assets/GltfImporter.h",
+   "line": 1
+  },
+  {
+   "from": "engine/assets/GltfImporter.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 2
+  },
+  {
+   "from": "engine/assets/GltfImporter.h",
+   "to": "engine/assets/Model.h",
+   "line": 4
+  },
+  {
+   "from": "engine/assets/Image.cpp",
+   "to": "engine/assets/Image.h",
+   "line": 1
+  },
+  {
+   "from": "engine/assets/Image.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 2
+  },
+  {
+   "from": "engine/assets/Mesh.cpp",
+   "to": "engine/assets/Mesh.h",
+   "line": 1
+  },
+  {
+   "from": "engine/assets/Mesh.h",
+   "to": "engine/core/Math.h",
+   "line": 2
+  },
+  {
+   "from": "engine/assets/MeshOptimizer.cpp",
+   "to": "engine/assets/MeshOptimizer.h",
+   "line": 1
+  },
+  {
+   "from": "engine/assets/MeshOptimizer.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 5
+  },
+  {
+   "from": "engine/assets/Model.cpp",
+   "to": "engine/assets/Model.h",
+   "line": 2
+  },
+  {
+   "from": "engine/assets/Model.cpp",
+   "to": "engine/assets/GltfImporter.h",
+   "line": 3
+  },
+  {
+   "from": "engine/assets/Model.cpp",
+   "to": "engine/assets/ObjLoader.h",
+   "line": 4
+  },
+  {
+   "from": "engine/assets/Model.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 5
+  },
+  {
+   "from": "engine/assets/Model.h",
+   "to": "engine/assets/Image.h",
+   "line": 6
+  },
+  {
+   "from": "engine/assets/ObjLoader.cpp",
+   "to": "engine/assets/ObjLoader.h",
+   "line": 1
+  },
+  {
+   "from": "engine/assets/ObjLoader.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 2
+  },
+  {
+   "from": "engine/assets/ObjLoader.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 2
+  },
+  {
+   "from": "engine/assets/ObjLoader.h",
+   "to": "engine/assets/Model.h",
+   "line": 3
+  },
+  {
+   "from": "engine/assets/TextureCodec.cpp",
+   "to": "engine/assets/TextureCodec.h",
+   "line": 1
+  },
+  {
+   "from": "engine/assets/TextureCodec.h",
+   "to": "engine/rhi/RHI.h",
+   "line": 7
+  },
+  {
+   "from": "engine/audio/AudioClip.cpp",
+   "to": "engine/audio/AudioClip.h",
+   "line": 1
+  },
+  {
+   "from": "engine/audio/AudioMixer.cpp",
+   "to": "engine/audio/AudioMixer.h",
+   "line": 1
+  },
+  {
+   "from": "engine/audio/AudioMixer.h",
+   "to": "engine/audio/AudioClip.h",
+   "line": 7
+  },
+  {
+   "from": "engine/audio/AudioMixer.h",
+   "to": "engine/core/Math.h",
+   "line": 8
+  },
+  {
+   "from": "engine/audio/AudioMixer.h",
+   "to": "engine/world/World.h",
+   "line": 9
+  },
+  {
+   "from": "engine/audio/AudioSystem.cpp",
+   "to": "engine/audio/AudioSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/audio/AudioSystem.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 2
+  },
+  {
+   "from": "engine/audio/AudioSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 3
+  },
+  {
+   "from": "engine/audio/AudioSystem.h",
+   "to": "engine/audio/AudioBackend.h",
+   "line": 6
+  },
+  {
+   "from": "engine/audio/AudioSystem.h",
+   "to": "engine/audio/AudioMixer.h",
+   "line": 7
+  },
+  {
+   "from": "engine/core/JobSystem.cpp",
+   "to": "engine/core/JobSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/core/Json.cpp",
+   "to": "engine/core/Json.h",
+   "line": 1
+  },
+  {
+   "from": "engine/core/Math.h",
+   "to": "engine/core/SimdMath.h",
+   "line": 4
+  },
+  {
+   "from": "engine/core/MemoryBudget.cpp",
+   "to": "engine/core/MemoryBudget.h",
+   "line": 1
+  },
+  {
+   "from": "engine/core/Profiler.cpp",
+   "to": "engine/core/Profiler.h",
+   "line": 1
+  },
+  {
+   "from": "engine/core/Profiler.h",
+   "to": "engine/core/Json.h",
+   "line": 10
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.cpp",
+   "to": "engine/environment/EnvironmentSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 2
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.cpp",
+   "to": "engine/render/Sky.h",
+   "line": 3
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.h",
+   "to": "engine/audio/AudioSystem.h",
+   "line": 6
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.h",
+   "to": "engine/particles/ParticleSim.h",
+   "line": 7
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.h",
+   "to": "engine/render/Camera.h",
+   "line": 8
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.h",
+   "to": "engine/vegetation/VegetationSystem.h",
+   "line": 9
+  },
+  {
+   "from": "engine/environment/EnvironmentSystem.h",
+   "to": "engine/world/World.h",
+   "line": 10
+  },
+  {
+   "from": "engine/environment/QualityBinding.h",
+   "to": "engine/render/PerformanceGovernor.h",
+   "line": 3
+  },
+  {
+   "from": "engine/environment/QualityBinding.h",
+   "to": "engine/particles/ParticleSystem.h",
+   "line": 4
+  },
+  {
+   "from": "engine/environment/QualityBinding.h",
+   "to": "engine/terrain/TerrainSystem.h",
+   "line": 5
+  },
+  {
+   "from": "engine/environment/QualityBinding.h",
+   "to": "engine/vegetation/VegetationSystem.h",
+   "line": 6
+  },
+  {
+   "from": "engine/environment/QualityBinding.h",
+   "to": "engine/water/WaterSystem.h",
+   "line": 7
+  },
+  {
+   "from": "engine/environment/QualityBinding.h",
+   "to": "engine/environment/EnvironmentSystem.h",
+   "line": 8
+  },
+  {
+   "from": "engine/environment/WindSway.cpp",
+   "to": "engine/environment/WindSway.h",
+   "line": 1
+  },
+  {
+   "from": "engine/environment/WindSway.h",
+   "to": "engine/world/World.h",
+   "line": 5
+  },
+  {
+   "from": "engine/modeling/EditMesh.cpp",
+   "to": "engine/modeling/EditMesh.h",
+   "line": 1
+  },
+  {
+   "from": "engine/modeling/EditMesh.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 5
+  },
+  {
+   "from": "engine/navigation/NavMesh.cpp",
+   "to": "engine/navigation/NavMesh.h",
+   "line": 1
+  },
+  {
+   "from": "engine/navigation/NavMesh.h",
+   "to": "engine/core/Math.h",
+   "line": 10
+  },
+  {
+   "from": "engine/navigation/NavSystem.cpp",
+   "to": "engine/navigation/NavSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/navigation/NavSystem.cpp",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 2
+  },
+  {
+   "from": "engine/navigation/NavSystem.h",
+   "to": "engine/navigation/NavMesh.h",
+   "line": 5
+  },
+  {
+   "from": "engine/navigation/NavSystem.h",
+   "to": "engine/world/World.h",
+   "line": 6
+  },
+  {
+   "from": "engine/particles/GpuParticleKernel.h",
+   "to": "engine/core/Math.h",
+   "line": 5
+  },
+  {
+   "from": "engine/particles/GpuParticleKernel.h",
+   "to": "engine/render/GpuTypes.h",
+   "line": 6
+  },
+  {
+   "from": "engine/particles/GpuParticleSim.cpp",
+   "to": "engine/particles/GpuParticleSim.h",
+   "line": 1
+  },
+  {
+   "from": "engine/particles/GpuParticleSim.h",
+   "to": "engine/render/Renderer.h",
+   "line": 5
+  },
+  {
+   "from": "engine/particles/GpuParticleSim.h",
+   "to": "engine/world/Components9.h",
+   "line": 6
+  },
+  {
+   "from": "engine/particles/GpuParticleSim.h",
+   "to": "engine/particles/GpuParticleKernel.h",
+   "line": 7
+  },
+  {
+   "from": "engine/particles/ParticleSim.cpp",
+   "to": "engine/particles/ParticleSim.h",
+   "line": 1
+  },
+  {
+   "from": "engine/particles/ParticleSim.h",
+   "to": "engine/render/GpuTypes.h",
+   "line": 4
+  },
+  {
+   "from": "engine/particles/ParticleSim.h",
+   "to": "engine/world/Components9.h",
+   "line": 5
+  },
+  {
+   "from": "engine/particles/ParticleSystem.cpp",
+   "to": "engine/particles/ParticleSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/particles/ParticleSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 2
+  },
+  {
+   "from": "engine/particles/ParticleSystem.h",
+   "to": "engine/particles/ParticleSim.h",
+   "line": 5
+  },
+  {
+   "from": "engine/particles/ParticleSystem.h",
+   "to": "engine/particles/GpuParticleSim.h",
+   "line": 6
+  },
+  {
+   "from": "engine/particles/ParticleSystem.h",
+   "to": "engine/render/Camera.h",
+   "line": 7
+  },
+  {
+   "from": "engine/particles/ParticleSystem.h",
+   "to": "engine/world/World.h",
+   "line": 8
+  },
+  {
+   "from": "engine/physics/CharacterController.cpp",
+   "to": "engine/physics/CharacterController.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/CharacterController.h",
+   "to": "engine/physics/PhysicsWorld.h",
+   "line": 5
+  },
+  {
+   "from": "engine/physics/DynamicTree.h",
+   "to": "engine/physics/PhysicsMath.h",
+   "line": 4
+  },
+  {
+   "from": "engine/physics/Gameplay.cpp",
+   "to": "engine/physics/Gameplay.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/Gameplay.h",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 5
+  },
+  {
+   "from": "engine/physics/Gjk.cpp",
+   "to": "engine/physics/Gjk.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/Gjk.h",
+   "to": "engine/physics/Narrowphase.h",
+   "line": 4
+  },
+  {
+   "from": "engine/physics/Narrowphase.cpp",
+   "to": "engine/physics/Narrowphase.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/Narrowphase.h",
+   "to": "engine/physics/Shapes.h",
+   "line": 3
+  },
+  {
+   "from": "engine/physics/PhysicsCAPI.cpp",
+   "to": "engine/physics/PhysicsCAPI.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/PhysicsCAPI.cpp",
+   "to": "engine/core/Json.h",
+   "line": 2
+  },
+  {
+   "from": "engine/physics/PhysicsCAPI.h",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 58
+  },
+  {
+   "from": "engine/physics/PhysicsMath.h",
+   "to": "engine/core/Math.h",
+   "line": 3
+  },
+  {
+   "from": "engine/physics/PhysicsSolver.cpp",
+   "to": "engine/physics/PhysicsWorld.h",
+   "line": 2
+  },
+  {
+   "from": "engine/physics/PhysicsWorld.cpp",
+   "to": "engine/physics/PhysicsWorld.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/PhysicsWorld.cpp",
+   "to": "engine/core/JobSystem.h",
+   "line": 2
+  },
+  {
+   "from": "engine/physics/PhysicsWorld.h",
+   "to": "engine/physics/DynamicTree.h",
+   "line": 9
+  },
+  {
+   "from": "engine/physics/PhysicsWorld.h",
+   "to": "engine/physics/Gjk.h",
+   "line": 10
+  },
+  {
+   "from": "engine/physics/ScenePhysics.cpp",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/ScenePhysics.cpp",
+   "to": "engine/assets/Mesh.h",
+   "line": 2
+  },
+  {
+   "from": "engine/physics/ScenePhysics.cpp",
+   "to": "engine/assets/Model.h",
+   "line": 3
+  },
+  {
+   "from": "engine/physics/ScenePhysics.cpp",
+   "to": "engine/core/JobSystem.h",
+   "line": 4
+  },
+  {
+   "from": "engine/physics/ScenePhysics.cpp",
+   "to": "engine/core/Log.h",
+   "line": 5
+  },
+  {
+   "from": "engine/physics/ScenePhysics.h",
+   "to": "engine/render/DebugDraw.h",
+   "line": 11
+  },
+  {
+   "from": "engine/physics/ScenePhysics.h",
+   "to": "engine/world/World.h",
+   "line": 12
+  },
+  {
+   "from": "engine/physics/ScenePhysics.h",
+   "to": "engine/physics/CharacterController.h",
+   "line": 13
+  },
+  {
+   "from": "engine/physics/ScenePhysics.h",
+   "to": "engine/physics/PhysicsWorld.h",
+   "line": 14
+  },
+  {
+   "from": "engine/physics/Shapes.cpp",
+   "to": "engine/physics/Shapes.h",
+   "line": 1
+  },
+  {
+   "from": "engine/physics/Shapes.h",
+   "to": "engine/physics/PhysicsMath.h",
+   "line": 4
+  },
+  {
+   "from": "engine/render/BRDF.h",
+   "to": "engine/core/Math.h",
+   "line": 8
+  },
+  {
+   "from": "engine/render/Camera.h",
+   "to": "engine/core/Math.h",
+   "line": 2
+  },
+  {
+   "from": "engine/render/DebugDraw.h",
+   "to": "engine/core/Math.h",
+   "line": 5
+  },
+  {
+   "from": "engine/render/DynamicResolution.h",
+   "to": "engine/render/RenderSettings.h",
+   "line": 5
+  },
+  {
+   "from": "engine/render/GpuTypes.h",
+   "to": "engine/render/Lighting.h",
+   "line": 4
+  },
+  {
+   "from": "engine/render/Lighting.h",
+   "to": "engine/core/Math.h",
+   "line": 5
+  },
+  {
+   "from": "engine/render/Material.cpp",
+   "to": "engine/render/Material.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/Material.h",
+   "to": "engine/render/TextureManager.h",
+   "line": 6
+  },
+  {
+   "from": "engine/render/PerformanceGovernor.cpp",
+   "to": "engine/render/PerformanceGovernor.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/PerformanceGovernor.h",
+   "to": "engine/render/RenderSettings.h",
+   "line": 6
+  },
+  {
+   "from": "engine/render/PostProcess.cpp",
+   "to": "engine/render/PostProcess.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/PostProcess.h",
+   "to": "engine/render/RenderSettings.h",
+   "line": 7
+  },
+  {
+   "from": "engine/render/PostProcess.h",
+   "to": "engine/rhi/RHI.h",
+   "line": 8
+  },
+  {
+   "from": "engine/render/RenderSettings.h",
+   "to": "engine/core/Math.h",
+   "line": 4
+  },
+  {
+   "from": "engine/render/RenderTargets.h",
+   "to": "engine/rhi/RHI.h",
+   "line": 4
+  },
+  {
+   "from": "engine/render/Renderer.cpp",
+   "to": "engine/render/Renderer.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/Renderer.cpp",
+   "to": "engine/core/Profiler.h",
+   "line": 2
+  },
+  {
+   "from": "engine/render/Renderer.cpp",
+   "to": "engine/render/BRDF.h",
+   "line": 3
+  },
+  {
+   "from": "engine/render/Renderer.cpp",
+   "to": "engine/core/JobSystem.h",
+   "line": 4
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/Camera.h",
+   "line": 8
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/Material.h",
+   "line": 9
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/GpuTypes.h",
+   "line": 10
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/RenderSettings.h",
+   "line": 11
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/Visibility.h",
+   "line": 12
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/core/MemoryBudget.h",
+   "line": 13
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/Shadows.h",
+   "line": 14
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/Sky.h",
+   "line": 15
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/PostProcess.h",
+   "line": 16
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/RenderTargets.h",
+   "line": 17
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/DebugDraw.h",
+   "line": 18
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/render/DynamicResolution.h",
+   "line": 19
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/rhi/RHI.h",
+   "line": 20
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/scene/Scene.h",
+   "line": 21
+  },
+  {
+   "from": "engine/render/Renderer.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 22
+  },
+  {
+   "from": "engine/render/SampleScene.cpp",
+   "to": "engine/render/SampleScene.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/SampleScene.h",
+   "to": "engine/render/Renderer.h",
+   "line": 2
+  },
+  {
+   "from": "engine/render/SampleScene.h",
+   "to": "engine/assets/AssetManager.h",
+   "line": 3
+  },
+  {
+   "from": "engine/render/Shadows.cpp",
+   "to": "engine/render/Shadows.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/Shadows.h",
+   "to": "engine/render/Camera.h",
+   "line": 7
+  },
+  {
+   "from": "engine/render/Shadows.h",
+   "to": "engine/render/Lighting.h",
+   "line": 8
+  },
+  {
+   "from": "engine/render/Shadows.h",
+   "to": "engine/render/RenderSettings.h",
+   "line": 9
+  },
+  {
+   "from": "engine/render/Sky.h",
+   "to": "engine/render/RenderSettings.h",
+   "line": 6
+  },
+  {
+   "from": "engine/render/TextureManager.cpp",
+   "to": "engine/render/TextureManager.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/TextureManager.h",
+   "to": "engine/rhi/RHI.h",
+   "line": 5
+  },
+  {
+   "from": "engine/render/TextureManager.h",
+   "to": "engine/assets/Image.h",
+   "line": 6
+  },
+  {
+   "from": "engine/render/TextureManager.h",
+   "to": "engine/assets/TextureCodec.h",
+   "line": 7
+  },
+  {
+   "from": "engine/render/Visibility.cpp",
+   "to": "engine/render/Visibility.h",
+   "line": 1
+  },
+  {
+   "from": "engine/render/Visibility.h",
+   "to": "engine/core/Math.h",
+   "line": 6
+  },
+  {
+   "from": "engine/scene/Scene.cpp",
+   "to": "engine/scene/Scene.h",
+   "line": 2
+  },
+  {
+   "from": "engine/scene/Scene.h",
+   "to": "engine/core/Math.h",
+   "line": 2
+  },
+  {
+   "from": "engine/scripting/ManagedRuntime.cpp",
+   "to": "engine/scripting/ManagedRuntime.h",
+   "line": 1
+  },
+  {
+   "from": "engine/scripting/ManagedRuntime.h",
+   "to": "engine/scripting/ScriptABI.h",
+   "line": 9
+  },
+  {
+   "from": "engine/scripting/ScriptABI.h",
+   "to": "engine/physics/PhysicsCAPI.h",
+   "line": 21
+  },
+  {
+   "from": "engine/scripting/ScriptHostApi.cpp",
+   "to": "engine/scripting/ScriptSystem.h",
+   "line": 3
+  },
+  {
+   "from": "engine/scripting/ScriptHostApi.cpp",
+   "to": "engine/core/Log.h",
+   "line": 4
+  },
+  {
+   "from": "engine/scripting/ScriptProject.cpp",
+   "to": "engine/scripting/ScriptProject.h",
+   "line": 1
+  },
+  {
+   "from": "engine/scripting/ScriptProject.h",
+   "to": "engine/core/Json.h",
+   "line": 7
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.cpp",
+   "to": "engine/scripting/ScriptSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 2
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/scripting/ManagedRuntime.h",
+   "line": 23
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/animation/AnimationSystem.h",
+   "line": 24
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/audio/AudioSystem.h",
+   "line": 25
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/navigation/NavSystem.h",
+   "line": 26
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/particles/ParticleSystem.h",
+   "line": 27
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/terrain/TerrainSystem.h",
+   "line": 28
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/vegetation/VegetationSystem.h",
+   "line": 29
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/water/WaterSystem.h",
+   "line": 30
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/environment/EnvironmentSystem.h",
+   "line": 31
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/core/Input.h",
+   "line": 32
+  },
+  {
+   "from": "engine/scripting/ScriptSystem.h",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 33
+  },
+  {
+   "from": "engine/terrain/Terrain.cpp",
+   "to": "engine/terrain/Terrain.h",
+   "line": 2
+  },
+  {
+   "from": "engine/terrain/Terrain.cpp",
+   "to": "engine/assets/Image.h",
+   "line": 3
+  },
+  {
+   "from": "engine/terrain/Terrain.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 4
+  },
+  {
+   "from": "engine/terrain/Terrain.cpp",
+   "to": "engine/core/Json.h",
+   "line": 5
+  },
+  {
+   "from": "engine/terrain/Terrain.h",
+   "to": "engine/core/Math.h",
+   "line": 5
+  },
+  {
+   "from": "engine/terrain/TerrainMesh.cpp",
+   "to": "engine/terrain/TerrainMesh.h",
+   "line": 1
+  },
+  {
+   "from": "engine/terrain/TerrainMesh.h",
+   "to": "engine/terrain/Terrain.h",
+   "line": 4
+  },
+  {
+   "from": "engine/terrain/TerrainMesh.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 5
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.cpp",
+   "to": "engine/terrain/TerrainSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.cpp",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 2
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.cpp",
+   "to": "engine/assets/Image.h",
+   "line": 3
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 4
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 5
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.h",
+   "to": "engine/terrain/Terrain.h",
+   "line": 6
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.h",
+   "to": "engine/terrain/TerrainMesh.h",
+   "line": 7
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.h",
+   "to": "engine/navigation/NavMesh.h",
+   "line": 8
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.h",
+   "to": "engine/render/Camera.h",
+   "line": 9
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.h",
+   "to": "engine/physics/Shapes.h",
+   "line": 10
+  },
+  {
+   "from": "engine/terrain/TerrainSystem.h",
+   "to": "engine/world/World.h",
+   "line": 11
+  },
+  {
+   "from": "engine/vegetation/VegetationMesh.cpp",
+   "to": "engine/vegetation/VegetationMesh.h",
+   "line": 1
+  },
+  {
+   "from": "engine/vegetation/VegetationMesh.h",
+   "to": "engine/assets/Mesh.h",
+   "line": 3
+  },
+  {
+   "from": "engine/vegetation/VegetationMesh.h",
+   "to": "engine/assets/Image.h",
+   "line": 4
+  },
+  {
+   "from": "engine/vegetation/VegetationMesh.h",
+   "to": "engine/world/Components9.h",
+   "line": 5
+  },
+  {
+   "from": "engine/vegetation/VegetationPhysics.cpp",
+   "to": "engine/vegetation/VegetationPhysics.h",
+   "line": 1
+  },
+  {
+   "from": "engine/vegetation/VegetationPhysics.h",
+   "to": "engine/vegetation/VegetationSystem.h",
+   "line": 4
+  },
+  {
+   "from": "engine/vegetation/VegetationPhysics.h",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 5
+  },
+  {
+   "from": "engine/vegetation/VegetationSystem.cpp",
+   "to": "engine/vegetation/VegetationSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/vegetation/VegetationSystem.cpp",
+   "to": "engine/vegetation/VegetationMesh.h",
+   "line": 2
+  },
+  {
+   "from": "engine/vegetation/VegetationSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 3
+  },
+  {
+   "from": "engine/vegetation/VegetationSystem.h",
+   "to": "engine/render/Camera.h",
+   "line": 6
+  },
+  {
+   "from": "engine/vegetation/VegetationSystem.h",
+   "to": "engine/terrain/TerrainSystem.h",
+   "line": 7
+  },
+  {
+   "from": "engine/vegetation/VegetationSystem.h",
+   "to": "engine/world/World.h",
+   "line": 8
+  },
+  {
+   "from": "engine/water/BuoyancySystem.cpp",
+   "to": "engine/water/BuoyancySystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/water/BuoyancySystem.h",
+   "to": "engine/physics/ScenePhysics.h",
+   "line": 5
+  },
+  {
+   "from": "engine/water/BuoyancySystem.h",
+   "to": "engine/water/WaterSystem.h",
+   "line": 6
+  },
+  {
+   "from": "engine/water/WaterSurface.h",
+   "to": "engine/world/Components9.h",
+   "line": 4
+  },
+  {
+   "from": "engine/water/WaterSystem.cpp",
+   "to": "engine/water/WaterSystem.h",
+   "line": 1
+  },
+  {
+   "from": "engine/water/WaterSystem.cpp",
+   "to": "engine/core/Log.h",
+   "line": 2
+  },
+  {
+   "from": "engine/water/WaterSystem.h",
+   "to": "engine/render/Camera.h",
+   "line": 6
+  },
+  {
+   "from": "engine/water/WaterSystem.h",
+   "to": "engine/terrain/TerrainSystem.h",
+   "line": 7
+  },
+  {
+   "from": "engine/water/WaterSystem.h",
+   "to": "engine/world/World.h",
+   "line": 8
+  },
+  {
+   "from": "engine/water/WaterSystem.h",
+   "to": "engine/water/WaterSurface.h",
+   "line": 9
+  },
+  {
+   "from": "engine/world/Components9.h",
+   "to": "engine/core/Math.h",
+   "line": 3
+  },
+  {
+   "from": "engine/world/MaterialAsset.cpp",
+   "to": "engine/world/MaterialAsset.h",
+   "line": 1
+  },
+  {
+   "from": "engine/world/MaterialAsset.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 2
+  },
+  {
+   "from": "engine/world/MaterialAsset.h",
+   "to": "engine/core/Json.h",
+   "line": 5
+  },
+  {
+   "from": "engine/world/MaterialAsset.h",
+   "to": "engine/render/Material.h",
+   "line": 6
+  },
+  {
+   "from": "engine/world/SceneFile.cpp",
+   "to": "engine/world/SceneFile.h",
+   "line": 1
+  },
+  {
+   "from": "engine/world/SceneFile.cpp",
+   "to": "engine/core/FileIO.h",
+   "line": 2
+  },
+  {
+   "from": "engine/world/SceneFile.cpp",
+   "to": "engine/core/Log.h",
+   "line": 3
+  },
+  {
+   "from": "engine/world/SceneFile.h",
+   "to": "engine/world/World.h",
+   "line": 7
+  },
+  {
+   "from": "engine/world/Schemas9.cpp",
+   "to": "engine/world/World.h",
+   "line": 2
+  },
+  {
+   "from": "engine/world/Schemas93.cpp",
+   "to": "engine/world/World.h",
+   "line": 2
+  },
+  {
+   "from": "engine/world/World.cpp",
+   "to": "engine/world/World.h",
+   "line": 1
+  },
+  {
+   "from": "engine/world/World.cpp",
+   "to": "engine/core/Log.h",
+   "line": 2
+  },
+  {
+   "from": "engine/world/World.h",
+   "to": "engine/assets/AssetManager.h",
+   "line": 10
+  },
+  {
+   "from": "engine/world/World.h",
+   "to": "engine/core/Json.h",
+   "line": 11
+  },
+  {
+   "from": "engine/world/World.h",
+   "to": "engine/world/MaterialAsset.h",
+   "line": 12
+  },
+  {
+   "from": "engine/world/World.h",
+   "to": "engine/world/Components9.h",
+   "line": 13
+  },
+  {
+   "from": "platform/ios/App/AppleAudioBackend.h",
+   "to": "engine/audio/AudioBackend.h",
+   "line": 3
+  },
+  {
+   "from": "platform/ios/App/AppleAudioBackend.mm",
+   "to": "platform/ios/App/AppleAudioBackend.h",
+   "line": 5
+  },
+  {
+   "from": "platform/ios/App/ImageIODecoder.h",
+   "to": "engine/assets/Image.h",
+   "line": 5
+  },
+  {
+   "from": "platform/ios/App/ImageIODecoder.mm",
+   "to": "platform/ios/App/ImageIODecoder.h",
+   "line": 5
+  },
+  {
+   "from": "platform/ios/App/MetalDevice.h",
+   "to": "engine/rhi/RHI.h",
+   "line": 4
+  },
+  {
+   "from": "platform/ios/App/MetalDevice.mm",
+   "to": "platform/ios/App/MetalDevice.h",
+   "line": 3
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "platform/ios/App/NXEngine.h",
+   "line": 1
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "platform/ios/App/MetalDevice.h",
+   "line": 2
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "platform/ios/App/ImageIODecoder.h",
+   "line": 4
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "engine/render/SampleScene.h",
+   "line": 5
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "engine/core/JobSystem.h",
+   "line": 6
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "engine/render/PerformanceGovernor.h",
+   "line": 7
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "engine/core/FrameClock.h",
+   "line": 8
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "engine/core/Profiler.h",
+   "line": 9
+  },
+  {
+   "from": "platform/ios/App/NXEngine.mm",
+   "to": "engine/core/Input.h",
+   "line": 10
+  },
+  {
+   "from": "platform/ios/App/NexusEngine-Bridging-Header.h",
+   "to": "platform/ios/App/NXEngine.h",
+   "line": 1
+  },
+  {
+   "from": "platform/ios/App/PostFX.metal",
+   "to": "platform/ios/App/ShaderCommon.h",
+   "line": 4
+  },
+  {
+   "from": "platform/ios/App/Shaders.metal",
+   "to": "platform/ios/App/ShaderCommon.h",
+   "line": 4
+  },
+  {
+   "from": "platform/ios/App/Sky.metal",
+   "to": "platform/ios/App/ShaderCommon.h",
+   "line": 3
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "platform/ios/Editor/NXEditorBridge.h",
+   "line": 1
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "platform/ios/App/MetalDevice.h",
+   "line": 2
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "platform/ios/App/ImageIODecoder.h",
+   "line": 4
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "platform/ios/App/AppleAudioBackend.h",
+   "line": 5
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "engine/core/JobSystem.h",
+   "line": 6
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "engine/core/Json.h",
+   "line": 7
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "engine/render/Renderer.h",
+   "line": 8
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "engine/assets/AssetManager.h",
+   "line": 9
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "engine/assets/Model.h",
+   "line": 10
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "engine/scene/Scene.h",
+   "line": 11
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "engine/world/World.h",
+   "line": 12
+  },
+  {
+   "from": "platform/ios/Editor/NXEditorBridge.mm",
+   "to": "editor/Editor.h",
+   "line": 13
+  },
+  {
+   "from": "platform/ios/Editor/NexusEditor-Bridging-Header.h",
+   "to": "platform/ios/Editor/NXEditorBridge.h",
+   "line": 1
+  }
+ ],
+ "cycles": [
+  [
+   "assets",
+   "render"
+  ]
+ ],
+ "tests": {
+  "direct_modules": {
+   "tests/animation_system_tests.cpp": [
+    "animation",
+    "core",
+    "physics",
+    "world"
+   ],
+   "tests/animation_tests.cpp": [
+    "animation",
+    "core"
+   ],
+   "tests/audio_tests.cpp": [
+    "audio",
+    "core"
+   ],
+   "tests/core_tests.cpp": [
+    "assets",
+    "core",
+    "rhi",
+    "scene"
+   ],
+   "tests/editor_tests.cpp": [
+    "editor"
+   ],
+   "tests/environment_tests.cpp": [
+    "core",
+    "environment",
+    "world"
+   ],
+   "tests/governor_tests.cpp": [
+    "core",
+    "environment"
+   ],
+   "tests/lighting_tests.cpp": [
+    "render"
+   ],
+   "tests/lod_tests.cpp": [
+    "assets",
+    "render",
+    "world"
+   ],
+   "tests/madero_qa_tests.cpp": [
+    "editor"
+   ],
+   "tests/madero_story_tests.cpp": [
+    "editor"
+   ],
+   "tests/madero_tests.cpp": [
+    "audio",
+    "core",
+    "editor",
+    "physics"
+   ],
+   "tests/material_tests.cpp": [
+    "assets",
+    "render"
+   ],
+   "tests/memory_tests.cpp": [
+    "assets",
+    "core",
+    "render"
+   ],
+   "tests/model_tests.cpp": [
+    "assets"
+   ],
+   "tests/modeling_tests.cpp": [
+    "modeling"
+   ],
+   "tests/native_managed_lib.cpp": [],
+   "tests/nav_tests.cpp": [
+    "core",
+    "navigation",
+    "physics"
+   ],
+   "tests/particle_tests.cpp": [
+    "core",
+    "particles",
+    "world"
+   ],
+   "tests/perf_tests.cpp": [
+    "core"
+   ],
+   "tests/physics_tests.cpp": [
+    "core",
+    "physics"
+   ],
+   "tests/player_tests.cpp": [
+    "editor"
+   ],
+   "tests/render_tests.cpp": [
+    "core",
+    "render"
+   ],
+   "tests/royale_bots_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_botskills_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_combat_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_core_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_drop_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_fx_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_gadgets_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_hud_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_inventory_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_loot_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_map_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_meta_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_squad_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_weapons_tests.cpp": [
+    "editor"
+   ],
+   "tests/royale_zone_tests.cpp": [
+    "editor"
+   ],
+   "tests/scene_physics_tests.cpp": [
+    "core",
+    "physics",
+    "world"
+   ],
+   "tests/scripting_tests.cpp": [
+    "core",
+    "editor",
+    "scripting",
+    "world"
+   ],
+   "tests/terrain_tests.cpp": [
+    "assets",
+    "core",
+    "physics",
+    "terrain",
+    "world"
+   ],
+   "tests/vegetation_tests.cpp": [
+    "core",
+    "physics",
+    "terrain",
+    "vegetation",
+    "world"
+   ],
+   "tests/visibility_tests.cpp": [
+    "render",
+    "scene"
+   ],
+   "tests/water_tests.cpp": [
+    "core",
+    "physics",
+    "water",
+    "world"
+   ],
+   "tests/world_tests.cpp": [
+    "core",
+    "world"
+   ]
+  },
+  "ctest_names": {
+   "core_tests": "core",
+   "render_tests": "render",
+   "material_tests": "materials",
+   "model_tests": "models",
+   "lighting_tests": "lighting",
+   "world_tests": "world",
+   "editor_tests": "editor",
+   "physics_tests": "physics",
+   "scene_physics_tests": "scene_physics",
+   "animation_tests": "animation",
+   "animation_system_tests": "animation_system",
+   "player_tests": "player",
+   "modeling_tests": "modeling",
+   "madero_tests": "madero",
+   "madero_story_tests": "madero_story",
+   "madero_qa_tests": "madero_qa",
+   "royale_core_tests": "royale_core",
+   "royale_drop_tests": "royale_drop",
+   "royale_zone_tests": "royale_zone",
+   "royale_weapons_tests": "royale_weapons",
+   "royale_combat_tests": "royale_combat",
+   "royale_gadgets_tests": "royale_gadgets",
+   "royale_bots_tests": "royale_bots",
+   "royale_botskills_tests": "royale_botskills",
+   "royale_loot_tests": "royale_loot",
+   "royale_inventory_tests": "royale_inventory",
+   "royale_map_tests": "royale_map",
+   "royale_squad_tests": "royale_squad",
+   "royale_meta_tests": "royale_meta",
+   "royale_hud_tests": "royale_hud",
+   "royale_fx_tests": "royale_fx",
+   "scripting_tests": "scripting",
+   "nav_tests": "navigation",
+   "audio_tests": "audio",
+   "particle_tests": "particles",
+   "terrain_tests": "terrain",
+   "vegetation_tests": "vegetation",
+   "water_tests": "water",
+   "environment_tests": "environment",
+   "governor_tests": "governor",
+   "perf_tests": "perf",
+   "visibility_tests": "visibility",
+   "lod_tests": "lod",
+   "memory_tests": "memory",
+   "metal_render_tests": "metal",
+   "python3": "arch_layers"
+  }
+ },
+ "unresolved_includes": []
+}

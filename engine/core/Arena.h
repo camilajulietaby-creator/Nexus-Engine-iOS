@@ -12,9 +12,10 @@ public:
   Arena(const Arena&)=delete; Arena& operator=(const Arena&)=delete;
   void* alloc(size_t size,size_t align=16){
     // Align the absolute address (malloc only guarantees alignof(max_align_t)); align must be a power of two.
+    if(align==0||(align&(align-1))) return nullptr;                              // must be a power of two
     uintptr_t base=reinterpret_cast<uintptr_t>(buf_);
     size_t cur=((base+off_+align-1)&~(uintptr_t)(align-1))-base;
-    if(cur+size>cap_) return nullptr;
+    if(cur>cap_||size>cap_-cur) return nullptr;                                  // overflow-safe (size near SIZE_MAX used to wrap)
     off_=cur+size; return buf_+cur;
   }
   void reset(){off_=0;}

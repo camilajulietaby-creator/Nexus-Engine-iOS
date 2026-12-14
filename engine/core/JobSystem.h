@@ -6,6 +6,7 @@
 #include <mutex>
 #include <condition_variable>
 #include <atomic>
+#include <exception>
 namespace nx {
 // Fork-join worker pool. Stage 10 rewrite of the internals (same API):
 //  - one lightweight Task per parallelFor call; workers and the CALLING thread claim chunks from an atomic counter (dynamic scheduling = automatic load balancing,
@@ -24,7 +25,7 @@ public:
   struct Stats { uint64_t calls=0, inlineCalls=0, chunks=0; };
   Stats stats()const{ return {calls_.load(std::memory_order_relaxed),inline_.load(std::memory_order_relaxed),chunks_.load(std::memory_order_relaxed)}; }
 private:
-  struct Task { const std::function<void(size_t,size_t)>* fn; size_t count, grain, chunks; std::atomic<size_t> next{0}, remaining{0}; int active=0; };   // `active` is guarded by mu_
+  struct Task { const std::function<void(size_t,size_t)>* fn; size_t count, grain, chunks; std::atomic<size_t> next{0}, remaining{0}; int active=0; std::atomic<bool> failed{false}; std::exception_ptr err; };   // `active` is guarded by mu_
   void loop();
   static void work(Task& t);
   std::vector<std::thread> workers_;

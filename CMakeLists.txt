@@ -225,6 +225,13 @@ endif()
 #
 #
 # ---- E07 begin ----
+add_executable(physics_bench tools/bench/physics_bench.cpp)
+target_link_libraries(physics_bench PRIVATE nexus_core)
+if(NX_BUILD_TESTS)
+  add_executable(physics_regression_tests tests/physics_regression_tests.cpp)
+  target_link_libraries(physics_regression_tests nexus_core)
+  add_test(NAME physics_regression COMMAND physics_regression_tests)
+endif()
 # ---- E07 end ----
 #
 #

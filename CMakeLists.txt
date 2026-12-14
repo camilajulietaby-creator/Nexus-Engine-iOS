@@ -174,6 +174,26 @@ endif()
 #
 #
 # ---- E05 begin ----
+# Portable shaders: GLSL 450 -> SPIR-V (glslangValidator), spirv-val, shaders/manifest.json (tools/shaders/build_shaders.py). Skipped when the tools are missing.
+find_program(NX_GLSLANG glslangValidator)
+find_program(NX_SPIRV_VAL spirv-val)
+find_package(Python3 COMPONENTS Interpreter)
+if(NX_BUILD_TESTS AND NX_GLSLANG AND NX_SPIRV_VAL AND Python3_FOUND)
+  add_test(NAME shaders COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/shaders/build_shaders.py --check)
+  find_library(NX_VULKAN_LIB vulkan)
+  find_path(NX_VULKAN_INC vulkan/vulkan.h)
+  if(NX_VULKAN_LIB AND NX_VULKAN_INC)
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/spv/fs_tonemap.spv COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/shaders/build_shaders.py --out ${CMAKE_BINARY_DIR}/spv
+      DEPENDS ${CMAKE_SOURCE_DIR}/tools/shaders/build_shaders.py COMMENT "compile shaders/glsl to SPIR-V")
+    add_custom_target(nx_spv ALL DEPENDS ${CMAKE_BINARY_DIR}/spv/fs_tonemap.spv)
+    add_executable(shader_exec_test tests/shader_exec_test.cpp)
+    target_link_libraries(shader_exec_test PRIVATE ${NX_VULKAN_LIB})
+    target_include_directories(shader_exec_test PRIVATE ${NX_VULKAN_INC})
+    add_dependencies(shader_exec_test nx_spv)
+    add_test(NAME shader_exec COMMAND shader_exec_test ${CMAKE_BINARY_DIR}/spv)
+    set_tests_properties(shader_exec PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json")
+  endif()
+endif()
 # ---- E05 end ----
 #
 #

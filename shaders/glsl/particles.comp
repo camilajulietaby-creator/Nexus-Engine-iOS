@@ -1,0 +1,66 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// cs_particles: GPU particle simulation (Particles.metal). C++ reference: engine/particles/GpuParticleKernel.h (gpuParticleStep).
+// Compute buffers (set 0, binding = Metal buffer slot): 0 = GpuParticle[] (rw), 1 = ParticleInstance[] (rw, written), 2 = GpuParams (bytes, <= 4096).
+// Workgroup size is specialization constant 0 (default 64): the backend sets it to dispatchThreads' threadsPerGroup and dispatches ceil(x / threadsPerGroup) groups; the tail is clipped below.
+#define NX_NO_FRAME
+#include "nx_types.glsl"
+#include "nx_particle.glsl"
+layout(local_size_x_id = 0, local_size_y = 1, local_size_z = 1) in;
+struct GpuParticle { vec3 pos; float age; vec3 vel; float life; float size; float rot; float rotv; float seed; };   // 48 bytes
+layout(std430, set = 0, binding = 0) buffer NxState { GpuParticle st[]; };
+layout(std430, set = 0, binding = 1) buffer NxOut { ParticleInstance outp[]; };
+layout(std140, set = 0, binding = 2) uniform NxGpuParams {
+  mat4 world; vec4 gravity; vec4 force; vec4 shape; vec4 speedLife; vec4 sizeCurve; vec4 colorStart; vec4 colorEnd; vec4 misc; vec4 sheet; uvec4 u; uvec4 flags; } P;
+
+uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float u01(uint h) { return float(h >> 8) * (1.0 / 16777216.0); }
+float lat(int x, int y, int z) { return u01(pcg(uint(x) * 73856093u ^ uint(y) * 19349663u ^ uint(z) * 83492791u)); }
+float vnoise3(vec3 p) {
+  vec3 fl = floor(p); vec3 t = p - fl; t = t * t * (3.0 - 2.0 * t); ivec3 i = ivec3(fl);
+  float a = mix(lat(i.x, i.y, i.z), lat(i.x + 1, i.y, i.z), t.x), b = mix(lat(i.x, i.y + 1, i.z), lat(i.x + 1, i.y + 1, i.z), t.x);
+  float c = mix(lat(i.x, i.y, i.z + 1), lat(i.x + 1, i.y, i.z + 1), t.x), d = mix(lat(i.x, i.y + 1, i.z + 1), lat(i.x + 1, i.y + 1, i.z + 1), t.x);
+  return mix(mix(a, b, t.y), mix(c, d, t.y), t.z);
+}
+uint gH; int gK;
+float rnd() { gH = pcg(gH + uint(++gK) * 0x9E3779B9u); return u01(gH); }
+
+void main() {
+  uint gid = gl_GlobalInvocationID.x;
+  uint cap = P.u.x;
+  if (gid >= cap) return;
+  GpuParticle s = st[gid];
+  if ((P.flags.x & 1u) != 0u) { s.pos = vec3(0); s.age = 0.0; s.vel = vec3(0); s.life = 0.0; s.size = 0.0; s.rot = 0.0; s.rotv = 0.0; s.seed = 0.0; st[gid] = s; outp[gid] = ParticleInstance(vec3(0), 0.0, vec4(0), 0.0, 0.0, 0.0, 0.0); return; }
+  float dt = P.gravity.w; uint start = P.u.y % cap, count = P.u.z; uint rel = (gid + cap - start) % cap;
+  if (rel < count) {
+    gH = pcg(gid * 2654435761u ^ pcg(P.u.w)); gK = 0;
+    int shp = int(P.shape.x); float sz = P.shape.y; vec3 p = vec3(0);
+    if (shp == 1) { float z = rnd() * 2.0 - 1.0; float a = rnd() * 6.28318530718; float r = sqrt(max(0.0, 1.0 - z * z)); float rr = pow(rnd(), 1.0 / 3.0); p = vec3(r * cos(a) * sz * rr, z * sz * rr, r * sin(a) * sz * rr); }
+    else if (shp == 2) { float x = (rnd() * 2.0 - 1.0) * sz; float y = (rnd() * 2.0 - 1.0) * sz * 0.1; float z = (rnd() * 2.0 - 1.0) * sz; p = vec3(x, y, z); }
+    else if (shp == 3 || shp == 4) { float a = rnd() * 6.28318530718; float rr = sqrt(rnd()) * sz; p = vec3(cos(a) * rr, 0, sin(a) * rr); }
+    vec3 d = vec3(0, 1, 0); float cone = P.shape.z;
+    if (shp == 1) { float l = length(p); d = l > 1e-5 ? p / l : vec3(0, 1, 0); }
+    else if (cone > 0.0) { float ang = cone * sqrt(rnd()); float az = rnd() * 6.28318530718; d = vec3(sin(ang) * cos(az), cos(ang), sin(ang) * sin(az)); }
+    float speed = P.speedLife.x + (P.speedLife.y - P.speedLife.x) * rnd(); float life = max(1e-3, P.speedLife.z + (P.speedLife.w - P.speedLife.z) * rnd());
+    vec3 W = (P.world * vec4(p, 1.0)).xyz, V = (P.world * vec4(d * speed, 0.0)).xyz; float adv = min(dt * rnd(), life * 0.99);
+    s.pos = W + V * adv; s.vel = V; s.age = adv; s.life = life;
+    s.size = 1.0 + (rnd() * 2.0 - 1.0) * P.sizeCurve.z; s.rot = P.misc.y + (P.misc.z - P.misc.y) * rnd(); s.rotv = P.misc.w * (rnd() > 0.5 ? 1.0 : -1.0); s.seed = rnd();
+  } else if (s.life > 0.0 && s.age < s.life) {
+    s.age += dt;
+    if (s.age >= s.life) { s.life = 0.0; }
+    else {
+      float drag = exp(-P.force.w * dt); vec3 a = P.gravity.xyz + P.force.xyz; float turb = P.shape.w;
+      if (turb > 0.0) { float t = P.sheet.w * 0.7 + s.seed * 10.0; const float kk = 0.6; vec3 q = s.pos * kk;
+        a.x += (vnoise3(vec3(q.x + t, q.y, q.z)) - 0.5) * 2.0 * turb; a.y += (vnoise3(vec3(q.x, q.y + t + 17.0, q.z)) - 0.5) * 2.0 * turb; a.z += (vnoise3(vec3(q.x, q.y, q.z + t + 41.0)) - 0.5) * 2.0 * turb; }
+      s.vel = (s.vel + a * dt) * drag; s.pos = s.pos + s.vel * dt; s.rot += s.rotv * dt;
+    }
+  }
+  st[gid] = s;
+  ParticleInstance o; bool alive = s.life > 0.0 && s.age < s.life;
+  if (!alive) { o.pos = vec3(0); o.size = 0.0; o.color = vec4(0); o.rotation = 0.0; o.frame = 0.0; o.pad0 = 0.0; o.pad1 = 0.0; outp[gid] = o; return; }
+  float t = s.age / s.life; o.pos = s.pos; o.size = (P.sizeCurve.x + (P.sizeCurve.y - P.sizeCurve.x) * t) * s.size;
+  float al = P.colorStart.w + (P.colorEnd.w - P.colorStart.w) * t; if (P.sizeCurve.w > 0.0 && t < P.sizeCurve.w) al *= t / P.sizeCurve.w;
+  o.color = vec4((P.colorStart.xyz + (P.colorEnd.xyz - P.colorStart.xyz) * t) * P.misc.x, clamp(al, 0.0, 1.0)); o.rotation = s.rot;
+  float cols = P.sheet.x, rows = P.sheet.y, frames = cols * rows;
+  o.frame = frames > 1.0 ? (P.sheet.z > 0.0 ? floor(fmodf(s.age * P.sheet.z, frames)) : min(frames - 1.0, floor(t * frames))) : 0.0; o.pad0 = 0.0; o.pad1 = 0.0; outp[gid] = o;
+}

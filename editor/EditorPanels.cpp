@@ -1,5 +1,6 @@
 // Editor panels (JSON view models) and the action registry. The UI layer renders these and sends actions back; nothing here knows about UIKit.
 #include "Editor.h"
+#include "MaderoAmbient.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -374,5 +375,13 @@ void Editor::registerBuiltinActions(){
       else { Vec3 c; if(!rdV3(v,c)) return fail("[r,g,b] expected"); *r.v={std::max(r.lo,std::min(r.hi,c.x)),std::max(r.lo,std::min(r.hi,c.y)),std::max(r.lo,std::min(r.hi,c.z))}; }
       dirty_=true; w_.touch(); return ok(); }
     return fail("unknown setting"); });
+  // ---- Madero ambient actions ---- (editor/EditorMaderoAmbient.cpp; all return JSON; weather / time / bridge are Play-session state)
+  reg("madero.ambient.status","Madero ambient: status (time, weather, bridge, gulls, crowd, lamps, audio)","Madero","",[this](const Json&){ return ambient().status(); });
+  reg("madero.weather.set","Madero ambient: set weather {state: clear|overcast|rain|auto}","Madero","",[this](const Json& a){ const std::string s=a["state"].asString("auto"); MaderoAmbient& m=ambient();
+    if(s=="auto") m.setWeatherAuto(true); else if(s=="clear") m.setWeather(AmbWeather::Clear); else if(s=="overcast") m.setWeather(AmbWeather::Overcast); else if(s=="rain") m.setWeather(AmbWeather::Rain); else return fail("state: clear | overcast | rain | auto"); return m.status(); });
+  reg("madero.time.set","Madero ambient: set the time of day {hours: 0..24}","Madero","",[this](const Json& a){ if(!a["hours"].isNumber()||!std::isfinite(a["hours"].asNumber())) return fail("hours (number) expected"); MaderoAmbient& m=ambient(); m.setTimeOfDay(a["hours"].asFloat()); return m.status(); });
+  reg("madero.bridge.set","Madero ambient: force the swing bridge {state: open|close}","Madero","",[this](const Json& a){ const std::string s=a["state"].asString(); if(s!="open"&&s!="close") return fail("state: open | close"); MaderoAmbient& m=ambient(); m.bridgeForce(s=="open"); return m.status(); });
+  reg("madero.gull.steal","Madero ambient: make the nearest gull swoop now (debug)","Madero","",[this](const Json&){ MaderoAmbient& m=ambient(); if(!m.forceGullTheft()) return fail("no gull available"); return m.status(); });
+  reg("madero.audio.play","Madero audio: play a sound {name, volume}","Madero","",[this](const Json& a){ MaderoAmbient& m=ambient(); const std::string n=a["name"].asString(); if(!m.playSound(n,nullptr,a["volume"].isNumber()?a["volume"].asFloat():1.f)){ Json j=fail("unknown sound or file missing: '"+n+"'"); Json l=Json::array(); for(auto& x:MaderoAmbient::soundNames()) l.push(x); j.set("sounds",l); return j; } return ok(); });
 }
 }

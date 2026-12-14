@@ -21,7 +21,7 @@ struct V2 { float x=0,y=0; };
 enum class ActionType:uint8_t { Button=0, Axis1D, Axis2D };
 enum class Curve:uint8_t { Linear=0, Squared, Cubic, SmoothStep, Power };
 struct AxisSettings {
-  float deadZone=0.15f, saturation=1.f, sensitivity=1.f, exponent=2.f;    // deadZone in [0,1), saturation in (deadZone,1]; exponent used by Curve::Power
+  float deadZone=0.15f, saturation=1.f, sensitivity=1.f, exponent=2.f;    // deadZone in [0,0.99], saturation in (deadZone,1]; exponent used by Curve::Power
   Curve curve=Curve::Linear; bool invert=false, invertY=false, radial=true, clampInput=true;   // invert: X / the 1D axis; invertY: Y of a 2D axis; radial: one dead zone on the vector length (else per component)
 };
 float applyAxis1D(float raw,const AxisSettings& s);                      // result in [-sensitivity, sensitivity] when clampInput; NaN / inf -> 0

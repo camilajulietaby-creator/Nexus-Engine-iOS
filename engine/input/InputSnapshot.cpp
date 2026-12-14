@@ -7,7 +7,7 @@ void InputSnapshot::beginFrame(){
   for(auto& d:keys_){ d.pressed=d.released=false; } for(auto& d:mouse_){ d.pressed=d.released=false; } for(auto& p:pad_) for(auto& d:p){ d.pressed=d.released=false; } for(auto& d:vbtn_){ d.pressed=d.released=false; }
   mdx_=mdy_=scroll_=0; for(TouchPoint& t:touch_){ if(t.phase==TouchPhase::None) continue; t.dx=t.dy=0; t.began=false; if(t.phase==TouchPhase::Ended||t.phase==TouchPhase::Cancelled) t=TouchPoint{}; else t.phase=TouchPhase::Stationary; } frame_++; }
 TouchPoint* InputSnapshot::findTouch(int64_t id){ for(TouchPoint& t:touch_) if(t.phase!=TouchPhase::None&&t.phase!=TouchPhase::Ended&&t.phase!=TouchPhase::Cancelled&&t.id==id) return &t; return nullptr; }       // live touches only (an id may begin again in the frame it ended)
-const TouchPoint* InputSnapshot::touchById(int64_t id)const{ for(const TouchPoint& t:touch_) if(t.phase!=TouchPhase::None&&t.id==id) return &t; return nullptr; }
+const TouchPoint* InputSnapshot::touchById(int64_t id)const{ const TouchPoint* ended=nullptr; for(const TouchPoint& t:touch_){ if(t.phase==TouchPhase::None||t.id!=id) continue; if(t.phase==TouchPhase::Ended||t.phase==TouchPhase::Cancelled) ended=&t; else return &t; } return ended; }       // live one wins over one that ended this frame
 int InputSnapshot::touchCount()const{ int n=0; for(const TouchPoint& t:touch_) if(t.phase!=TouchPhase::None) n++; return n; }
 const TouchPoint* InputSnapshot::touchAt(int slot)const{
   if(slot<0) return nullptr; std::array<const TouchPoint*,kMaxTouchPoints> a{}; int n=0; for(const TouchPoint& t:touch_) if(t.phase!=TouchPhase::None) a[(size_t)n++]=&t;

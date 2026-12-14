@@ -14,7 +14,7 @@ V2 applyAxis2D(V2 v,const AxisSettings& s){
   if(!s.radial){ AxisSettings a=s; a.invert=false; V2 o{applyAxis1D(v.x,a),applyAxis1D(v.y,a)}; if(s.invert) o.x=-o.x; if(s.invertY) o.y=-o.y; return o; }
   float len=std::sqrt(v.x*v.x+v.y*v.y); if(len<=0.f) return {}; if(s.clampInput&&len>1.f){ v.x/=len; v.y/=len; len=1.f; } float m=shape(len,s); V2 o{v.x/len*m,v.y/len*m}; if(s.invert) o.x=-o.x; if(s.invertY) o.y=-o.y; return o; }
 static bool settingsValid(const AxisSettings& s){
-  return std::isfinite(s.deadZone)&&std::isfinite(s.saturation)&&std::isfinite(s.sensitivity)&&std::isfinite(s.exponent)&&s.deadZone>=0.f&&s.deadZone<1.f&&s.saturation>s.deadZone&&s.saturation<=1.f&&s.sensitivity>=0.f&&s.sensitivity<=100.f&&s.exponent>=.1f&&s.exponent<=8.f&&(uint8_t)s.curve<=(uint8_t)Curve::Power; }
+  return std::isfinite(s.deadZone)&&std::isfinite(s.saturation)&&std::isfinite(s.sensitivity)&&std::isfinite(s.exponent)&&s.deadZone>=0.f&&s.deadZone<=.99f&&s.saturation>s.deadZone&&s.saturation<=1.f&&s.sensitivity>=0.f&&s.sensitivity<=100.f&&s.exponent>=.1f&&s.exponent<=8.f&&(uint8_t)s.curve<=(uint8_t)Curve::Power; }
 static bool bindingsValid(const std::vector<Binding>& v){ if(v.size()>kMaxBindingsPerAction) return false; for(const Binding& b:v) if(!b.control.valid()||!std::isfinite(b.scale)||!std::isfinite(b.threshold)||std::fabs(b.scale)>1000.f||std::fabs(b.threshold)>1000.f) return false; return true; }
 static bool defValid(const ActionDef& d){ return !d.name.empty()&&d.name.size()<=kMaxNameLen&&(uint8_t)d.type<=(uint8_t)ActionType::Axis2D&&settingsValid(d.settings)&&bindingsValid(d.bindings)&&bindingsValid(d.bindingsY)&&(d.type==ActionType::Axis2D||d.bindingsY.empty()); }
 InputSystem::InputSystem(){}

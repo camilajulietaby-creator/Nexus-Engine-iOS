@@ -19,7 +19,7 @@ public:
   // ---- keyboard / mouse ----
   bool keyDown(nx::Key k)const{ return key(k).down; } bool keyPressed(nx::Key k)const{ return key(k).pressed; } bool keyReleased(nx::Key k)const{ return key(k).released; }
   bool mouseDown(MouseBtn b)const{ return (size_t)b<kMouseButtons&&mouse_[(size_t)b].down; }
-  float mouseX()const{ return mx_; } float mouseY()const{ return my_; } float mouseDX()const{ return mdx_; } float mouseDY()const{ return mdy_; } float scroll()const{ return scroll_; }
+  bool hasMouse()const{ return haveMouse_; } float mouseX()const{ return mx_; } float mouseY()const{ return my_; } float mouseDX()const{ return mdx_; } float mouseDY()const{ return mdy_; } float scroll()const{ return scroll_; }
   // ---- gamepad ----
   bool padConnected(int i)const{ return i>=0&&i<kMaxPads&&padOn_[(size_t)i]; }
   float padAxis(int i,PadAx a)const{ return i>=0&&i<kMaxPads&&(size_t)a<kPadAxes?padAx_[(size_t)i][(size_t)a]:0.f; }

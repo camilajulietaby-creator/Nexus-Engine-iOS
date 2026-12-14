@@ -32,7 +32,7 @@ Rarity colours: common white, uncommon green #34c759, rare blue #4aa3ff, epic pu
 - **FUEGO**: 88 pt (78 compact), 24 pt from right/bottom safe edges; hold = `royale.fire {down:true}`, release/cancel = `{down:false}`.
 - **SALTAR** 62, **APUNTAR** 58 (toggle, `royale.aim {on}`), **RECARGAR** 54, **AGACHAR** 54 (toggle, `royale.crouch {on}`), **CAMBIAR** 48 (`royale.switch {slot}`), **USAR** 52 (`royale.pickup {index}`), **CURAR** 50 (`royale.use {kind:2,ref}`), **GRANADA** 46 (`royale.throw {gadget}`; the first available of frag, humo, flash, barrera).
 - **Look**: one-finger drag anywhere on the 3D view that is not a control.
-- Every button is >= 44 pt (Apple minimum) except none; GRANADA at 46 is the smallest. Buttons have haptic feedback on touch down.
+- Every button is >= 44 pt (Apple minimum) (GRANADA at 46 is the smallest). Buttons have haptic feedback on touch down.
 
 ## Accessibility
 - Every control and HUD value has a Spanish `accessibilityLabel`; the results card posts `screenChanged` to the title.

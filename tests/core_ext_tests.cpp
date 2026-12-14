@@ -16,10 +16,19 @@ static int fails=0;
 #define CHECK(c) do{ if(!(c)){ std::printf("FAIL line %d: %s\n",__LINE__,#c); fails++; } }while(0)
 // Global allocation counter (only counts while armed) to prove the steady state does not allocate.
 static std::atomic<long> g_allocs{0}; static std::atomic<bool> g_count{false};
+#if defined(__SANITIZE_ADDRESS__)||defined(__SANITIZE_THREAD__)
+#define NX_SAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)||__has_feature(thread_sanitizer)
+#define NX_SAN 1
+#endif
+#endif
+#ifndef NX_SAN      // sanitizers own operator new/delete: the allocation check is skipped (and reported) there
 void* operator new(size_t n){ if(g_count.load(std::memory_order_relaxed)) g_allocs.fetch_add(1,std::memory_order_relaxed); void* p=std::malloc(n?n:1); if(!p) throw std::bad_alloc(); return p; }
 void* operator new[](size_t n){ return operator new(n); }
 void operator delete(void* p) noexcept{ std::free(p); } void operator delete[](void* p) noexcept{ std::free(p); }
 void operator delete(void* p,size_t) noexcept{ std::free(p); } void operator delete[](void* p,size_t) noexcept{ std::free(p); }
+#endif
 struct Ping{ int v; }; struct Pong{ int v; }; struct Big{ double d[16]; int seq; int th; };
 static double now(){ return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -92,7 +101,13 @@ static void testAllocationFree(){
   b.reserveQueue(1<<16); for(int i=0;i<1000;i++){ b.post(Ping{1}); b.post(Big{}); } b.flush(); b.emit(Ping{1});                       // warm-up
   g_allocs=0; g_count=true;
   for(int r=0;r<200;r++){ for(int i=0;i<100;i++){ b.emit(Ping{1}); b.post(Ping{1}); b.post(Big{}); } b.flush(); }
-  g_count=false; std::printf("  steady-state allocations over 20000 emits + 40000 posts + 200 flushes: %ld\n",g_allocs.load()); CHECK(g_allocs.load()==0); CHECK(sum>0);
+  g_count=false; std::printf("  steady-state allocations over 20000 emits + 40000 posts + 200 flushes: %ld\n",g_allocs.load()); 
+#ifndef NX_SAN
+  CHECK(g_allocs.load()==0);
+#else
+  std::printf("  (allocation check skipped under sanitizer)\n");
+#endif
+  CHECK(sum>0);
 }
 static void testThreadedPost(){
   EventBus b; const int T=4, N=50000; std::vector<int> last(T,-1); std::atomic<bool> go{false}; long total=0; bool orderOk=true;

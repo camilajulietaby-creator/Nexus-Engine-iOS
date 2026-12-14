@@ -113,7 +113,7 @@ vec3 octDecode(vec2 e) {
 }
 
 // ---------------------------------------------------------------- vertex wind (same function in depth pre-pass and main pass)
-#ifdef GL_VERTEX_SHADER
+#if defined(GL_VERTEX_SHADER) && !defined(NX_NO_FRAME)
 vec3 nxWindOffset(vec3 localPos, mat4 model, uint metaW) {
   if ((metaW & 2u) == 0u || f.windParams.z <= 0.0) return vec3(0.0);
   float amount = float((metaW >> 16) & 255u) * (1.0 / 64.0);

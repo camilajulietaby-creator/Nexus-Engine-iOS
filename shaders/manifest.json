@@ -1,0 +1,1633 @@
+{
+ "functions": {
+  "cs_particles": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "P",
+     "set": 0,
+     "type": "uniform_buffer"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/particles.comp",
+   "specialization": [
+    {
+     "default": 64,
+     "id": 0,
+     "meaning": "workgroup size = dispatchThreads threadsPerGroup",
+     "name": "local_size_x",
+     "type": "uint"
+    }
+   ],
+   "spv": "spv/cs_particles.spv",
+   "stage": "compute"
+  },
+  "fs_bloom_down": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tSrc",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_DOWN"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/bloom.frag",
+   "specialization": [],
+   "spv": "spv/fs_bloom_down.spv",
+   "stage": "fragment"
+  },
+  "fs_bloom_prefilter": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tSrc",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_PREFILTER"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/bloom.frag",
+   "specialization": [],
+   "spv": "spv/fs_bloom_prefilter.spv",
+   "stage": "fragment"
+  },
+  "fs_bloom_up": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tSrc",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tCurrent",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_UP"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/bloom.frag",
+   "specialization": [],
+   "spv": "spv/fs_bloom_up.spv",
+   "stage": "fragment"
+  },
+  "fs_debug_line": {
+   "bindings": [],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/debug_line.frag",
+   "specialization": [],
+   "spv": "spv/fs_debug_line.spv",
+   "stage": "fragment"
+  },
+  "fs_depth_masked": {
+   "bindings": [
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/depth_masked.frag",
+   "specialization": [],
+   "spv": "spv/fs_depth_masked.spv",
+   "stage": "fragment"
+  },
+  "fs_dof": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tColor",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tDepth",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/dof.frag",
+   "specialization": [],
+   "spv": "spv/fs_dof.spv",
+   "stage": "fragment"
+  },
+  "fs_fxaa": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tTex",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/fxaa.frag",
+   "specialization": [],
+   "spv": "spv/fs_fxaa.spv",
+   "stage": "fragment"
+  },
+  "fs_masked": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 4,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 3,
+     "name": "tRough",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 4,
+     "name": "tAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 6,
+     "name": "tDFG",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 8,
+     "name": "tLocalProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 9,
+     "name": "tSkyProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 10,
+     "name": "tSSAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 12,
+     "name": "tPlanar",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 13,
+     "name": "tRefract",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 1,
+     "name": "clampSmp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_MASKED"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.frag",
+   "specialization": [],
+   "spv": "spv/fs_masked.spv",
+   "stage": "fragment"
+  },
+  "fs_masked_gb": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 4,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 3,
+     "name": "tRough",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 4,
+     "name": "tAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 6,
+     "name": "tDFG",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 8,
+     "name": "tLocalProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 9,
+     "name": "tSkyProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 10,
+     "name": "tSSAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 12,
+     "name": "tPlanar",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 13,
+     "name": "tRefract",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 1,
+     "name": "clampSmp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_MASKED",
+    "NX_GB"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.frag",
+   "specialization": [],
+   "spv": "spv/fs_masked_gb.spv",
+   "stage": "fragment"
+  },
+  "fs_motion_blur": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tColor",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tDepth",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/motion_blur.frag",
+   "specialization": [],
+   "spv": "spv/fs_motion_blur.spv",
+   "stage": "fragment"
+  },
+  "fs_opaque": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 4,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 3,
+     "name": "tRough",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 4,
+     "name": "tAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 6,
+     "name": "tDFG",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 8,
+     "name": "tLocalProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 9,
+     "name": "tSkyProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 10,
+     "name": "tSSAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 12,
+     "name": "tPlanar",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 13,
+     "name": "tRefract",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 1,
+     "name": "clampSmp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_OPAQUE"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.frag",
+   "specialization": [],
+   "spv": "spv/fs_opaque.spv",
+   "stage": "fragment"
+  },
+  "fs_opaque_gb": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 4,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 3,
+     "name": "tRough",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 4,
+     "name": "tAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 6,
+     "name": "tDFG",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 8,
+     "name": "tLocalProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 9,
+     "name": "tSkyProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 10,
+     "name": "tSSAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 12,
+     "name": "tPlanar",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 13,
+     "name": "tRefract",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 1,
+     "name": "clampSmp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_OPAQUE",
+    "NX_GB"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.frag",
+   "specialization": [],
+   "spv": "spv/fs_opaque_gb.spv",
+   "stage": "fragment"
+  },
+  "fs_particle": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "F",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tex",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/particle.frag",
+   "specialization": [],
+   "spv": "spv/fs_particle.spv",
+   "stage": "fragment"
+  },
+  "fs_prefilter": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "src",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/prefilter.frag",
+   "specialization": [],
+   "spv": "spv/fs_prefilter.spv",
+   "stage": "fragment"
+  },
+  "fs_present": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "tTex",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/present.frag",
+   "specialization": [],
+   "spv": "spv/fs_present.spv",
+   "stage": "fragment"
+  },
+  "fs_shadow_masked": {
+   "bindings": [
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/depth_masked.frag",
+   "specialization": [],
+   "spv": "spv/fs_shadow_masked.spv",
+   "stage": "fragment"
+  },
+  "fs_sharpen": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tTex",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/sharpen.frag",
+   "specialization": [],
+   "spv": "spv/fs_sharpen.spv",
+   "stage": "fragment"
+  },
+  "fs_sky": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 11,
+     "name": "tSkyMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "sSky",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/sky.frag",
+   "specialization": [],
+   "spv": "spv/fs_sky.spv",
+   "stage": "fragment"
+  },
+  "fs_sky_capture": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 11,
+     "name": "tSkyMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "sSky",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_CAPTURE"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/sky.frag",
+   "specialization": [],
+   "spv": "spv/fs_sky_capture.spv",
+   "stage": "fragment"
+  },
+  "fs_ssao": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tDepth",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/ssao.frag",
+   "specialization": [],
+   "spv": "spv/fs_ssao.spv",
+   "stage": "fragment"
+  },
+  "fs_ssao_blur": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tDepth",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/ssao_blur.frag",
+   "specialization": [],
+   "spv": "spv/fs_ssao_blur.spv",
+   "stage": "fragment"
+  },
+  "fs_ssr": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tColor",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tDepth",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tGBuffer",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/ssr.frag",
+   "specialization": [],
+   "spv": "spv/fs_ssr.spv",
+   "stage": "fragment"
+  },
+  "fs_tonemap": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tHdr",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tBloom",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/tonemap.frag",
+   "specialization": [],
+   "spv": "spv/fs_tonemap.spv",
+   "stage": "fragment"
+  },
+  "fs_translucent": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 4,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 3,
+     "name": "tRough",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 4,
+     "name": "tAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 6,
+     "name": "tDFG",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 8,
+     "name": "tLocalProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 9,
+     "name": "tSkyProbe",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 10,
+     "name": "tSSAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 12,
+     "name": "tPlanar",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 13,
+     "name": "tRefract",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 1,
+     "name": "clampSmp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_TRANSLUCENT"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.frag",
+   "specialization": [],
+   "spv": "spv/fs_translucent.spv",
+   "stage": "fragment"
+  },
+  "fs_volfog": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tColor",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tDepth",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/volfog.frag",
+   "specialization": [],
+   "spv": "spv/fs_volfog.spv",
+   "stage": "fragment"
+  },
+  "vs_debug_line": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "P",
+     "set": 0,
+     "type": "uniform_buffer"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/debug_line.vert",
+   "specialization": [],
+   "spv": "spv/vs_debug_line.spv",
+   "stage": "vertex"
+  },
+  "vs_depth": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 0,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    }
+   ],
+   "defines": [
+    "NX_DEPTH"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.vert",
+   "specialization": [],
+   "spv": "spv/vs_depth.spv",
+   "stage": "vertex"
+  },
+  "vs_depth_skinned": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 0,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 9,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    }
+   ],
+   "defines": [
+    "NX_DEPTH",
+    "NX_SKINNED"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.vert",
+   "specialization": [],
+   "spv": "spv/vs_depth_skinned.spv",
+   "stage": "vertex"
+  },
+  "vs_fullscreen": {
+   "bindings": [],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/fullscreen.vert",
+   "specialization": [],
+   "spv": "spv/vs_fullscreen.spv",
+   "stage": "vertex"
+  },
+  "vs_main": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 0,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    }
+   ],
+   "defines": [
+    "NX_MAIN"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.vert",
+   "specialization": [],
+   "spv": "spv/vs_main.spv",
+   "stage": "vertex"
+  },
+  "vs_main_skinned": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 0,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 9,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    }
+   ],
+   "defines": [
+    "NX_MAIN",
+    "NX_SKINNED"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.vert",
+   "specialization": [],
+   "spv": "spv/vs_main_skinned.spv",
+   "stage": "vertex"
+  },
+  "vs_particle": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "P",
+     "set": 0,
+     "type": "uniform_buffer"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/particle.vert",
+   "specialization": [],
+   "spv": "spv/vs_particle.spv",
+   "stage": "vertex"
+  },
+  "vs_shadow": {
+   "bindings": [
+    {
+     "binding": 2,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 7,
+     "name": "",
+     "set": 0,
+     "type": "uniform_buffer"
+    }
+   ],
+   "defines": [
+    "NX_SHADOW"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.vert",
+   "specialization": [],
+   "spv": "spv/vs_shadow.spv",
+   "stage": "vertex"
+  },
+  "vs_shadow_skinned": {
+   "bindings": [
+    {
+     "binding": 2,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 7,
+     "name": "",
+     "set": 0,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 9,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    }
+   ],
+   "defines": [
+    "NX_SHADOW",
+    "NX_SKINNED"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene.vert",
+   "specialization": [],
+   "spv": "spv/vs_shadow_skinned.spv",
+   "stage": "vertex"
+  },
+  "vs_sky": {
+   "bindings": [],
+   "defines": [
+    "NX_SKY"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/fullscreen.vert",
+   "specialization": [],
+   "spv": "spv/vs_sky.spv",
+   "stage": "vertex"
+  }
+ },
+ "note": "spv paths are relative to the build output directory (default build/); bindings: set 0 vertex/compute buffers, set 1 fragment buffers, set 2 textures, set 3 samplers (shaders/glsl/README.md)",
+ "target": "vulkan1.3",
+ "version": 1
+}

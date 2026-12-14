@@ -34,6 +34,7 @@ bool AudioMixer::isPlaying(VoiceId id)const{ std::lock_guard<std::mutex> l(m_); 
 double AudioMixer::timeOf(VoiceId id)const{ std::lock_guard<std::mutex> l(m_); const Voice* v=find(id); return v?v->pos/v->clip->sampleRate:-1.0; }
 void AudioMixer::stopAll(){ std::lock_guard<std::mutex> l(m_); voices_.clear(); }
 void AudioMixer::setListener(Vec3 p,Quat r,float vol){ std::lock_guard<std::mutex> l(m_); if(std::isfinite(p.x+p.y+p.z)) lpos_=p; float n=r.x*r.x+r.y*r.y+r.z*r.z+r.w*r.w; if(std::isfinite(n)&&n>1e-6f) lrot_=r; lvol_=std::isfinite(vol)?std::max(0.f,vol):1.f; }
+void AudioMixer::setLimiter(bool on,float ceiling,float rel){ std::lock_guard<std::mutex> l(m_); lim_.configure(ceiling,rel,rate_); lim_.reset(); limOn_=on; }
 void AudioMixer::setMasterVolume(float v){ std::lock_guard<std::mutex> l(m_); master_=std::isfinite(v)?std::max(0.f,std::min(4.f,v)):1.f; }
 MixerStats AudioMixer::stats()const{ std::lock_guard<std::mutex> l(m_); MixerStats s=st_; s.active=(int)voices_.size(); return s; }
 void AudioMixer::render(float* out,int frames){
@@ -50,6 +51,7 @@ void AudioMixer::render(float* out,int frames){
       else { float l0=c.data[i0*2], l1=c.data[i1*2], r0=c.data[i0*2+1], r1=c.data[i1*2+1]; a=(float)(l0+(l1-l0)*fr); b2=(float)(r0+(r1-r0)*fr); if(v.p.spatial){ a=b2=.5f*(a+b2); } }
       float t=(float)(i+1)/(float)frames; float gl=v.curL+(tl-v.curL)*t, gr=v.curR+(tr-v.curR)*t; out[(size_t)i*2]+=a*gl; out[(size_t)i*2+1]+=b2*gr; v.pos+=step; }
     v.curL=tl; v.curR=tr; if(finished){ voices_.erase(voices_.begin()+(long)vi); continue; } vi++; }
+  if(limOn_) st_.limited+=(uint64_t)lim_.process(out,frames);                                       // limiter first (guarantees <= ceiling), hard clip below stays as the last safety net
   for(int i=0;i<frames*2;i++){ float s=out[i]; float a=std::fabs(s); if(a>peak) peak=a; if(a>1.f){ out[i]=s>0?1.f:-1.f; st_.clipped++; } else if(!(s==s)) out[i]=0.f; }
   st_.peak=peak; st_.blocks++; st_.frames+=(uint64_t)frames; st_.lastBlockMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); }
 }

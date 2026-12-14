@@ -240,6 +240,16 @@ endif()
 #
 #
 # ---- E10 begin ----
+add_library(nexus_input STATIC engine/input/InputTypes.cpp engine/input/InputSnapshot.cpp engine/input/InputDevices.cpp engine/input/InputSystem.cpp engine/input/InputBridge.cpp)
+target_include_directories(nexus_input PUBLIC engine)
+target_link_libraries(nexus_input PUBLIC nexus_core)
+target_compile_options(nexus_input PRIVATE -Wall -Wextra)
+if(NX_BUILD_TESTS)
+  add_executable(input_tests tests/input_tests.cpp)
+  target_link_libraries(input_tests nexus_input)
+  target_compile_definitions(input_tests PRIVATE NX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" NX_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
+  add_test(NAME input COMMAND input_tests)
+endif()
 # ---- E10 end ----
 #
 #

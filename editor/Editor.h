@@ -183,6 +183,9 @@ public:
   RenderStats frame(float dt=1.f/60.f);                         // (advance the simulation when playing) + update + build overlay + render one frame
   void update();                                                // world.sync(), asset finalisation, overlay rebuild (no rendering)
   const DebugDraw& overlay()const{ return dd_; }
+  // ---- Madero Express gameplay (editor/EditorMaderoMissions.cpp, docs/MADERO_GAMEPLAY.md): inputs the ambient agent feeds + read-outs. Everything else goes through the "madero.*" actions.
+  void maderoGullTheft(); void maderoGullReturned(); void maderoBridgeWarning(float seconds); void maderoSetBridgeOpen(bool open); void maderoSetRain(bool on); void maderoBump();
+  bool maderoBridgeOpen()const; float maderoClockHours()const; bool maderoShiftActive()const;
 
   // ---------------------------------------------------------------- play mode (physics simulation, Stage 6)
   // play(): snapshots every object (+ scene settings, active camera and the undo history) and starts the ScenePhysics simulation on the REAL scene.
@@ -328,6 +331,7 @@ private:
   std::unique_ptr<PlayerRig> rig_;                              // Play-mode character + camera (only while playing, only when a Player object exists)
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;
   std::vector<ObjectState> playSnapshot_; SceneSettings playSettings_; ObjectId playCamera_=0; std::vector<Cmd> playUndo_, playRedo_;
+  struct MaderoGame; std::shared_ptr<MaderoGame> madero_; void maderoFrame(float dt,bool run); void maderoMergeHud(Json& layout); void registerMaderoActions();   // Madero Express rules (EditorMaderoMissions.cpp)
 };
 bool writeTestCharacterFiles(const std::string& absDir,std::string* err=nullptr);   // procedural test character (TestCharacter.gltf/.bin/.nxcontroller)
 }

@@ -1,0 +1,811 @@
+{
+ "version": 1,
+ "screens": [
+  {
+   "id": "madero.main",
+   "name": "Madero: HUD principal",
+   "visible": true,
+   "widgets": [
+    {
+     "id": "pesos",
+     "type": "text",
+     "text": "{pesosText}",
+     "color": "#ffd60a",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 34,
+     "w": 200,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "stars",
+     "type": "text",
+     "text": "{starsText}  {rushText}",
+     "color": "#ffb340",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 58,
+     "w": 220,
+     "h": 18,
+     "visible": true
+    },
+    {
+     "id": "stamina",
+     "type": "bar",
+     "label": "Aguante",
+     "bind": "stamina",
+     "max": "staminaMax",
+     "color": "#34c759",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 80,
+     "w": 200,
+     "h": 14,
+     "visible": true
+    },
+    {
+     "id": "mateTxt",
+     "type": "text",
+     "text": "{mateText}",
+     "color": "#bef264",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 98,
+     "w": 200,
+     "h": 16,
+     "visible": true
+    },
+    {
+     "id": "clock",
+     "type": "text",
+     "text": "{clockText}",
+     "color": "#ffffff",
+     "anchor": "topRight",
+     "x": -12,
+     "y": 34,
+     "w": 150,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "goal",
+     "type": "text",
+     "text": "{goalText}",
+     "color": "#64d2ff",
+     "anchor": "topRight",
+     "x": -12,
+     "y": 58,
+     "w": 240,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "bridge",
+     "type": "text",
+     "text": "{bridgeText}",
+     "color": "#ff9f0a",
+     "anchor": "topRight",
+     "x": -12,
+     "y": 96,
+     "w": 240,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "ord1",
+     "type": "text",
+     "text": "{ord1}",
+     "color": "#e9f5ff",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 122,
+     "w": 320,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "ord2",
+     "type": "text",
+     "text": "{ord2}",
+     "color": "#e9f5ff",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 158,
+     "w": 320,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "ord3",
+     "type": "text",
+     "text": "{ord3}",
+     "color": "#e9f5ff",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 194,
+     "w": 320,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "ord4",
+     "type": "text",
+     "text": "{ord4}",
+     "color": "#e9f5ff",
+     "anchor": "topLeft",
+     "x": 12,
+     "y": 230,
+     "w": 320,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "toast",
+     "type": "text",
+     "text": "{msg}",
+     "color": "#ffffff",
+     "anchor": "bottomCenter",
+     "x": 0,
+     "y": -70,
+     "w": 420,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "btnBoard",
+     "type": "button",
+     "text": "Pedidos",
+     "action": "hud.screen",
+     "args": {
+      "id": "madero.board",
+      "value": true
+     },
+     "anchor": "bottomLeft",
+     "x": 12,
+     "y": -12,
+     "w": 80,
+     "h": 36,
+     "visible": true
+    },
+    {
+     "id": "btnShop",
+     "type": "button",
+     "text": "Taller",
+     "action": "hud.screen",
+     "args": {
+      "id": "madero.shop",
+      "value": true
+     },
+     "anchor": "bottomLeft",
+     "x": 98,
+     "y": -12,
+     "w": 80,
+     "h": 36,
+     "visible": true
+    },
+    {
+     "id": "btnCol",
+     "type": "button",
+     "text": "Colección",
+     "action": "hud.screen",
+     "args": {
+      "id": "madero.collection",
+      "value": true
+     },
+     "anchor": "bottomLeft",
+     "x": 184,
+     "y": -12,
+     "w": 90,
+     "h": 36,
+     "visible": true
+    },
+    {
+     "id": "btnMate",
+     "type": "button",
+     "text": "Mate",
+     "action": "madero.mate.use",
+     "args": {},
+     "anchor": "bottomRight",
+     "x": -12,
+     "y": -12,
+     "w": 70,
+     "h": 36,
+     "visible": true
+    },
+    {
+     "id": "btnBike",
+     "type": "button",
+     "text": "Bici",
+     "action": "madero.bike.toggle",
+     "args": {},
+     "anchor": "bottomRight",
+     "x": -88,
+     "y": -12,
+     "w": 70,
+     "h": 36,
+     "visible": true
+    }
+   ]
+  },
+  {
+   "id": "madero.board",
+   "name": "Madero: pedidos",
+   "visible": false,
+   "widgets": [
+    {
+     "id": "t",
+     "type": "text",
+     "text": "Pedidos disponibles  ·  mochila {bagText}",
+     "color": "#ffd60a",
+     "anchor": "center",
+     "x": 0,
+     "y": -150,
+     "w": 380,
+     "h": 24,
+     "visible": true
+    },
+    {
+     "id": "offer1",
+     "type": "text",
+     "text": "{offer1}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": -118,
+     "w": 300,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "acc1",
+     "type": "button",
+     "text": "Aceptar",
+     "action": "madero.accept",
+     "args": {
+      "slot": 1
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": -118,
+     "w": 80,
+     "h": 32,
+     "visible": true
+    },
+    {
+     "id": "offer2",
+     "type": "text",
+     "text": "{offer2}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": -78,
+     "w": 300,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "acc2",
+     "type": "button",
+     "text": "Aceptar",
+     "action": "madero.accept",
+     "args": {
+      "slot": 2
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": -78,
+     "w": 80,
+     "h": 32,
+     "visible": true
+    },
+    {
+     "id": "offer3",
+     "type": "text",
+     "text": "{offer3}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": -38,
+     "w": 300,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "acc3",
+     "type": "button",
+     "text": "Aceptar",
+     "action": "madero.accept",
+     "args": {
+      "slot": 3
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": -38,
+     "w": 80,
+     "h": 32,
+     "visible": true
+    },
+    {
+     "id": "offer4",
+     "type": "text",
+     "text": "{offer4}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": 2,
+     "w": 300,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "acc4",
+     "type": "button",
+     "text": "Aceptar",
+     "action": "madero.accept",
+     "args": {
+      "slot": 4
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": 2,
+     "w": 80,
+     "h": 32,
+     "visible": true
+    },
+    {
+     "id": "offer5",
+     "type": "text",
+     "text": "{offer5}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": 42,
+     "w": 300,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "acc5",
+     "type": "button",
+     "text": "Aceptar",
+     "action": "madero.accept",
+     "args": {
+      "slot": 5
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": 42,
+     "w": 80,
+     "h": 32,
+     "visible": true
+    },
+    {
+     "id": "offer6",
+     "type": "text",
+     "text": "{offer6}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": 82,
+     "w": 300,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "acc6",
+     "type": "button",
+     "text": "Aceptar",
+     "action": "madero.accept",
+     "args": {
+      "slot": 6
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": 82,
+     "w": 80,
+     "h": 32,
+     "visible": true
+    },
+    {
+     "id": "close",
+     "type": "button",
+     "text": "Cerrar",
+     "action": "hud.screen",
+     "args": {
+      "id": "madero.board",
+      "value": false
+     },
+     "anchor": "center",
+     "x": 0,
+     "y": 130,
+     "w": 120,
+     "h": 34,
+     "visible": true
+    }
+   ]
+  },
+  {
+   "id": "madero.shop",
+   "name": "Madero: taller",
+   "visible": true,
+   "widgets": [
+    {
+     "id": "t",
+     "type": "text",
+     "text": "Taller · {pesosText}",
+     "color": "#ffd60a",
+     "anchor": "center",
+     "x": 0,
+     "y": -150,
+     "w": 380,
+     "h": 24,
+     "visible": true
+    },
+    {
+     "id": "note",
+     "type": "text",
+     "text": "{shopNote}",
+     "color": "#ff9f0a",
+     "anchor": "center",
+     "x": 0,
+     "y": -124,
+     "w": 380,
+     "h": 20,
+     "visible": true
+    },
+    {
+     "id": "shop1",
+     "type": "text",
+     "text": "{shop1}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": -96,
+     "w": 300,
+     "h": 44,
+     "visible": true
+    },
+    {
+     "id": "buy1",
+     "type": "button",
+     "text": "Comprar",
+     "action": "madero.shop.buy",
+     "args": {
+      "id": "zapatillas"
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": -96,
+     "w": 80,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "shop2",
+     "type": "text",
+     "text": "{shop2}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": -46,
+     "w": 300,
+     "h": 44,
+     "visible": true
+    },
+    {
+     "id": "buy2",
+     "type": "button",
+     "text": "Comprar",
+     "action": "madero.shop.buy",
+     "args": {
+      "id": "termo"
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": -46,
+     "w": 80,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "shop3",
+     "type": "text",
+     "text": "{shop3}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": 4,
+     "w": 300,
+     "h": 44,
+     "visible": true
+    },
+    {
+     "id": "buy3",
+     "type": "button",
+     "text": "Comprar",
+     "action": "madero.shop.buy",
+     "args": {
+      "id": "mochila"
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": 4,
+     "w": 80,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "shop4",
+     "type": "text",
+     "text": "{shop4}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": -40,
+     "y": 54,
+     "w": 300,
+     "h": 44,
+     "visible": true
+    },
+    {
+     "id": "buy4",
+     "type": "button",
+     "text": "Comprar",
+     "action": "madero.shop.buy",
+     "args": {
+      "id": "bici"
+     },
+     "anchor": "center",
+     "x": 150,
+     "y": 54,
+     "w": 80,
+     "h": 34,
+     "visible": true
+    },
+    {
+     "id": "close",
+     "type": "button",
+     "text": "Cerrar",
+     "action": "hud.screen",
+     "args": {
+      "id": "madero.shop",
+      "value": false
+     },
+     "anchor": "center",
+     "x": 0,
+     "y": 130,
+     "w": 120,
+     "h": 34,
+     "visible": true
+    }
+   ]
+  },
+  {
+   "id": "madero.summary",
+   "name": "Madero: fin de jornada",
+   "visible": true,
+   "widgets": [
+    {
+     "id": "t",
+     "type": "text",
+     "text": "Fin de la jornada {sumDay}",
+     "color": "#ffd60a",
+     "anchor": "center",
+     "x": 0,
+     "y": -160,
+     "w": 380,
+     "h": 26,
+     "visible": true
+    },
+    {
+     "id": "res",
+     "type": "text",
+     "text": "{sumOutcome}",
+     "color": "#64d2ff",
+     "anchor": "center",
+     "x": 0,
+     "y": -130,
+     "w": 380,
+     "h": 24,
+     "visible": true
+    },
+    {
+     "id": "s1",
+     "type": "text",
+     "text": "{sumEarned}",
+     "color": "#ffffff",
+     "anchor": "center",
+     "x": 0,
+     "y": -96,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "s2",
+     "type": "text",
+     "text": "{sumTips}",
+     "color": "#ffffff",
+     "anchor": "center",
+     "x": 0,
+     "y": -72,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "s3",
+     "type": "text",
+     "text": "{sumDeliveries}",
+     "color": "#ffffff",
+     "anchor": "center",
+     "x": 0,
+     "y": -48,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "s4",
+     "type": "text",
+     "text": "{sumLost}",
+     "color": "#ffffff",
+     "anchor": "center",
+     "x": 0,
+     "y": -24,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "s5",
+     "type": "text",
+     "text": "{sumCollect}",
+     "color": "#ffffff",
+     "anchor": "center",
+     "x": 0,
+     "y": 0,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "s6",
+     "type": "text",
+     "text": "{sumRep}",
+     "color": "#ffffff",
+     "anchor": "center",
+     "x": 0,
+     "y": 24,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "next",
+     "type": "text",
+     "text": "{sumNext}",
+     "color": "#bef264",
+     "anchor": "center",
+     "x": 0,
+     "y": 60,
+     "w": 380,
+     "h": 36,
+     "visible": true
+    },
+    {
+     "id": "again",
+     "type": "button",
+     "text": "Siguiente jornada",
+     "action": "madero.shift.start",
+     "args": {},
+     "anchor": "center",
+     "x": -70,
+     "y": 120,
+     "w": 140,
+     "h": 36,
+     "visible": true
+    },
+    {
+     "id": "shop",
+     "type": "button",
+     "text": "Taller",
+     "action": "hud.screen",
+     "args": {
+      "id": "madero.shop",
+      "value": true
+     },
+     "anchor": "center",
+     "x": 70,
+     "y": 120,
+     "w": 100,
+     "h": 36,
+     "visible": true
+    }
+   ]
+  },
+  {
+   "id": "madero.collection",
+   "name": "Madero: colección",
+   "visible": false,
+   "widgets": [
+    {
+     "id": "t",
+     "type": "text",
+     "text": "Colección",
+     "color": "#ffd60a",
+     "anchor": "center",
+     "x": 0,
+     "y": -160,
+     "w": 380,
+     "h": 26,
+     "visible": true
+    },
+    {
+     "id": "p",
+     "type": "text",
+     "text": "Postales: {cardsGot}/{cardsTotal}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": 0,
+     "y": -130,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "pl",
+     "type": "text",
+     "text": "{cardsList}",
+     "color": "#cfe8ff",
+     "anchor": "center",
+     "x": 0,
+     "y": -104,
+     "w": 380,
+     "h": 120,
+     "visible": true
+    },
+    {
+     "id": "f",
+     "type": "text",
+     "text": "Figuritas: {stickersGot}/{stickersTotal}",
+     "color": "#e9f5ff",
+     "anchor": "center",
+     "x": 0,
+     "y": 30,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "fn",
+     "type": "text",
+     "text": "{stickersBar}",
+     "color": "#ffb340",
+     "anchor": "center",
+     "x": 0,
+     "y": 54,
+     "w": 380,
+     "h": 22,
+     "visible": true
+    },
+    {
+     "id": "close",
+     "type": "button",
+     "text": "Cerrar",
+     "action": "hud.screen",
+     "args": {
+      "id": "madero.collection",
+      "value": false
+     },
+     "anchor": "center",
+     "x": 0,
+     "y": 130,
+     "w": 120,
+     "h": 34,
+     "visible": true
+    }
+   ]
+  }
+ ]
+}

@@ -13,8 +13,8 @@ Outputs: `assets/models/madero/arch_*.glb`, `assets/textures/madero/arch_*.{jpg,
 | Model | Notes |
 |---|---|
 | `arch_galpon_a/b/c/d.glb` | red-brick docks, 20 m deep; a 40 m flat roof + chimney/tank, b 48 m gabled, c 32 m flat-arch windows + sawtooth skylights, d 40 m gabled + lantern. 4-5 storeys. Front (restaurants, awnings, wide arches) = **+Z**, long axis = X. Origin = footprint centre at ground. |
-| `arch_torre_vidrio_a/b/c.glb` | 25 x 25 m glass towers, ~100 / 131 / 148 m, set-backs, balcony bands, crown + antenna. Curtain wall with lit windows in the emissive map. |
-| `arch_torre_icono.glb` | slim twisting tower, ~218 m with spire (95 deg of twist, tapering). |
+| `arch_torre_vidrio_a/b/c.glb` | 25 x 25 m towers with real curtain-wall geometry (recessed glass, protruding mullions/transoms), glazed double-height arcade + colonnade podium, set-backs, penthouse with louvres, antennas, window-washing rig. a = residential, rounded corners, balcony pods, terraces (~121 m); b = office slab, concrete fins, sun-shelves, sky terrace, stepped crown (~143 m); c = chamfered, diagrid bracing, leaning colonnade, tapering glass crown (~147 m). Textures `arch_tglass_*` / `arch_tpanel_*` (torre_tex.py). |
+| `arch_torre_icono.glb` | slim twisting tower, ~217 m with spire (135 deg of smooth twist, tapering squircle plates, sloped spandrel chevrons, helical ribs, lit crown). |
 | `arch_puente_mujer_mastil.glb` | white inclined mast (40 m, leans to -X), two V-shaped cable-stay planes to the deck edges, back-stays + anchor blocks. Origin = mast base = pivot. |
 | `arch_puente_mujer_tablero.glb` | swing deck, 100 m (x = -30 .. +70), 10 m wide, railings, pivot pier going down to y = -7. **Origin = pivot**, walking surface y = 0. Rotate about Y at the origin. |
 | `arch_nave_fragata.glb` | three-masted frigate (hull 66 m + bowsprit, ~80 m), masts/yards/furled sails/rigging, 2 x 13 gun barrels. Origin = hull centre on the waterline (y = 0 = water), bow = +X. |

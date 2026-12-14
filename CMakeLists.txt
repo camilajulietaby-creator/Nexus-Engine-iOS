@@ -147,6 +147,19 @@ endif()
 #
 #
 # ---- E06 begin ----
+# Standalone ECS (engine/ecs is header-only). The test also includes engine/scene to compare against Scene::updateTransforms; bench tools are never run by ctest.
+add_library(nx_ecs_deps STATIC engine/core/JobSystem.cpp engine/scene/Scene.cpp)
+target_include_directories(nx_ecs_deps PUBLIC engine)
+target_link_libraries(nx_ecs_deps PUBLIC Threads::Threads)
+add_executable(ecs_bench tools/bench/ecs_bench.cpp)
+target_link_libraries(ecs_bench PRIVATE nx_ecs_deps)
+add_executable(ecs_storage_probe tools/bench/ecs_storage_probe.cpp)
+target_link_libraries(ecs_storage_probe PRIVATE nx_ecs_deps)
+if(NX_BUILD_TESTS)
+  add_executable(ecs_tests tests/ecs_tests.cpp)
+  target_link_libraries(ecs_tests PRIVATE nx_ecs_deps)
+  add_test(NAME ecs COMMAND ecs_tests)
+endif()
 # ---- E06 end ----
 #
 #

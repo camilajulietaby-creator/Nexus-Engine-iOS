@@ -5,7 +5,7 @@
 //   1. (only when the structure changed) assigns every entity a depth, counting-sorts them into levels (parents strictly before children) and caches dense indices;
 //      entities that have LocalTransform but no WorldMatrix get one; a stale/dead/transform-less parent makes the entity a root; cycles injected through raw Parent writes are cut (stats.cyclesBroken).
 //   2. per level (parallelisable, each entity writes only its own WorldMatrix and reads its parent's, from the previous level): recompute when the local transform changed,
-//      the parent's world changed in this pass, the entity was reparented (WorldMatrix::basis != current parent) or the WorldMatrix is new. A recomputed matrix that is bit-identical
+//      the parent's world changed in this pass, the entity was reparented (WorldMatrix::basis != current parent) or the WorldMatrix is new (sentinel basis). A recomputed matrix that is bit-identical
 //      to the old one does NOT stamp the changed tick (so children are not dirtied) - same rule as Scene::updateTransforms' `ver`.
 //   Dirty tracking = change ticks (Registry.h). A run closes the tick (ChangeCursor), so other systems use their own ChangeCursor.
 // Structure changes made through setParent()/add<Parent>/remove<Parent>/destroy are detected; raw writes to a Parent VALUE via get<Parent>() are detected too (pool lastWriteTick).
@@ -42,13 +42,13 @@ public:
     Pool<Parent>* pp=r.poolIf<Parent>(); Pool<WorldMatrix>* wp=&r.pool<WorldMatrix>();
     if(!haveKey_||lp->structVersion()!=kLocal_||wp->structVersion()!=kWorld_||(pp?pp->structVersion():0)!=kParent_||(pp&&tickNewer(pp->lastWriteTick(),since))){ rebuild(r,lp,pp,wp,st); st.rebuilt=true; }
     st.entities=entries_.size(); st.levels=levelBegin_.size()-1;
-    const LocalTransform* L=lp->data(); WorldMatrix* W=wp->data(); const uint32_t* lT=lp->changedTicks(); uint32_t* wT=wp->changedTicksMut(); const uint32_t* wA=wp->addedTicks(); const Entry* E=entries_.data();
+    const LocalTransform* L=lp->data(); WorldMatrix* W=wp->data(); const uint32_t* lT=lp->changedTicks(); uint32_t* wT=wp->changedTicksMut(); const Entry* E=entries_.data();
     std::atomic<size_t> recomputed{0};
     auto body=[&](size_t b,size_t e){
       size_t cnt=0;
       for(size_t k=b;k<e;k++){
         const Entry& en=E[k]; WorldMatrix& w=W[en.world];
-        bool dirty=tickNewer(lT[en.local],since)||tickNewer(wA[en.world],since)||w.basis!=en.basis||(en.pworld!=kNone&&wT[en.pworld]==now);
+        bool dirty=tickNewer(lT[en.local],since)||w.basis!=en.basis||(en.pworld!=kNone&&wT[en.pworld]==now);
         if(!dirty) continue; cnt++;
         const LocalTransform& lt=L[en.local]; Mat4 loc=Mat4::TRS(lt.position,lt.rotation,lt.scale); Mat4 nw=en.pworld==kNone?loc:W[en.pworld].m*loc;
         w.basis=en.basis; if(std::memcmp(nw.m,w.m.m,sizeof nw.m)!=0){ w.m=nw; wT[en.world]=now; }
@@ -64,7 +64,8 @@ private:
   struct Entry { uint32_t local, world, pworld, pad; Entity basis; };
   void rebuild(Registry& r,Pool<LocalTransform>* lp,Pool<Parent>* pp,Pool<WorldMatrix>* wp,Stats& st){
     const size_t n=lp->size(); { std::vector<uint32_t> miss; for(size_t i=0;i<n;i++) if(!wp->has(lp->entityIndices()[i])) miss.push_back(lp->entityIndices()[i]);
-      for(uint32_t ei:miss) wp->emplace(ei,WorldMatrix{}); }
+      for(uint32_t ei:miss) { WorldMatrix nw; nw.basis=Entity{0xFFFFFFFEu,0}; wp->emplace(ei,nw); }   // sentinel basis: never equals a real parent -> first pass computes it
+       }
     const uint32_t* ents=lp->entityIndices().data(); std::vector<uint32_t> pl(n,kNone); std::vector<Entity> basis(n);
     if(pp) for(size_t i=0;i<n;i++){ uint32_t d=pp->find(ents[i]); if(d==kNone) continue; Entity pe=pp->data()[d].entity; if(!r.alive(pe)||pe.index==ents[i]) continue; uint32_t q=lp->find(pe.index); if(q==kNone) continue; pl[i]=q; basis[i]=pe; }
     std::vector<int32_t> depth(n,-1); std::vector<uint8_t> state(n,0); std::vector<uint32_t> stack; int32_t maxd=0;

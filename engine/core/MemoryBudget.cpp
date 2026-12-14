@@ -17,7 +17,7 @@ size_t MemoryBudget::usedTotal()const{ size_t t=0; for(auto& u:used_) t+=u.load(
 void MemoryBudget::bumpPeak(){ const size_t t=usedTotal(); size_t p=peak_.load(); while(t>p&&!peak_.compare_exchange_weak(p,t)){} }
 bool MemoryBudget::tryReserve(MemCategory c,size_t bytes){
   auto& u=used_[(int)c]; size_t cur=u.load();
-  for(;;){ if(cur+bytes>limit_[(int)c]||usedTotal()+bytes>cfg_.totalBytes){ refused_++; return false; } if(u.compare_exchange_weak(cur,cur+bytes)) break; }
+  for(;;){ if(bytes>limit_[(int)c]||cur>limit_[(int)c]-bytes||bytes>cfg_.totalBytes||usedTotal()>cfg_.totalBytes-bytes){ refused_++; return false; } if(u.compare_exchange_weak(cur,cur+bytes)) break; }
   bumpPeak(); return true; }
 void MemoryBudget::reserve(MemCategory c,size_t bytes){ used_[(int)c].fetch_add(bytes); bumpPeak(); }
 void MemoryBudget::release(MemCategory c,size_t bytes){ auto& u=used_[(int)c]; size_t cur=u.load(); for(;;){ const size_t n=cur>=bytes?cur-bytes:0; if(cur<bytes) underflows_++; if(u.compare_exchange_weak(cur,n)) break; } }

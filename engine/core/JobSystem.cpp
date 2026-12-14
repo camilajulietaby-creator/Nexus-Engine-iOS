@@ -16,7 +16,7 @@ JobSystem::~JobSystem(){
 void JobSystem::work(Task& t){
   for(;;){
     size_t c=t.next.fetch_add(1,std::memory_order_relaxed); if(c>=t.chunks) return;
-    size_t b=c*t.grain, e=std::min(t.count,b+t.grain); (*t.fn)(b,e);
+    size_t b=c*t.grain, e=std::min(t.count,b+t.grain); try{ (*t.fn)(b,e); }catch(...){ if(!t.failed.exchange(true)) t.err=std::current_exception(); }   // a throwing job must not unwind the caller while workers still use the Task (or terminate a worker); first exception is rethrown by parallelFor
     t.remaining.fetch_sub(1,std::memory_order_acq_rel);
   }
 }
@@ -45,5 +45,6 @@ void JobSystem::parallelFor(size_t count,size_t grain,const std::function<void(s
   std::unique_lock<std::mutex> l(mu_);
   auto it=std::find(q_.begin(),q_.end(),&t); if(it!=q_.end()) q_.erase(it);
   done_cv_.wait(l,[&]{return t.active==0&&t.remaining.load(std::memory_order_acquire)==0;});
+  l.unlock(); if(t.failed.load()) std::rethrow_exception(t.err);
 }
 }

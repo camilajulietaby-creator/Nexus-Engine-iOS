@@ -18,7 +18,7 @@ class PoolAllocator {
 public:
   // blockSize is rounded up to a multiple of `alignment` (power of two). maxBlocks 0 = unlimited; otherwise allocate() returns nullptr when the cap is reached.
   PoolAllocator(size_t blockSize,size_t blocksPerChunk=256,size_t alignment=alignof(std::max_align_t),size_t maxBlocks=0)
-    :align_(alignment<sizeof(void*)?sizeof(void*):alignment),block_(((blockSize<sizeof(void*)?sizeof(void*):blockSize)+align_-1)/align_*align_),perChunk_(blocksPerChunk?blocksPerChunk:1),max_(maxBlocks){
+    :align_(pow2Up(alignment<sizeof(void*)?sizeof(void*):alignment)),block_(((blockSize<sizeof(void*)?sizeof(void*):blockSize)+align_-1)/align_*align_),perChunk_(blocksPerChunk?blocksPerChunk:1),max_(maxBlocks){
     stats_.blockSize=block_; stats_.blocksPerChunk=perChunk_; }
   ~PoolAllocator(){ for(Chunk& c:chunks_) std::free(c.raw); }
   PoolAllocator(const PoolAllocator&)=delete; PoolAllocator& operator=(const PoolAllocator&)=delete;
@@ -47,7 +47,9 @@ public:
 private:
   struct Node { Node* next; };
   struct Chunk { void* raw=nullptr; uint8_t* base=nullptr; size_t bytes=0, live=0; std::vector<uint8_t> used; };
+  static size_t pow2Up(size_t a){ size_t p=1; while(p<a&&p<((size_t)1<<(sizeof(size_t)*8-1))) p<<=1; return p; }   // non power-of-two alignments are rounded up (the address math needs a mask)
   bool grow(){
+    if(block_==0||block_>(SIZE_MAX-align_)/perChunk_) return false;                                           // size arithmetic would wrap: refuse instead of under-allocating
     const size_t bytes=block_*perChunk_+align_; void* raw=std::malloc(bytes); if(!raw) return false;
     Chunk c; c.raw=raw; c.base=(uint8_t*)(((uintptr_t)raw+align_-1)&~(uintptr_t)(align_-1)); c.bytes=bytes; c.used.assign(perChunk_,0);
     for(size_t i=perChunk_;i-->0;) free_=new(c.base+i*block_) Node{free_};

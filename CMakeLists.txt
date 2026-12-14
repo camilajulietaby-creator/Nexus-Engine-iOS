@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(NexusEngine LANGUAGES CXX)
 option(NX_BUILD_METAL_TESTS "macOS only: compile the Metal shaders and build the headless GPU test runner" OFF)
-set(CMAKE_CXX_STANDARD 17)
+set(NX_CXX_STANDARD 17 CACHE STRING "C++ standard: 17 (default) or 20 (evaluation, see docs/project/reports/E02.md)")
+set_property(CACHE NX_CXX_STANDARD PROPERTY STRINGS 17 20)
+set(CMAKE_CXX_STANDARD ${NX_CXX_STANDARD})
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(NX_BUILD_TESTS "Build unit tests (host only, not for iOS)" ON)
 find_package(Threads REQUIRED)
@@ -127,6 +129,12 @@ endif()
 #
 #
 # ---- E02 begin ----
+if(NX_BUILD_TESTS)
+  add_executable(core_ext_tests tests/core_ext_tests.cpp engine/core/EventBus.cpp)
+  target_link_libraries(core_ext_tests nexus_core)
+  target_compile_options(core_ext_tests PRIVATE -Wall -Wextra)
+  add_test(NAME core_ext COMMAND core_ext_tests)
+endif()
 # ---- E02 end ----
 #
 #

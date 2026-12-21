@@ -22,7 +22,7 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
+      - run: tools/ios/install_xcodegen.sh
       - name: Build unsigned IPA
         env:
           NEXUS_SCHEME: ${{ matrix.scheme }}

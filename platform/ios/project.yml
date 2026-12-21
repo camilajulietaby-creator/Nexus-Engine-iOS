@@ -12,7 +12,7 @@ targets:
     sources:
       - { path: App }
       - { path: Resources/Assets.xcassets }       # AppIcon + Logo + launch colour (shared by both apps)
-      - { path: ../../engine, excludes: ["**/*.md"] }
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**"] }  # Vulkan backend is desktop-only; iOS uses Metal (App/MetalDevice.mm)
       - { path: ../../assets, type: folder }        # copied as <bundle>/assets (textures/ used by SampleScene)
     dependencies:
       - sdk: Metal.framework
@@ -53,7 +53,7 @@ targets:
     sources:
       - { path: Editor }
       - { path: Resources/Assets.xcassets }
-      - { path: ../../engine, excludes: ["**/*.md"] }
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**"] }  # Vulkan backend is desktop-only; iOS uses Metal (App/MetalDevice.mm)
       - { path: ../../editor, excludes: ["**/*.md"] }
       - { path: App/MetalDevice.mm }
       - { path: App/MetalDevice.h }

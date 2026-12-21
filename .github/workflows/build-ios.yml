@@ -1,0 +1,65 @@
+name: Build IPA (iOS, sin firmar)
+
+# Esto genera una IPA SIN FIRMAR, para instalar después con SideInstaller/AltStore/SideStore
+# (esas apps la firman con tu Apple ID al instalarla en el iPhone).
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "ipa-*"
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Descargar Godot (mono, macOS)
+        run: |
+          curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_mono_macos.universal.zip
+          unzip -q godot.zip -d godot_app
+          ls -R godot_app | head -40
+          APP_PATH=$(find godot_app -maxdepth 2 -name "*.app" | head -1)
+          echo "GODOT_APP=$APP_PATH" >> "$GITHUB_ENV"
+          xattr -dr com.apple.quarantine "$APP_PATH" || true
+
+      - name: Descargar export templates
+        run: |
+          curl -fsSL -o templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_mono_export_templates.tpz
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.3.stable.mono"
+          unzip -q templates.tpz -d /tmp/templates
+          cp -r /tmp/templates/templates/* "$HOME/Library/Application Support/Godot/export_templates/4.3.stable.mono/"
+
+      - name: Restaurar dependencias .NET del proyecto
+        run: dotnet restore Nexus.csproj
+
+      - name: Importar proyecto
+        run: |
+          GODOT_BIN="$GODOT_APP/Contents/MacOS/Godot"
+          "$GODOT_BIN" --headless --path . --import --quit || true
+
+      - name: Exportar IPA (sin firmar)
+        run: |
+          GODOT_BIN="$GODOT_APP/Contents/MacOS/Godot"
+          mkdir -p build/ios
+          "$GODOT_BIN" --headless --path . --export-release "iOS" build/ios/Nexus.ipa
+
+      - name: Mostrar resultado
+        run: |
+          echo "--- build/ios ---"
+          ls -la build/ios || true
+          echo "--- buscando .ipa/.xcarchive en todo el repo (por si Godot lo dejó en otro lado) ---"
+          find . -iname "*.ipa" -o -iname "*.xcodeproj" 2>/dev/null
+
+      - name: Subir IPA como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexus-ipa-sin-firmar
+          path: |
+            build/ios/*.ipa
+          if-no-files-found: warn

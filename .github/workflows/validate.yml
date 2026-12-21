@@ -1,0 +1,41 @@
+name: Validar proyecto
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restaurar y compilar C#
+        run: |
+          dotnet restore Nexus.csproj
+          dotnet build Nexus.csproj -c Release
+
+      - name: Descargar Godot (headless, mono)
+        run: |
+          curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_mono_linux_x86_64.zip
+          unzip -q godot.zip -d godot_bin
+          echo "GODOT_BIN=$(find godot_bin -maxdepth 2 -type f -name 'Godot_*')" >> "$GITHUB_ENV"
+          chmod +x "$(find godot_bin -maxdepth 2 -type f -name 'Godot_*')"
+
+      - name: Descargar export templates
+        run: |
+          curl -fsSL -o templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_mono_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable.mono
+          unzip -q templates.tpz -d /tmp/templates
+          cp -r /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable.mono/
+
+      - name: Importar y validar el proyecto
+        run: |
+          "$GODOT_BIN" --headless --path . --import --quit || true
+          "$GODOT_BIN" --headless --path . --check-only --quit

@@ -1,0 +1,8 @@
+.godot/
+.import/
+build/
+*.ipa
+.DS_Store
+bin/
+obj/
+.mono/

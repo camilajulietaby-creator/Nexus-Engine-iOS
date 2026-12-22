@@ -287,6 +287,7 @@ void Editor::registerBuiltinActions(){
     ObjectId n=placeCityBlock(a["variant"].asInt(0),at,&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
   reg("template.ghoulward","Ghoul Ward starter","Create","",[this](const Json&){ std::string e; bool r=buildGhoulWard(&e); return res(r,e); },hasProject);
   reg("template.madero","Madero Express starter","Create","",[this](const Json&){ std::string e; bool r=buildPuertoMadero(&e); return res(r,e); },hasProject);
+  reg("template.park","Nexus Park starter","Create","",[this](const Json&){ std::string e; bool r=buildNexusPark(&e); return res(r,e); },hasProject);
   reg("template.royale","Madero Royale arena","Create","",[this](const Json&){ std::string e; bool r=buildMaderoRoyale(&e); return res(r,e); },hasProject);
   // ---- Madero gameplay actions ----
   registerMaderoActions();   // madero.* (status, shift, accept, shop, collection, save, hud, ambient inputs): editor/EditorMaderoMissions.cpp

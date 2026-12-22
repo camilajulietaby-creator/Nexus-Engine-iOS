@@ -231,6 +231,7 @@ public:
   ObjectId placeProp(const std::string& key,const Vec3& pos,float yawDeg,std::string* err=nullptr);   // a bundled Blender prop (balcony, streetlight, window, fire_escape, vending) copied into the project and placed loose
   bool buildGhoulWard(std::string* err=nullptr);   // starter project scene: 3 x 3 Tokyo-style city, a playable hero at the central crossing, district markers; saved as Scenes/GhoulWard.nxscene
   bool buildPuertoMadero(std::string* err=nullptr);   // Madero Express starter scene (Puerto Madero, Buenos Aires); saved as Scenes/PuertoMadero.nxscene. editor/EditorMadero.cpp
+  bool buildNexusPark(std::string* err=nullptr);   // Nexus Park starter scene: 400x400m park/plaza/street walk with weather + day-night; saved as Scenes/NexusPark.nxscene. editor/EditorNexusPark.cpp
   bool buildMaderoRoyale(std::string* err=nullptr);   // Madero Royale (offline battle royale vs bots) arena scene; saved as Scenes/MaderoRoyale.nxscene. editor/EditorRoyaleMap.cpp
   ObjectId placeCityBlock(int variant,const Vec3& corner,std::string* err);   // a 45 x 45 m modern-Tokyo city block (street, sidewalks, buildings, lamps, neon lights) with its corner at `corner`
   ObjectId terrainTarget(ObjectId selected);                      // object that receives a Terrain: a bare empty / existing terrain, otherwise a NEW "Zona N" object (never a component of a character or prop)

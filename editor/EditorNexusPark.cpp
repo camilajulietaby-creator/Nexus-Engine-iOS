@@ -106,6 +106,19 @@ bool Editor::buildNexusPark(std::string* err){
   ObjectId hero=importBundledCharacter("Body_Base_Rigged.glb",&e); if(!hero) return done("hero: "+e);
   { Transform th; th.position={95.f,.06f,300.f}; w_.setLocal(hero,th); rename(hero,"Jugador"); }
 
+  // Not a Ghoul Ward game: skip the hunger/stamina/combat ruleset and replace the Play-mode HUD
+  // (which otherwise always defaults to the Ghoul combat layout, see editor/EditorHud.cpp) with a
+  // plain, nearly-empty overlay — just a name tag. Walking, the camera and the joystick are drawn
+  // by Play mode itself and are unaffected by this.
+  hud_.faction="explorer";
+  hudScreens_=Json::array();
+  { Json main=Json::object(); main.set("id","main"); main.set("name","Nexus Park"); main.set("visible",true);
+    Json mw=Json::array();
+    { Json t=Json::object(); t.set("id","nametag"); t.set("type","text"); t.set("text","{name}"); t.set("color","#e9d5ff");
+      t.set("anchor","topLeft"); t.set("x",12); t.set("y",34); t.set("w",200); t.set("h",18); t.set("visible",true); mw.push(t); }
+    main.set("widgets",mw); hudScreens_.push(main); }
+  hudLoaded_=true; hudSaveLayout(&e);   // non-fatal if it fails to write; the scene itself still saves below
+
   endGroup();
   logInfo("editor","Nexus Park: "+std::to_string(w.objectCount())+" objects");
   return saveScene("Scenes/NexusPark.nxscene",err); }

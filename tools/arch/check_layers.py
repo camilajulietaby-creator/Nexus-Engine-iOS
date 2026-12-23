@@ -9,6 +9,8 @@ GAMEPLAY = ["animation", "audio", "navigation", "particles", "physics", "environ
 # Intended layering: module -> modules it may include. Anything absent is forbidden. Engine modules never list editor / platform/* / scripting-managed.
 ALLOWED = {
     "core": [],
+    "ecs": ["core"],      # Hierarchy.h's own comment: "the only ECS header that depends on engine/core (Math.h)" - intended, not a violation
+    "input": ["core"],   # InputTypes.h's own comment: "Depends only on engine/core (Input.h ... Json.h elsewhere)" - intended, not a violation
     "rhi": ["core"],
     "scene": ["core"],
     "assets": ["core", "rhi"],

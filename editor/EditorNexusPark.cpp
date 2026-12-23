@@ -36,6 +36,12 @@ struct Builder {
     w.addComponent(o,"MeshRenderer"); w.setProperty(o,"MeshRenderer","primitive",Json(sphere?"sphere":"cube")); w.setProperty(o,"MeshRenderer","castShadows",Json(sphere? true : (size.y>1.5f)));
     const std::string mp=mat(m); if(!mp.empty()) w.setProperty(o,"MeshRenderer","material",Json(mp));
     if(solid) collider(o,{1,1,1}); return o; }
+  ObjectId blocker(const std::string& name,Vec3 c,Vec3 size){   // collider only, nothing rendered: used for the swim limit out in the ocean
+    ObjectId o=w.create(name); if(!o) return 0; Transform t; t.position=c; w.setLocal(o,t); objects++; collider(o,size); return o; }
+  ObjectId water(const std::string& name,Vec3 c,float sx,float sz,int grid,bool animate,std::string* err){
+    ObjectId o=w.create(name); if(!o) return 0; Transform t; t.position=c; w.setLocal(o,t); objects++;
+    if(!ed.waterPreset(o,"sea",err)||!ed.setProperty(o,"Water","sizeX",Json(sx),err)||!ed.setProperty(o,"Water","sizeZ",Json(sz),err)||!ed.setProperty(o,"Water","gridCells",Json(grid),err)) return 0;
+    if(!animate) ed.setProperty(o,"Water","animate",Json(false),err); return o; }
   ObjectId tree(const std::string& name,float x,float z){
     box(name+" - tronco",{x,.9f,z},{.5f,1.8f,.5f},"trunk");
     return box(name,{x,2.6f,z},{3.2f,3.2f,3.2f},"leaf",false,0.f,true); }
@@ -54,11 +60,20 @@ bool Editor::buildNexusPark(std::string* err){
 
   // ---------------------------------------------------------------- ground: one grass slab under everything, top at y=0
   B.box("Suelo",{kMapSize*.5f,-.5f,kMapSize*.5f},{kMapSize,1.f,kMapSize},"grass",true);
-  // invisible boundary walls so the player can't walk off the 400x400 map
-  { struct Wl{ const char* n; float x,z,sx,sz; }; static const Wl walls[]={
-      {"Limite oeste",-1.f,kMapSize*.5f,2.f,kMapSize+4.f},{"Limite este",kMapSize+1.f,kMapSize*.5f,2.f,kMapSize+4.f},
-      {"Limite norte",kMapSize*.5f,-1.f,kMapSize+4.f,2.f},{"Limite sur",kMapSize*.5f,kMapSize+1.f,kMapSize+4.f,2.f}};
-    for(const Wl& l:walls) B.box(l.n,{l.x,10.f,l.z},{l.sx,20.f,l.sz},"grass",true); }
+  // ---------------------------------------------------------------- ocean around the city: swim out ~150m, then an
+  // invisible limit (not a visible wall: you see water, not a dead end); a huge static far plane keeps the horizon
+  // looking like open sea beyond that, same trick as Madero's "far river" (see editor/EditorMadero.cpp).
+  constexpr float kSwim=150.f;                 // metres of swimmable ocean beyond the city edge, each side
+  constexpr float kOceanY=-.15f;                // just under the grass/road top (y=0), so the city hides the water under it
+  const float oceanCx=kMapSize*.5f, oceanCz=kMapSize*.5f;
+  if(!B.water("Oceano",{oceanCx,kOceanY,oceanCz},kMapSize+kSwim*2.f,kMapSize+kSwim*2.f,56,true,&e)) return done("oceano: "+e);
+  if(!B.water("Oceano - horizonte",{oceanCx,kOceanY-.05f,oceanCz},6000.f,6000.f,24,false,&e)) return done("oceano horizonte: "+e);
+  // invisible swim-limit walls, out in the water past the swimmable band (not flush with the shore like before)
+  { const float a=-kSwim-1.f, b=kMapSize+kSwim+1.f, span=b-a;
+    B.blocker("Limite oeste",{a,10.f,oceanCz},{2.f,20.f,span});
+    B.blocker("Limite este",{b,10.f,oceanCz},{2.f,20.f,span});
+    B.blocker("Limite norte",{oceanCx,10.f,a},{span,20.f,2.f});
+    B.blocker("Limite sur",{oceanCx,10.f,b},{span,20.f,2.f}); }
 
   // ---------------------------------------------------------------- street cross: asphalt + sidewalks + centre line
   B.box("Calle horizontal",{kMapSize*.5f,.01f,(kRoadA+kRoadB)*.5f},{kMapSize,.02f,kRoadB-kRoadA},"asphalt");
